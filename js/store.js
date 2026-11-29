@@ -3,9 +3,10 @@ import { EX, GROUPS, MUSCLES, TEMPLATES } from './data.js';
 
 const KEY = 'gymatlas.v1';
 const DEFAULT = () => ({
-  profile: { bw: 70, sex: 'x', level: 'beginner', unit: 'kg', set: false },
+  profile: { bw: 70, sex: 'x', level: 'beginner', unit: 'kg', set: false, useBody: true },
   templates: [],
   sessions: {},
+  body: [],
 });
 
 function load() {
@@ -79,7 +80,38 @@ export const PER_LABEL = {
   bar: 'total, including the bar', each: 'per dumbbell', one: 'one weight', stack: 'on the machine', side: 'per side',
 };
 
-// Starting estimate from bodyweight, sex and experience.
+// ---------- body composition (smart scale) ----------
+export const latestBody = () => (db.body?.length ? db.body[db.body.length - 1] : null);
+export function leanMass(b) {
+  if (!b?.weight) return null;
+  if (b.lean) return b.lean;
+  if (b.fat != null) return b.weight * (1 - b.fat / 100);
+  if (b.muscleKg && b.muscleKg > 0.55 * b.weight) return b.muscleKg + 0.045 * b.weight; // soft lean mass + bone
+  return null;
+}
+const REF_FAT = { m: 18, f: 28, x: 23 }; // typical body fat the strength ratios assume
+// Bodyweight used for weight estimates: with scale data, scale the lean mass to a typical body-fat level,
+// so a lean, muscular person gets higher estimates and a person with more body fat gets lower ones.
+export function effectiveBW() {
+  const p = db.profile;
+  const b = p.useBody !== false ? latestBody() : null;
+  const bw = Number(b?.weight || p.bw) || 70;
+  const lbm = leanMass(b);
+  if (!lbm) return { kg: bw, basis: b ? 'scale' : 'profile', b };
+  const ref = REF_FAT[p.sex] ?? 23;
+  const kg = Math.min(bw * 1.25, Math.max(bw * 0.75, lbm / (1 - ref / 100)));
+  return { kg, basis: 'lean', lbm, b, bw };
+}
+export function addBody(entries) {
+  const map = new Map((db.body || []).map(e => [e.date, e]));
+  for (const e of entries) map.set(e.date, { ...(map.get(e.date) || {}), ...e });
+  db.body = [...map.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+  const last = latestBody();
+  if (last?.weight) { db.profile.bw = last.weight; db.profile.set = true; }
+  save();
+}
+
+// Starting estimate from bodyweight (or body composition), sex and experience.
 export function recWeight(ex) {
   const r = ex.rec;
   if (!r || r.bw || r.band) return null;
@@ -87,7 +119,7 @@ export function recWeight(ex) {
   const lvl = { beginner: 0, intermediate: 1, advanced: 2 }[p.level] ?? 0;
   const lower = isLower(ex);
   const f = p.sex === 'f' ? (lower ? 0.75 : 0.6) : p.sex === 'm' ? 1 : (lower ? 0.87 : 0.8);
-  let kg = r.std[lvl] * (Number(p.bw) || 70) * f;
+  let kg = r.std[lvl] * effectiveBW().kg * f;
   if (r.min) kg = Math.max(kg, r.min);
   return roundTo(ex, kg);
 }
@@ -99,17 +131,21 @@ export function bandRec() {
 const logged = s => s && (s.w != null || s.r != null);
 export function sessionDates() { return Object.keys(db.sessions).sort(); }
 
-export function lastPerf(exId, before) {
+// Most recent logged performance before a date. With a focus, prefer sessions done with the same focus.
+export function lastPerf(exId, before, focus) {
   const dates = sessionDates().filter(d => d < before).reverse();
+  let any = null;
   for (const d of dates) {
     for (const it of db.sessions[d].items || []) {
-      if (it.ex === exId) {
-        const sets = it.sets.filter(logged);
-        if (sets.length) return { date: d, sets, reps: it.reps };
-      }
+      if (it.ex !== exId) continue;
+      const sets = it.sets.filter(logged);
+      if (!sets.length) continue;
+      const hit = { date: d, sets, reps: it.reps, focus: it.focus || '' };
+      if (focus === undefined || hit.focus === (focus || '')) return hit;
+      any = any || hit;
     }
   }
-  return null;
+  return any;
 }
 export function history(exId) {
   const out = [];
@@ -117,7 +153,7 @@ export function history(exId) {
     for (const it of db.sessions[d].items || []) {
       if (it.ex !== exId) continue;
       const sets = it.sets.filter(logged);
-      if (sets.length) out.push({ date: d, sets, top: Math.max(0, ...sets.map(s => s.w || 0)) });
+      if (sets.length) out.push({ date: d, sets, focus: it.focus || '', top: Math.max(0, ...sets.map(s => s.w || 0)) });
     }
   }
   return out;
@@ -152,14 +188,14 @@ export function ensureSession(date, name) {
   if (!db.sessions[date]) db.sessions[date] = { name: name || 'Workout', items: [], done: false };
   return db.sessions[date];
 }
-export function newItem(exId, sets = 3, reps) {
+export function newItem(exId, sets = 3, reps, focus = '') {
   const ex = EX[exId];
-  return { ex: exId, reps: reps || ex.reps.split('×').pop().trim(), sets: Array.from({ length: sets }, () => ({ w: null, r: null, done: false })) };
+  return { ex: exId, focus, reps: reps || ex.reps.split('×').pop().trim(), sets: Array.from({ length: sets }, () => ({ w: null, r: null, done: false })) };
 }
 export function applyTemplate(date, t, replace) {
   const s = ensureSession(date, t.name);
   if (replace || !s.items.length) { s.items = []; s.name = t.name; s.done = false; }
-  for (const it of t.items) if (EX[it.ex]) s.items.push(newItem(it.ex, it.sets, it.reps));
+  for (const it of t.items) if (EX[it.ex]) s.items.push(newItem(it.ex, it.sets, it.reps, it.focus || ''));
   s.tpl = t.id;
   save();
   return s;

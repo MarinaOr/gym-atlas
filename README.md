@@ -4,9 +4,12 @@ An installable Android web app (PWA) for the gym:
 
 - **69 exercises** with animated illustrations (start ↔ end), front/back muscle maps, step-by-step form cues and a "what to avoid" list (with a correct-vs-wrong picture for the big lifts).
 - **Browse by muscle group → specific muscle** (e.g. Glutes → upper/side glute vs lower/main glute) or **by equipment** (barbell, dumbbells, machine, cable, floor, bench, band…).
-- **Recommended weight**: a starting estimate from your bodyweight, sex and experience, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
-- **Workout calendar**: load a ready-made plan (Glutes & Quads Day, Push, Pull, …) or your own plan onto any day, or build a custom workout on the spot.
-- **Logging**: enter the weight and reps for every set and see what you did last time, set by set.
+- **Focus options** for 12 exercises (e.g. Bulgarian split squat: glutes vs quads, cable crossover: upper/mid/lower chest, dips: chest vs triceps). Each option has its own illustrated position, muscle map and setup cues, and is remembered in plans, workouts and history.
+- **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex and experience, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
+- **Smart-scale import** (Profile): CSV exports from Zepp Life / Mi Fit, Renpho, Withings, Fitdays and similar apps (English or Spanish column names), or manual entries.
+- **Plans**: ready-made plans in 4/6/8/10-exercise versions, a generator (muscle groups + 4/6/8/10 exercises + your equipment), and a swap button to replace any single exercise. Swapping in a ready-made plan saves your own copy.
+- **Workout calendar**: load a plan onto any day, generate one, or build a custom workout on the spot.
+- **Logging**: weight and reps are pre-filled with the suggestion or last time's numbers, the same for every set ("All sets" row), and you can change any set. Last time's values are shown set by set.
 - Works offline. All data stays on the phone (export/import a backup from Profile).
 
 No build step and no dependencies. It's plain HTML/CSS/JS.

@@ -256,3 +256,41 @@ svg:not([width]):not(.fig):not(.bm):not(.chart) { max-width: 100%; }
 @keyframes fade { from { opacity: 0; } }
 @keyframes up { from { transform: translateY(24px); opacity: 0; } }
 .toast { animation: none; }
+
+/* ---------- focus options ---------- */
+.card-tag { display: inline-block; margin-top: 4px; font-size: 11.5px; font-weight: 650; color: var(--accent); background: var(--accent-soft); padding: 2px 7px; border-radius: 6px; }
+.card-tag.dim { color: var(--muted); background: var(--card2); }
+.focus-cmp { display: grid; gap: 8px; }
+.fc { display: flex; flex-direction: column; gap: 4px; text-align: left; padding: 6px; border-radius: 12px; border: 2px solid var(--line); background: var(--bg); }
+.fc .fig-box { border-radius: 8px; }
+.fc b { font-size: 13px; line-height: 1.2; }
+.fc span { font-size: 11px; color: var(--muted); line-height: 1.25; }
+.fc.on { border-color: var(--accent); background: var(--accent-soft); }
+.cues-h { font-size: 14.5px; margin: 14px 0 8px; }
+.cues { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.cues li::marker { color: var(--accent); }
+.ftag { color: var(--accent2); font-size: 12px; font-weight: 600; }
+.focus-sel { display: block; margin-top: 5px; padding: 5px 8px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); font-size: 13px; max-width: 100%; }
+
+/* ---------- sets ---------- */
+.set-row.all { background: var(--accent-soft); border-radius: 12px; padding: 5px 0 5px 6px; }
+.set-row.all .lbl { grid-column: span 2; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+.set-row input.dflt { color: var(--muted); }
+
+/* ---------- plans / generator ---------- */
+.plan-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.chips.wrap { flex-wrap: wrap; overflow: visible; margin: 0; padding: 0; }
+.pi-act { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+.pi-act .icon-btn { width: 34px; height: 34px; color: var(--muted); }
+.pi-act .icon-btn svg { width: 19px; height: 19px; }
+.pi-act .icon-btn.danger { color: var(--bad); }
+.pi .t span.ftag { display: block; margin-top: 1px; }
+.pick.cur { border-bottom: 0; background: var(--card2); border-radius: 10px; padding: 7px; }
+
+/* ---------- body composition ---------- */
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.tile { background: var(--bg); border-radius: 10px; padding: 8px; text-align: center; }
+.tile span { display: block; font-size: 11px; color: var(--dim); }
+.tile b { font-size: 15px; }
+.switch { display: flex; gap: 10px; align-items: center; margin-top: 12px; font-size: 14px; }
+.switch input { width: 20px; height: 20px; accent-color: var(--accent); }

@@ -17,12 +17,14 @@
 <body>
 <div class="g" id="g"></div>
 <script type="module">
-  import { EXERCISES, MUSCLES } from '../js/data.js';
+  import { EXERCISES, MUSCLES, withFocus } from '../js/data.js';
   import { figSVG, hlFor } from '../js/figure.js';
   const qs = new URLSearchParams(location.search);
   const q = qs.get('only');
   if (qs.get('w')) document.body.style.setProperty('--w', qs.get('w') + 'px');
-  const list = q ? EXERCISES.filter(e => q.split(',').includes(e.id)) : EXERCISES;
+  let list = q ? EXERCISES.filter(e => q.split(',').includes(e.id)) : EXERCISES;
+  // ?focus=1 shows every focus option of exercises that have them
+  if (qs.get('focus')) list = list.filter(e => e.focus).flatMap(e => [e, ...e.focus.options.map(o => withFocus(e, o.id))]);
   document.getElementById('g').innerHTML = list.map((e, i) => {
     const hl = hlFor(e, MUSCLES);
     const third = qs.get('bad') ? `<div>${e.fig.bad ? figSVG(e, hl, 'bad') : ''}</div>` : '';

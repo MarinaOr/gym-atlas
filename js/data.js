@@ -858,7 +858,7 @@ export const EXERCISES = [
   },
   {
     id: 'cable-crossover', name: 'Cable Crossover', eq: ['cable'], level: 'Beginner',
-    pri: ['chest_mid', 'chest_lower'], sec: ['delt_front', 'chest_upper'], reps: '3 × 12–15',
+    pri: ['chest_lower', 'chest_mid'], sec: ['delt_front'], reps: '3 × 12–15',
     rec: { std: [0.06, 0.12, 0.18], per: 'side' },
     steps: [
       'Set both pulleys high, take a handle in each hand and step forward into a split stance.',
@@ -1062,7 +1062,7 @@ export const EXERCISES = [
   },
   {
     id: 'back-extension', name: 'Back Extension (45°)', eq: ['machine', 'bodyweight'], level: 'Beginner',
-    pri: ['lower_back', 'glute_max'], sec: ['hams_bf', 'hams_st'], reps: '3 × 12–15',
+    pri: ['lower_back'], sec: ['glute_max', 'hams_bf', 'hams_st'], reps: '3 × 12–15',
     rec: { bw: true, note: 'Hold a plate against your chest to add load.' },
     steps: [
       'Set the pad just below your hip bones and hook your ankles under the rollers.',
@@ -1075,8 +1075,8 @@ export const EXERCISES = [
       'Jerking up with momentum.',
     ],
     fig: {
-      s: { P: [110, 98], t: 62, h: 10, A1: [60, 148], A2: [62, 148], ft1: -30, ft2: -30, W1: ['S', -12, 10, 'l'] },
-      e: { t: -42, h: 0 },
+      s: { P: [110, 98], t: 62, h: 10, sp: 7, A1: [60, 148], A2: [62, 148], ft1: -30, ft2: -30, W1: ['S', -12, 10, 'l'] },
+      e: { t: -42, h: 0, sp: 0 },
       props: [
         { k: 'line', a: [124, 110], b: [64, 160], w: 5 }, { k: 'circ', at: [122, 108], r: 8 },
         { k: 'pad', a: [48, 162], b: [70, 146], w: 5 }, { k: 'circ', at: ['A1', 4, -9], r: 5.5, z: 'f' },
@@ -1574,22 +1574,184 @@ export const EXERCISES = [
 
 export const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 
+// ---------------- FOCUS OPTIONS ----------------
+// Same exercise, different setup: each option changes the muscles worked,
+// the illustrated position (s/e override the base poses) and the setup cues.
+const QUADS = ['quad_vl', 'quad_rf', 'quad_vm'];
+const legPressProps = (a, b) => [
+  { k: 'line', a: [136, 116], b: [214, 54], w: 5 }, { k: 'line', a: [70, 142], b: [70, 164], w: 5 },
+  { k: 'line', a: [70, 160], b: [176, 160], w: 4 }, { k: 'line', a: [176, 160], b: [196, 70], w: 4 },
+  { k: 'pad', a: ['P', -4, -13, 'l'], b: ['N', 2, -13, 'l'], w: 8 },
+  { k: 'pad', a: ['A1', ...a], b: ['A1', ...b], w: 6, z: 'f' },
+];
+const crossoverProps = y => [
+  { k: 'line', a: [12, 0], b: [12, 164], w: 5 }, { k: 'line', a: [228, 0], b: [228, 164], w: 5 },
+  { k: 'cable', from: [16, y], to: 'W1' }, { k: 'cable', from: [224, y], to: 'W2' },
+];
+const FOCUS = {
+  'bulgarian-split-squat': {
+    base: 'Balanced', baseCues: ['Medium stride and a slight forward lean.', 'The front knee can travel a little past the toes.', 'Quads and glutes share the work.'],
+    options: [
+      { id: 'glutes', label: 'Glutes', pri: ['glute_max'], sec: ['hams_bf', 'glute_med', 'adductors', 'quad_vl'],
+        cues: ['Take a longer stride: front foot further from the bench.', 'Hinge your torso forward about 30–45° and hold that angle.', 'Keep the front shin close to vertical and drive through the heel.', 'Go deep. The glute works hardest in the stretched bottom position.'],
+        s: { P: [106, 86], t: -68, A1: [138, 158], A2: [70, 120] }, e: { P: [96, 118], t: -48 } },
+      { id: 'quads', label: 'Quads', pri: QUADS, sec: ['glute_max', 'adductors'],
+        cues: ['Use a shorter stride: front foot closer to the bench.', 'Keep your torso upright and go straight down, like an elevator.', 'Let the front knee travel forward over the toes, heel down.', 'Push through the whole front foot.'],
+        s: { P: [100, 82], t: -91, A1: [124, 158], A2: [66, 120] }, e: { P: [100, 120], t: -89 } },
+    ],
+  },
+  'back-squat': {
+    base: 'Standard', baseCues: ['Bar on the upper traps, feet shoulder-width.', 'Moderate forward lean. Quads and glutes share the work.'],
+    options: [
+      { id: 'quads', label: 'Quads (high bar)', pri: QUADS, sec: ['glute_max', 'adductors'],
+        cues: ['Bar high on the traps, feet about hip-width, toes slightly out.', 'Stay as upright as you can and let your knees travel well forward.', 'Small plates under the heels (or lifting shoes) help if your ankles are stiff.', 'Go deep while keeping the torso tall.'],
+        s: { P: [114, 80], t: -89 }, e: { P: [100, 130], t: -60 } },
+      { id: 'glutes', label: 'Glutes (low bar, wide)', pri: ['glute_max', 'adductors'], sec: ['hams_st', 'quad_vl', 'lower_back'],
+        cues: ['Bar lower on the back, across the rear shoulders.', 'Wider stance, toes turned out 20–30°.', 'Push your hips back first and lean your chest further forward. Shins stay closer to vertical.', 'Drive your hips up and through and squeeze your glutes at the top.'],
+        s: { W1: ['S', -4, -12, 'l'] }, e: { P: [86, 122], t: -34 },
+        props: [{ k: 'bar', at: ['S', -3, -10, 'l'] }] },
+    ],
+  },
+  'leg-press': {
+    show: 's', base: 'Standard', baseCues: ['Feet in the middle of the platform, shoulder-width.', 'Quads and glutes share the work.'],
+    options: [
+      { id: 'quads', label: 'Quads (feet low)', pri: QUADS, sec: ['glute_max', 'adductors'],
+        cues: ['Place your feet low on the platform, hip-width apart.', 'Let your knees travel forward past your toes as you lower.', 'Keep your heels down the whole time.'],
+        s: { A1: [108, 100], A2: [104, 102] }, e: { A1: [132, 82], A2: [128, 84] }, props: legPressProps([-13, -28], [8, -1]) },
+      { id: 'glutes', label: 'Glutes & hamstrings (feet high)', pri: ['glute_max', 'hams_st'], sec: ['quad_vl', 'adductors', 'hams_bf'],
+        cues: ['Place your feet high on the platform, a bit wider than shoulders, toes slightly out.', 'Push through your heels.', 'Lower until your hips are just about to lift off the seat. Most of the glute work happens in that deep hip bend.'],
+        s: { A1: [100, 92], A2: [96, 94] }, e: { A1: [124, 74], A2: [120, 76] }, props: legPressProps([3, -7], [24, 19]) },
+    ],
+  },
+  'hack-squat': {
+    base: 'Standard', baseCues: ['Feet shoulder-width in the middle of the platform.'],
+    options: [
+      { id: 'quads', label: 'Quads (feet low)', pri: QUADS, sec: ['glute_max'],
+        cues: ['Feet low on the platform and hip-width apart.', 'Let your knees travel far forward, heels down.', 'Go as deep as you can with your back flat on the pad.'],
+        s: { P: [100, 80], t: -106, A1: [120, 153], A2: [116, 153] }, e: { P: [86, 128], t: -108 } },
+      { id: 'glutes', label: 'Glutes (feet high)', pri: ['glute_max', 'adductors'], sec: [...QUADS, 'hams_st'],
+        cues: ['Feet high on the platform, wider than shoulders, toes out.', 'Sit back into the pad and push through your heels.', 'Shins stay more vertical, so the hips do more of the bending.'],
+        s: { P: [102, 84], t: -110, A1: [140, 148], A2: [136, 148] }, e: { P: [80, 122], t: -116 } },
+    ],
+  },
+  'walking-lunge': {
+    base: 'Balanced', baseCues: ['Normal step length, torso tall.'],
+    options: [
+      { id: 'quads', label: 'Quads (short step)', pri: QUADS, sec: ['glute_max', 'adductors'],
+        cues: ['Take a shorter step.', 'Keep your torso upright.', 'Let the front knee travel forward over the toes.'],
+        e: { P: [112, 120], t: -92, A1: [140, 158], A2: [84, 150] } },
+      { id: 'glutes', label: 'Glutes (long step)', pri: ['glute_max'], sec: ['hams_bf', 'quad_vl', 'adductors'],
+        cues: ['Take a longer step so the front shin stays close to vertical.', 'Lean your torso forward slightly (about 20–30°).', 'Push through the front heel to come up.'],
+        e: { P: [104, 118], t: -66, A1: [152, 158], A2: [70, 150] } },
+    ],
+  },
+  'step-up': {
+    show: 's', base: 'Balanced', baseCues: ['Slight forward lean, whole foot on the box.'],
+    options: [
+      { id: 'quads', label: 'Quads', pri: QUADS, sec: ['glute_max'],
+        cues: ['Keep your torso upright.', 'Let the knee travel forward over the toes as you step up.', 'Lower slowly. The quads work hard on the way down too.'],
+        s: { P: [114, 84], t: -90 } },
+      { id: 'glutes', label: 'Glutes', pri: ['glute_max'], sec: ['hams_bf', 'glute_med', 'quad_vl'],
+        cues: ['Lean your chest forward over the front thigh.', 'Drive through the heel of the top foot.', 'Use a slightly higher box, and don\'t push off the back foot.'],
+        s: { P: [106, 90], t: -58 }, e: { t: -84 } },
+    ],
+  },
+  'hip-thrust': {
+    base: 'Glutes', baseCues: ['Feet placed so your shins are vertical at the top (knees at about 90°).', 'Ribs down, chin tucked, squeeze at the top.'],
+    options: [
+      { id: 'hams', label: 'Hamstrings (feet farther)', pri: ['hams_st', 'hams_bf', 'glute_max'], sec: ['glute_med'],
+        cues: ['Walk your feet further away from the bench.', 'Your knees are less bent at the top (about 110–120°).', 'Drive through the heels. You will feel the back of the thighs more.'],
+        s: { A1: [168, 158], A2: [164, 158] } },
+      { id: 'quads', label: 'Quads (feet closer)', pri: ['quad_rf', 'quad_vl', 'glute_max'], sec: ['glute_med'],
+        cues: ['Bring your feet closer to your hips.', 'Your knees are more bent than 90° at the top.', 'Push through the whole foot.'],
+        s: { A1: [138, 158], A2: [134, 158] } },
+    ],
+  },
+  'back-extension': {
+    base: 'Lower back', baseCues: ['Pad just below your hip bones, feet straight.', 'Let your spine round slightly at the bottom, then straighten it gradually as you come up.', 'Finish in a straight line, without arching past it.'],
+    options: [
+      { id: 'glutes', label: 'Glutes', pri: ['glute_max'], sec: ['hams_bf', 'hams_st', 'lower_back'],
+        cues: ['Lower the pad to your hip crease so your hips can bend freely.', 'Turn your toes out about 45° and press your hips into the pad.', 'Round your upper back slightly, tuck your chin and keep it that way.', 'Lift by squeezing your glutes. Stop when your hips are straight.'],
+        s: { sp: 7, h: 16 }, e: { sp: 7, h: 16 } },
+    ],
+  },
+  'hip-abduction': {
+    base: 'Upright', baseCues: ['Sit tall with your back against the pad.', 'Targets the side glute (gluteus medius) and the outer hip.'],
+    options: [
+      { id: 'lean', label: 'Upper glute (lean forward)', pri: ['glute_max', 'glute_med'], sec: ['abductors'],
+        cues: ['Sit on the front of the seat and lean your chest forward over your thighs.', 'Hold the handles or the frame to brace.', 'Push your knees out and hold for a second. You\'ll feel the upper glute.'],
+        s: { sc: { th: 0.45, t: 0.7 }, W1: ['P1', -12, 12], W2: ['P2', 12, 12] } },
+    ],
+  },
+  'cable-crossover': {
+    base: 'Lower chest (high to low)', baseCues: ['Pulleys set high.', 'Bring your hands down and together in front of your hips.'],
+    options: [
+      { id: 'mid', label: 'Mid chest (chest height)', pri: ['chest_mid'], sec: ['chest_lower', 'chest_upper', 'delt_front'],
+        cues: ['Set the pulleys at about chest height.', 'Bring your hands together straight in front of your chest, like hugging a tree.', 'Keep a soft bend in the elbows.'],
+        s: { W1: [54, 66], W2: [186, 66] }, e: { W1: [114, 76], W2: [126, 76], sc: { ua: 0.8, fa: 0.7 } }, props: crossoverProps(66) },
+      { id: 'upper', label: 'Upper chest (low to high)', pri: ['chest_upper'], sec: ['delt_front', 'chest_mid'],
+        cues: ['Set the pulleys low.', 'Start with your hands low and wide, palms up.', 'Scoop your hands up and together to about chin height.', 'Squeeze the upper chest at the top.'],
+        s: { W1: [66, 112], W2: [174, 112] }, e: { W1: [115, 52], W2: [125, 52], sc: { ua: 0.85, fa: 0.8 } }, props: crossoverProps(156) },
+    ],
+  },
+  'dips': {
+    base: 'Chest (lean forward)', baseCues: ['Lean your torso forward about 30°.', 'Let your elbows flare slightly out.', 'Go a little deeper for a chest stretch if your shoulders allow.'],
+    options: [
+      { id: 'triceps', label: 'Triceps (upright)', pri: ['triceps_lat', 'triceps_long'], sec: ['chest_lower', 'delt_front'],
+        cues: ['Keep your torso upright, legs under you.', 'Keep your elbows tight to your sides, pointing straight back.', 'Lower until your elbows reach about 90°, then press to straight arms.'],
+        s: { P: [110, 62], t: -92, A1: [104, 128], A2: [106, 128] }, e: { P: [108, 98], t: -90, A1: [100, 150], A2: [102, 150] } },
+    ],
+  },
+  'seated-cable-row': {
+    base: 'Balanced', baseCues: ['Pull the handle to your belly button.', 'Elbows travel back at about 45° from your body.'],
+    options: [
+      { id: 'lats', label: 'Lats (elbows tucked)', pri: ['lats'], sec: ['traps_mid', 'biceps'],
+        cues: ['Use a close or neutral grip.', 'Pull toward your lower belly, elbows close to your sides.', 'Think about driving your elbows down toward your back pockets.'],
+        e: { t: -98, W1: ['P', 8, 15, 'l'] } },
+      { id: 'upper', label: 'Upper back (elbows high)', pri: ['traps_mid', 'delt_rear'], sec: ['lats', 'biceps'],
+        cues: ['Use a wide grip (long bar).', 'Pull to your lower chest with elbows flared out near shoulder height.', 'Squeeze your shoulder blades together and pause.'],
+        e: { t: -92, W1: ['P', 32, 16, 'l'] } },
+    ],
+  },
+};
+for (const [id, f] of Object.entries(FOCUS)) EX[id].focus = f;
+
+// Options for the picker: the base setup first (id '').
+export function focusList(ex) {
+  return ex.focus ? [{ id: '', label: ex.focus.base, cues: ex.focus.baseCues || [], pri: ex.pri, sec: ex.sec }, ...ex.focus.options] : [];
+}
+export const focusLabel = (ex, fid) => focusList(ex).find(o => o.id === (fid || ''))?.label || '';
+// The exercise as performed with a given focus (own id, muscles and poses).
+const derived = new Map();
+export function withFocus(ex, fid) {
+  if (!fid || !ex?.focus) return ex;
+  const key = ex.id + '@' + fid;
+  if (derived.has(key)) return derived.get(key);
+  const v = ex.focus.options.find(o => o.id === fid);
+  if (!v) return ex;
+  const fig = { ...ex.fig, s: { ...ex.fig.s, ...(v.s || {}) }, e: { ...(ex.fig.e || {}), ...(v.e || {}) }, props: v.props || ex.fig.props };
+  delete fig.bad;
+  const d = { ...ex, id: key, baseId: ex.id, focusId: fid, pri: v.pri, sec: v.sec, fig };
+  derived.set(key, d);
+  return d;
+}
+
 const T = (id, name, desc, items) => ({
   id, name, desc, builtin: true,
-  items: items.map(([ex, sets, reps]) => ({ ex, sets, reps })),
+  items: items.map(([ex, sets, reps, focus]) => ({ ex, sets, reps, focus: focus || '' })),
 });
 export const TEMPLATES = [
   T('t-glute-quad', 'Glutes & Quads Day', 'Heavy glute and quad work with hip thrusts and squats.', [
-    ['hip-thrust', 4, '8–12'], ['back-squat', 4, '6–10'], ['bulgarian-split-squat', 3, '8–12'],
+    ['hip-thrust', 4, '8–12'], ['back-squat', 4, '6–10', 'quads'], ['bulgarian-split-squat', 3, '8–12', 'glutes'],
     ['leg-extension', 3, '12–15'], ['hip-abduction', 3, '15–20'], ['cable-kickback', 3, '12–15'],
   ]),
   T('t-glute-ham', 'Glutes & Hamstrings Day', 'The back of the legs: hinges, curls and glute isolation.', [
     ['rdl', 4, '8–10'], ['hip-thrust', 4, '10–12'], ['lying-leg-curl', 3, '10–12'],
-    ['pull-through', 3, '12–15'], ['back-extension', 3, '12–15'], ['band-walk', 3, '15'],
+    ['pull-through', 3, '12–15'], ['back-extension', 3, '12–15', 'glutes'], ['band-walk', 3, '15'],
   ]),
   T('t-quads', 'Quad Focus Day', 'Squat patterns and machines for the front of the thighs.', [
-    ['front-squat', 4, '5–8'], ['leg-press', 4, '10–12'], ['hack-squat', 3, '8–12'],
-    ['walking-lunge', 3, '10'], ['leg-extension', 3, '12–15'], ['standing-calf-raise', 4, '10–15'],
+    ['front-squat', 4, '5–8'], ['leg-press', 4, '10–12', 'quads'], ['hack-squat', 3, '8–12', 'quads'],
+    ['walking-lunge', 3, '10', 'quads'], ['leg-extension', 3, '12–15'], ['standing-calf-raise', 4, '10–15'],
   ]),
   T('t-push', 'Push Day (Chest, Shoulders, Triceps)', 'Presses first, then isolation for shoulders and triceps.', [
     ['bench-press', 4, '6–10'], ['incline-db-press', 3, '8–12'], ['ohp', 3, '5–8'],
@@ -1597,7 +1759,7 @@ export const TEMPLATES = [
     ['overhead-extension', 3, '10–12'],
   ]),
   T('t-pull', 'Pull Day (Back & Biceps)', 'Vertical and horizontal pulls plus arm work.', [
-    ['lat-pulldown', 4, '8–12'], ['bb-row', 4, '6–10'], ['seated-cable-row', 3, '10–12'],
+    ['lat-pulldown', 4, '8–12'], ['bb-row', 4, '6–10'], ['seated-cable-row', 3, '10–12', 'upper'],
     ['face-pull', 3, '12–15'], ['bb-curl', 3, '8–12'], ['hammer-curl', 3, '10–12'],
   ]),
   T('t-upper', 'Upper Body', 'A balanced upper-body session.', [
