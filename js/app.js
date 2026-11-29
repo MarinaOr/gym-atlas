@@ -2,7 +2,7 @@ import { EXERCISES, EX, MUSCLES, GROUPS, EQUIP, focusList, focusLabel, withFocus
 import { figSVG, hlFor, animate } from './figure.js';
 import { bodyMap } from './bodymap.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS } from './plangen.js';
-import { parseScaleCSV, parseNum } from './scale.js';
+import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, recWeight, bandRec, PER_LABEL,
@@ -512,11 +512,12 @@ const genChanged = () => { GEN.items = null; GEN.name = ''; keepScroll(genView);
 const BODY_LABEL = { weight: 'weight', fat: 'body fat %', muscle: 'muscle %', muscleKg: 'muscle mass', skeletal: 'skeletal muscle %', lean: 'lean mass', water: 'water %', bone: 'bone mass', visceral: 'visceral fat', bmi: 'BMI' };
 function bodySection() {
   const b = latestBody();
-  const importBtns = `<div class="btn-row"><label class="btn ${b ? '' : 'primary'}">Import scale data (CSV)<input type="file" id="scale-import" accept=".csv,text/csv,text/plain" hidden></label>
+  const importBtns = `<div class="btn-row"><label class="btn ${b ? '' : 'primary'}">Import from screenshot<input type="file" id="scale-shot" accept="image/*" hidden></label>
+    <label class="btn">Import CSV file<input type="file" id="scale-import" accept=".csv,text/csv,text/plain" hidden></label>
     <button class="btn" data-act="body-add">${small(ICON.plus)} Add manually</button></div>`;
   if (!b) {
     return `<section class="sec"><h2>Body composition (smart scale)</h2>
-      <p class="note" style="margin-top:-4px">Import the CSV export from your scale's app (Zepp Life / Mi Fit, Renpho, Withings, Fitdays, Eufy…). With your body-fat and muscle data, recommended weights are based on your lean mass instead of only your bodyweight.</p>
+      <p class="note" style="margin-top:-4px">Import the report image your scale's app shares (for example Renpho's results screen), a CSV export (Zepp Life / Mi Fit, Renpho, Withings, Fitdays…), or type the values in. With your body-fat and muscle data, recommended weights are based on your lean mass instead of only your bodyweight.</p>
       ${importBtns}</section>`;
   }
   const lean = leanMass(b), eb = effectiveBW(), p = db.profile;
@@ -586,22 +587,29 @@ function scaleImportSheet(res) {
     el.querySelector('[data-s="ok"]').addEventListener('click', () => { addBody(e); close(); toast('Scale data imported'); profileView(); });
   });
 }
-function bodyAddSheet() {
-  sheet(`${sheetHead('Add a measurement')}<div class="sheet-body">
-      <div class="field"><label>Date</label><input type="date" data-b="date" value="${today()}"></div>
-      <div class="two"><div class="field"><label>Weight (${unit()})</label><input data-b="weight" type="number" inputmode="decimal" value="${disp(db.profile.bw)}"></div>
-      <div class="field"><label>Body fat (%)</label><input data-b="fat" type="number" inputmode="decimal" placeholder="optional"></div></div>
-      <div class="two"><div class="field"><label>Fat-free mass (${unit()})</label><input data-b="lean" type="number" inputmode="decimal" placeholder="optional"></div>
-      <div class="field"><label>Muscle mass (${unit()})</label><input data-b="muscleKg" type="number" inputmode="decimal" placeholder="optional"></div></div>
-      <div class="two"><div class="field"><label>Water (%)</label><input data-b="water" type="number" inputmode="decimal" placeholder="optional"></div>
-      <div class="field"><label>Visceral fat</label><input data-b="visceral" type="number" inputmode="decimal" placeholder="optional"></div></div>
+// pre: values read from a screenshot (kg); the form shows them for checking before saving.
+function bodyAddSheet(pre = null) {
+  // masses keep two decimals in kg (64.15), converted for lb
+  const val = (k, mass) => (pre?.[k] == null ? '' : !mass ? pre[k] : unit() === 'kg' ? pre[k] : disp(pre[k]));
+  const found = pre ? Object.keys(pre).filter(k => k !== 'date').length : 0;
+  sheet(`${sheetHead(pre ? 'Check the values' : 'Add a measurement')}<div class="sheet-body">
+      ${pre ? `<p class="note" style="margin-top:0">${found ? `Read ${found} values from the screenshot. Check them against the image and correct anything that was misread.` : 'No values could be read from that image. Type them in below.'}</p>` : ''}
+      <div class="field"><label>Date${pre && !pre.date ? ' <span style="color:var(--accent)">· not found in the image, set the day you weighed in</span>' : ''}</label>
+        <input type="date" data-b="date" value="${pre?.date || today()}" ${pre && !pre.date ? 'style="border-color:var(--accent)"' : ''}></div>
+      <div class="two"><div class="field"><label>Weight (${unit()})</label><input data-b="weight" type="number" inputmode="decimal" value="${pre ? val('weight', 1) : disp(db.profile.bw)}"></div>
+      <div class="field"><label>Body fat (%)</label><input data-b="fat" type="number" inputmode="decimal" placeholder="optional" value="${val('fat')}"></div></div>
+      <div class="two"><div class="field"><label>Fat-free mass (${unit()})</label><input data-b="lean" type="number" inputmode="decimal" placeholder="optional" value="${val('lean', 1)}"></div>
+      <div class="field"><label>Muscle mass (${unit()})</label><input data-b="muscleKg" type="number" inputmode="decimal" placeholder="optional" value="${val('muscleKg', 1)}"></div></div>
+      <div class="two"><div class="field"><label>Water (%)</label><input data-b="water" type="number" inputmode="decimal" placeholder="optional" value="${val('water')}"></div>
+      <div class="field"><label>Visceral fat</label><input data-b="visceral" type="number" inputmode="decimal" placeholder="optional" value="${val('visceral')}"></div></div>
       <p class="note">Body fat % or fat-free mass is what personalizes the recommended weights.</p></div>
     <div class="sheet-foot"><button class="btn primary block" data-s="ok">Save</button></div>`, (el, close) => {
     el.querySelector('[data-s="ok"]').addEventListener('click', () => {
       const v = k => parseNum(el.querySelector(`[data-b="${k}"]`).value);
       const date = el.querySelector('[data-b="date"]').value, weight = toKg(v('weight'));
       if (!date || !weight) { toast('Enter a date and a weight'); return; }
-      const e = { date, weight };
+      // extra values from a screenshot that the form doesn't show (skeletal muscle, bone, BMI...)
+      const e = { ...(pre ? Object.fromEntries(['muscle', 'skeletal', 'bone', 'bmi'].filter(k => pre[k] != null).map(k => [k, pre[k]])) : {}), date, weight };
       if (v('fat') != null) e.fat = v('fat');
       if (v('lean') != null) e.lean = toKg(v('lean'));
       if (v('muscleKg') != null) e.muscleKg = toKg(v('muscleKg'));
@@ -610,6 +618,23 @@ function bodyAddSheet() {
       addBody([e]); close(); toast('Measurement saved'); profileView();
     });
   });
+}
+
+async function readScreenshot(file) {
+  let pct = null;
+  const close = sheet(`${sheetHead('Reading your screenshot')}<div class="sheet-body">
+      <p>Reading the values from the image on this phone. The first time, the text reader is downloaded (a few MB), so it can take a little longer.</p>
+      <div class="progress"><span data-s="bar"></span></div><p class="small muted" data-s="pct">Starting…</p></div>`, el => {
+    pct = p => { el.querySelector('[data-s="bar"]').style.width = `${Math.round(p * 100)}%`; el.querySelector('[data-s="pct"]').textContent = `${Math.round(p * 100)}%`; };
+  });
+  try {
+    const found = await readReport(file, p => pct?.(p));
+    close();
+    bodyAddSheet(found);
+  } catch (err) {
+    close();
+    toast(esc(err.message || 'Could not read that image'));
+  }
 }
 
 // ---------- sheets ----------
@@ -970,6 +995,9 @@ view.addEventListener('change', e => {
     p.set = true; save();
     toast('Profile saved');
     if (t.dataset.p === 'useBody') keepScroll(profileView);
+  } else if (t.id === 'scale-shot' && t.files[0]) {
+    readScreenshot(t.files[0]);
+    t.value = '';
   } else if (t.id === 'scale-import' && t.files[0]) {
     t.files[0].text().then(txt => scaleImportSheet(parseScaleCSV(txt))).catch(() => toast('Could not read that file'));
     t.value = '';

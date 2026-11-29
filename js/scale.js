@@ -140,3 +140,136 @@ export function parseScaleCSV(text) {
   const fields = [...new Set(entries.flatMap(Object.keys))].filter(k => k !== 'date');
   return { entries, fields, error: entries.length ? null : 'No rows with a valid date and weight.' };
 }
+
+// ---------- screenshots of scale reports (e.g. the Renpho share image) ----------
+// Text recognition runs in the browser with Tesseract.js (loaded on first use); the image is not uploaded.
+const TESSERACT = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+let tessLoading = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  return (tessLoading ||= new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = TESSERACT;
+    s.onload = () => resolve(window.Tesseract);
+    s.onerror = () => { tessLoading = null; reject(new Error('Could not load the text reader. Check your internet connection and try again.')); };
+    document.head.append(s);
+  }));
+}
+// Small screenshots are enlarged so the text is easier to read. Options: crop = [top, bottom] band
+// as fractions of the height; light = threshold that turns light text on a colored header into
+// black text on white (pixels whose darkest channel is above it become text).
+async function toCanvas(file, { crop = [0, 1], light = 0 } = {}) {
+  const img = await createImageBitmap(file);
+  const sy = Math.round(img.height * crop[0]), sh = Math.round(img.height * (crop[1] - crop[0]));
+  const scale = light ? Math.min(6, Math.max(1, 2400 / img.width)) : Math.min(3, Math.max(1, 1200 / img.width));
+  const c = document.createElement('canvas');
+  c.width = Math.round(img.width * scale); c.height = Math.round(sh * scale);
+  const g = c.getContext('2d', { willReadFrequently: !!light });
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(img, 0, sy, img.width, sh, 0, 0, c.width, c.height);
+  if (light) {
+    const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+    for (let i = 0; i < p.length; i += 4) {
+      const v = Math.min(p[i], p[i + 1], p[i + 2]) > light ? 0 : 255;
+      p[i] = p[i + 1] = p[i + 2] = v;
+    }
+    g.putImageData(d, 0, 0);
+  }
+  return c;
+}
+// Reads a scale report image: one pass over the whole image for the values; if no date was found,
+// a few passes over the colored header where apps like Renpho print the date in small light text.
+export async function readReport(file, onProgress) {
+  const T = await loadTesseract();
+  let pass = 0;
+  const worker = await T.createWorker('eng', 1, {
+    logger: m => { if (m.status === 'recognizing text') onProgress?.(pass === 0 ? m.progress * 0.8 : 0.8 + (pass - 1 + m.progress) * 0.066); },
+  });
+  try {
+    const out = parseReportText((await worker.recognize(await toCanvas(file))).data.text);
+    for (const light of [200, 185, 215]) {
+      if (out.date) break;
+      pass++;
+      const d = findDate((await worker.recognize(await toCanvas(file, { crop: [0.04, 0.14], light }))).data.text);
+      if (d) out.date = d;
+    }
+    return out;
+  } finally { await worker.terminate(); }
+}
+export async function ocrImage(file) {
+  const T = await loadTesseract();
+  const worker = await T.createWorker('eng', 1);
+  try { return (await worker.recognize(await toCanvas(file))).data.text; }
+  finally { await worker.terminate(); }
+}
+function findDate(text) {
+  for (const l of text.split(/\r?\n/)) {
+    const m = l.match(/[A-Za-z]{3,9}\.?\s+\d{1,2},?\s+\d{4}|\d{4}[-/.]\d{1,2}[-/.]\d{1,2}|\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}/);
+    const d = m && parseDate(m[0]);
+    if (d) return d;
+  }
+  return null;
+}
+
+// Each line with a known label takes the first number that follows it (same line or the next lines,
+// skipping words like "Average"). Whether a value is a percentage or a mass comes from its unit.
+const FAMILIES = [
+  ['lean', /fat[- ]?free|libre de grasa|masa magra|lean/],
+  ['skip', /subcut|protein|proteina|metabolic|metabol|\bbmr\b|\btmb\b|edad/],
+  ['skeletal', /skeletal|esquel/],
+  ['visceral', /visceral/],
+  ['fat', /body ?fat|grasa|\bfat\b/],
+  ['muscle', /muscle|muscul/],
+  ['water', /water|agua|\bwa\b|hidrat/],
+  ['bone', /bone|osea|oseo/],
+  ['bmi', /\bbmi\b|\bimc\b/],
+  ['weight', /weight|peso/],
+];
+const NUM = /(\d{1,4}(?:[.,]\d{1,2})?)\s*(%|kg|lbs?|kcal)?/i;
+export function parseReportText(text) {
+  const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const famOf = l => FAMILIES.find(([, re]) => re.test(plain(l)))?.[0];
+  const out = {};
+  for (let i = 0; i < lines.length; i++) {
+    const fam = famOf(lines[i]);
+    if (!fam) continue;
+    // value: after the label on this line, else the following lines until the next label
+    let found = null;
+    const label = lines[i].match(/^[^\d]*/)[0];
+    const rest = lines[i].slice(label.length);
+    found = rest.match(NUM);
+    for (let j = i + 1; !found && j < Math.min(lines.length, i + 4); j++) {
+      if (famOf(lines[j]) && !/^(average|excellent|below|above|high|low|standard|normal|ideal|good)/i.test(lines[j])) break;
+      found = lines[j].match(NUM);
+    }
+    if (!found || fam === 'skip') continue;
+    const v = parseNum(found[1]), unit = (found[2] || '').toLowerCase();
+    const set = (k, val) => { if (out[k] == null && val != null) out[k] = val; };
+    const kg = unit.startsWith('lb') ? v / LB : v;
+    if (fam === 'weight' && unit !== '%') set('weight', +kg.toFixed(2));
+    else if (fam === 'bmi') set('bmi', v);
+    else if (fam === 'visceral') set('visceral', v);
+    else if (fam === 'lean' && unit !== '%') set('lean', +kg.toFixed(2));
+    else if (fam === 'fat') set(unit === '%' ? 'fat' : 'fatKg', unit === '%' ? v : +kg.toFixed(2));
+    else if (fam === 'muscle') set(unit === '%' ? 'muscle' : 'muscleKg', unit === '%' ? v : +kg.toFixed(2));
+    else if (fam === 'skeletal') set(unit === '%' ? 'skeletal' : 'skeletalKg', unit === '%' ? v : +kg.toFixed(2));
+    else if (fam === 'water') set(unit === '%' ? 'water' : 'waterKg', unit === '%' ? v : +kg.toFixed(2));
+    else if (fam === 'bone' && unit !== '%') set('bone', +kg.toFixed(2));
+  }
+  const date = findDate(text);
+  if (date) out.date = date;
+  // Text recognition sometimes drops a decimal point ("44.2" read as "442"). Values outside a
+  // plausible range are divided by 10 (or 100) when that brings them into range, otherwise dropped.
+  const RANGES = { weight: [25, 300], fat: [2, 70], muscle: [10, 95], skeletal: [10, 70], water: [20, 85], visceral: [1, 40], bmi: [10, 70] };
+  const fit = (v, [lo, hi]) => [v, v / 10, v / 100].find(x => x >= lo && x <= hi);
+  for (const [k, r] of Object.entries(RANGES)) if (out[k] != null) { const v = fit(out[k], r); if (v == null) delete out[k]; else out[k] = +v.toFixed(2); }
+  for (const k of ['lean', 'fatKg', 'muscleKg', 'skeletalKg', 'waterKg', 'bone']) {
+    if (out[k] == null || !out.weight) continue;
+    const v = fit(out[k], [0.5, out.weight]);
+    if (v == null) delete out[k]; else out[k] = +v.toFixed(2);
+  }
+  if (out.fat == null && out.fatKg && out.weight) out.fat = +((out.fatKg / out.weight) * 100).toFixed(1);
+  if (out.water == null && out.waterKg && out.weight) out.water = +((out.waterKg / out.weight) * 100).toFixed(1);
+  return out;
+}
