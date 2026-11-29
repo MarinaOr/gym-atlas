@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Figure gallery (dev)</title>
+<link rel="stylesheet" href="../css/app.css">
+<style>
+  body { padding: 12px; overflow: auto; }
+  .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--w, 330px), 1fr)); gap: 10px; }
+  .it { background: var(--card); border-radius: 10px; padding: 6px; }
+  .it h4 { margin: 2px 4px 4px; font-size: 12px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; }
+  .row > div { background: var(--fig-bg); border-radius: 6px; aspect-ratio: 4/3; }
+  .row svg { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+<div class="g" id="g"></div>
+<script type="module">
+  import { EXERCISES, MUSCLES } from '../js/data.js';
+  import { figSVG, hlFor } from '../js/figure.js';
+  const qs = new URLSearchParams(location.search);
+  const q = qs.get('only');
+  if (qs.get('w')) document.body.style.setProperty('--w', qs.get('w') + 'px');
+  const list = q ? EXERCISES.filter(e => q.split(',').includes(e.id)) : EXERCISES;
+  document.getElementById('g').innerHTML = list.map((e, i) => {
+    const hl = hlFor(e, MUSCLES);
+    const third = qs.get('bad') ? `<div>${e.fig.bad ? figSVG(e, hl, 'bad') : ''}</div>` : '';
+    return `<div class="it"><h4>${i + 1}. ${e.id}</h4><div class="row" style="grid-template-columns:repeat(${third ? 3 : 2},1fr)"><div>${figSVG(e, hl, 's')}</div><div>${figSVG(e, hl, 'e')}</div>${third}</div></div>`;
+  }).join('');
+</script>
+</body>
+</html>

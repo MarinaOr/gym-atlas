@@ -1,0 +1,1619 @@
+// Exercise library, muscles, equipment and built-in plans.
+
+export const MUSCLES = {
+  glute_max: { name: 'Lower / main glute', latin: 'Gluteus maximus', part: 'glute' },
+  glute_med: { name: 'Upper / side glute', latin: 'Gluteus medius & minimus', part: 'glute' },
+  quad_rf: { name: 'Center quad', latin: 'Rectus femoris', part: 'thigh' },
+  quad_vl: { name: 'Outer quad', latin: 'Vastus lateralis', part: 'thigh' },
+  quad_vm: { name: 'Inner quad (teardrop)', latin: 'Vastus medialis', part: 'thigh' },
+  hams_bf: { name: 'Outer hamstring', latin: 'Biceps femoris', part: 'thigh' },
+  hams_st: { name: 'Inner hamstrings', latin: 'Semitendinosus & semimembranosus', part: 'thigh' },
+  adductors: { name: 'Inner thigh', latin: 'Adductors', part: 'thigh' },
+  abductors: { name: 'Outer hip', latin: 'Tensor fasciae latae', part: 'thigh' },
+  calves_gastroc: { name: 'Upper calf', latin: 'Gastrocnemius', part: 'shin' },
+  calves_soleus: { name: 'Lower / deep calf', latin: 'Soleus', part: 'shin' },
+  tibialis: { name: 'Shin', latin: 'Tibialis anterior', part: 'shin' },
+  chest_upper: { name: 'Upper chest', latin: 'Pectoralis major, clavicular head', part: 'chest' },
+  chest_mid: { name: 'Mid chest', latin: 'Pectoralis major, sternal head', part: 'chest' },
+  chest_lower: { name: 'Lower chest', latin: 'Pectoralis major, costal fibres', part: 'chest' },
+  lats: { name: 'Lats', latin: 'Latissimus dorsi', part: 'lats' },
+  traps_mid: { name: 'Mid back', latin: 'Middle & lower trapezius, rhomboids', part: 'midback' },
+  traps_upper: { name: 'Upper traps', latin: 'Upper trapezius', part: 'traps' },
+  lower_back: { name: 'Lower back', latin: 'Erector spinae', part: 'lowback' },
+  delt_front: { name: 'Front shoulder', latin: 'Anterior deltoid', part: 'delt' },
+  delt_side: { name: 'Side shoulder', latin: 'Lateral deltoid', part: 'delt' },
+  delt_rear: { name: 'Rear shoulder', latin: 'Posterior deltoid', part: 'delt' },
+  biceps: { name: 'Biceps', latin: 'Biceps brachii', part: 'ua' },
+  brachialis: { name: 'Brachialis', latin: 'Brachialis & brachioradialis', part: 'ua fa' },
+  forearms: { name: 'Forearms & grip', latin: 'Wrist flexors & extensors', part: 'fa' },
+  triceps_long: { name: 'Triceps long head', latin: 'Triceps brachii, long head', part: 'ua' },
+  triceps_lat: { name: 'Triceps outer heads', latin: 'Triceps brachii, lateral & medial heads', part: 'ua' },
+  abs_upper: { name: 'Upper abs', latin: 'Rectus abdominis (upper)', part: 'abs' },
+  abs_lower: { name: 'Lower abs', latin: 'Rectus abdominis (lower)', part: 'abs' },
+  obliques: { name: 'Obliques', latin: 'External & internal obliques', part: 'obl' },
+  hip_flexors: { name: 'Hip flexors', latin: 'Iliopsoas', part: 'thigh' },
+};
+
+export const GROUPS = [
+  { id: 'glutes', name: 'Glutes', lower: true, muscles: ['glute_max', 'glute_med'] },
+  { id: 'quads', name: 'Quads', lower: true, muscles: ['quad_rf', 'quad_vl', 'quad_vm'] },
+  { id: 'hamstrings', name: 'Hamstrings', lower: true, muscles: ['hams_bf', 'hams_st'] },
+  { id: 'thighs', name: 'Inner & outer thigh', lower: true, muscles: ['adductors', 'abductors'] },
+  { id: 'calves', name: 'Calves & shins', lower: true, muscles: ['calves_gastroc', 'calves_soleus', 'tibialis'] },
+  { id: 'chest', name: 'Chest', muscles: ['chest_upper', 'chest_mid', 'chest_lower'] },
+  { id: 'back', name: 'Back', muscles: ['lats', 'traps_mid', 'traps_upper', 'lower_back'] },
+  { id: 'shoulders', name: 'Shoulders', muscles: ['delt_front', 'delt_side', 'delt_rear'] },
+  { id: 'biceps', name: 'Biceps & forearms', muscles: ['biceps', 'brachialis', 'forearms'] },
+  { id: 'triceps', name: 'Triceps', muscles: ['triceps_long', 'triceps_lat'] },
+  { id: 'core', name: 'Core', muscles: ['abs_upper', 'abs_lower', 'obliques', 'hip_flexors'] },
+];
+for (const g of GROUPS) for (const m of g.muscles) MUSCLES[m].group = g.id;
+
+export const EQUIP = {
+  barbell: 'Barbell', dumbbell: 'Dumbbells', kettlebell: 'Kettlebell', machine: 'Machine',
+  cable: 'Cable', bodyweight: 'Bodyweight / floor', bench: 'Bench', band: 'Band',
+  bar: 'Pull-up / dip bar', box: 'Box / step',
+};
+
+const STAND = { P: [110, 80], t: -90, A1: [114, 158], A2: [110, 158], W1: ['S', 3, 53] };
+const SUPINE = { P: [118, 152], t: 181, h: 4, A1: [160, 158], A2: [156, 158] };
+
+export const EXERCISES = [
+  // ---------------- GLUTES ----------------
+  {
+    id: 'hip-thrust', name: 'Barbell Hip Thrust', eq: ['barbell', 'bench'], level: 'Beginner',
+    pri: ['glute_max'], sec: ['glute_med', 'hams_st', 'quad_rf'], reps: '4 × 8–12',
+    rec: { std: [0.6, 1.2, 1.8], per: 'bar', min: 20 },
+    steps: [
+      'Sit with your upper back (just under the shoulder blades) against a bench and a padded bar over your hip crease.',
+      'Plant your feet hip-width apart, so your shins are vertical at the top.',
+      'Tuck your chin, brace, and drive through your heels until your torso is parallel to the floor.',
+      'Squeeze your glutes for a second at the top, then lower under control.',
+    ],
+    avoid: [
+      'Arching your lower back to get higher. Finish with ribs down and pelvis slightly tucked.',
+      'Feet too far away (hamstrings take over) or too close (quads take over).',
+      'Pushing through your toes so your heels lift.',
+    ],
+    fig: {
+      s: { P: [102, 146], t: 212, h: 10, A1: [150, 158], A2: [146, 158], W1: ['P', -6, 16, 'l'], eb1: -1 },
+      e: { P: [112, 121], t: 180 },
+      props: [{ k: 'bench', x: 18, y: 126, w: 56 }, { k: 'bar', at: ['P', -6, 16, 'l'] }],
+      bad: { from: 'e', o: { sp: -9, h: -16 }, txt: 'Over-arched lower back, head thrown back' },
+    },
+  },
+  {
+    id: 'glute-bridge', name: 'Glute Bridge', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['glute_max'], sec: ['hams_st', 'glute_med'], reps: '3 × 12–20',
+    rec: { bw: true, note: 'Hold a dumbbell or plate on your hips, or switch to the barbell hip thrust.' },
+    steps: [
+      'Lie on your back with knees bent and feet flat, hip-width apart, close to your glutes.',
+      'Brace your core and press through your heels to lift your hips.',
+      'Stop when your body forms a straight line from shoulders to knees and squeeze your glutes.',
+      'Lower slowly until your glutes nearly touch the floor.',
+    ],
+    avoid: [
+      'Arching your lower back at the top instead of squeezing the glutes.',
+      'Letting your knees cave inward.',
+    ],
+    fig: {
+      s: { ...SUPINE, P: [112, 152], A1: [154, 158], A2: [150, 158], W1: [118, 160] },
+      e: { P: [114, 126], t: 150, h: 14, W1: [124, 160] },
+      props: [{ k: 'mat', x: 34, w: 150 }],
+    },
+  },
+  {
+    id: 'cable-kickback', name: 'Cable Glute Kickback', eq: ['cable'], level: 'Beginner',
+    pri: ['glute_max'], sec: ['glute_med', 'hams_bf'], reps: '3 × 12–15 each leg',
+    rec: { std: [0.08, 0.15, 0.25], per: 'stack' },
+    steps: [
+      'Attach an ankle strap to a low pulley and face the machine, holding the frame.',
+      'Hinge forward slightly and brace your core, standing leg softly bent.',
+      'Kick the strapped leg back and up by squeezing the glute, keeping the knee slightly bent.',
+      'Pause at the top, then return slowly without letting the weight stack touch.',
+    ],
+    avoid: [
+      'Swinging the leg with momentum.',
+      'Arching your lower back to lift the leg higher. Stop when the hip is fully extended.',
+      'Rotating the hip open at the top.',
+    ],
+    fig: {
+      s: { P: [108, 80], t: -74, A1: [112, 152], A2: [118, 158], W1: [166, 64], ft1: 20 },
+      e: { A1: [58, 122], ft1: 60 },
+      props: [{ k: 'rect', x: 168, y: 14, w: 8, h: 150, c: 'p2' }, { k: 'cable', from: [168, 150], to: 'A1' }],
+    },
+  },
+  {
+    id: 'bulgarian-split-squat', name: 'Bulgarian Split Squat', eq: ['dumbbell', 'bench'], level: 'Intermediate',
+    pri: ['glute_max', 'quad_vl', 'quad_rf'], sec: ['adductors', 'glute_med', 'quad_vm'], reps: '3 × 8–12 each leg',
+    rec: { std: [0.08, 0.18, 0.28], per: 'each' },
+    steps: [
+      'Stand about two steps in front of a bench and rest the top of your back foot on it.',
+      'Hold a dumbbell in each hand, chest up, weight over the front foot.',
+      'Lower straight down until the back knee is just above the floor.',
+      'Push through the front heel to stand. Lean forward a little more to bias the glutes.',
+    ],
+    avoid: [
+      'Front foot too close to the bench, so the knee shoots far forward and the heel lifts.',
+      'Pushing off the back foot instead of the front leg.',
+      'Front knee caving inward.',
+    ],
+    fig: {
+      s: { P: [106, 82], t: -86, A1: [130, 158], A2: [70, 120], ft2: 165, W1: ['S', 2, 53] },
+      e: { P: [100, 116], t: -80 },
+      props: [{ k: 'bench', x: 30, y: 126, w: 46 }, { k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'hip-abduction', name: 'Hip Abduction Machine', eq: ['machine'], level: 'Beginner',
+    pri: ['glute_med'], sec: ['abductors', 'glute_max'], reps: '3 × 15–20',
+    rec: { std: [0.4, 0.7, 1.0], per: 'stack' },
+    steps: [
+      'Sit with your back against the pad and the pads on the outside of your knees.',
+      'Hold the handles and brace your core.',
+      'Push your knees apart as far as you can control, squeezing the side glutes.',
+      'Pause, then let your legs come back slowly.',
+    ],
+    avoid: [
+      'Letting the weights slam together between reps.',
+      'Rocking your torso to move the weight.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 104], t: -90, sc: { th: 0.45 }, A1: [107, 160], A2: [123, 160], W1: ['P1', -16, 4], W2: ['P2', 16, 4] },
+      e: { A1: [82, 157], A2: [148, 157] },
+      props: [
+        { k: 'rect', x: 96, y: 30, w: 38, h: 76, c: 'p2' }, { k: 'rect', x: 82, y: 106, w: 66, h: 9 },
+        { k: 'line', a: [115, 115], b: [115, 164], w: 5 },
+        { k: 'pad', a: ['K1', -7, -8], b: ['K1', -7, 8], w: 7, z: 'f' }, { k: 'pad', a: ['K2', 7, -8], b: ['K2', 7, 8], w: 7, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'band-walk', name: 'Banded Lateral Walk', eq: ['band'], level: 'Beginner',
+    pri: ['glute_med'], sec: ['abductors', 'glute_max'], reps: '3 × 15 steps each way',
+    rec: { band: true },
+    steps: [
+      'Put a mini band just above your knees or around your ankles.',
+      'Stand with feet hip-width apart in a quarter squat, hands on hips.',
+      'Step sideways, leading with the heel, keeping tension on the band.',
+      'Bring the other foot in only partway so the band never goes slack.',
+    ],
+    avoid: [
+      'Standing up tall between steps.',
+      'Letting knees collapse inward.',
+      'Rocking your upper body side to side.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [114, 90], t: -90, A1: [102, 158], A2: [126, 158], W1: ['P1', -8, -6], W2: ['P2', 8, -6] },
+      e: { P: [108, 90], A1: [86, 158] },
+      props: [{ k: 'band', a: ['K1', 2, 6], b: ['K2', -2, 6] }],
+    },
+  },
+  {
+    id: 'pull-through', name: 'Cable Pull-Through', eq: ['cable'], level: 'Beginner',
+    pri: ['glute_max', 'hams_bf'], sec: ['hams_st', 'lower_back'], reps: '3 × 12–15',
+    rec: { std: [0.2, 0.4, 0.6], per: 'stack' },
+    steps: [
+      'Attach a rope to a low pulley, face away and hold it between your legs.',
+      'Walk forward to lift the weight, feet a bit wider than hips.',
+      'Hinge at the hips, letting the rope travel back through your legs, back flat.',
+      'Drive your hips forward to stand tall and squeeze your glutes.',
+    ],
+    avoid: [
+      'Squatting down instead of pushing the hips back.',
+      'Pulling with your arms. They only hold the rope.',
+      'Leaning back at the top.',
+    ],
+    fig: {
+      s: { P: [96, 90], t: -18, A1: [124, 158], A2: [118, 158], W1: [108, 128] },
+      e: { P: [112, 80], t: -92, W1: ['P', 8, 10] },
+      props: [{ k: 'stack', x: 8, y: 30, h: 134 }, { k: 'cable', from: [28, 152], to: 'W1' }, { k: 'handle', at: 'W1' }],
+    },
+  },
+  {
+    id: 'step-up', name: 'Dumbbell Step-Up', eq: ['dumbbell', 'box'], level: 'Beginner',
+    pri: ['glute_max', 'quad_vl'], sec: ['quad_rf', 'glute_med', 'hams_bf'], reps: '3 × 10 each leg',
+    rec: { std: [0.08, 0.16, 0.25], per: 'each' },
+    steps: [
+      'Stand in front of a sturdy box or bench, a dumbbell in each hand.',
+      'Place your whole foot on the box.',
+      'Lean slightly forward and drive through that heel to stand up on the box.',
+      'Step down slowly with the same leg in control and repeat.',
+    ],
+    avoid: [
+      'Pushing off the floor with the back foot.',
+      'A box so high that your hips start below your knee.',
+      'Knee drifting inward on the way up.',
+    ],
+    fig: {
+      vb: [0, -30, 240, 210],
+      s: { P: [110, 86], t: -80, A1: [142, 126], A2: [104, 158], W1: ['S', 2, 53] },
+      e: { P: [140, 50], t: -90, A2: [134, 122], ft2: 20 },
+      props: [{ k: 'rect', x: 118, y: 133, w: 58, h: 31, rx: 3 }, { k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'donkey-kick', name: 'Donkey Kick', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['glute_max'], sec: ['hams_bf'], reps: '3 × 15 each leg',
+    rec: { bw: true, note: 'Add an ankle weight or a band around your feet.' },
+    steps: [
+      'Start on all fours, hands under shoulders and knees under hips.',
+      'Keep the knee bent at 90° and kick one heel toward the ceiling.',
+      'Stop when your thigh is in line with your body and squeeze the glute.',
+      'Lower with control without resting the knee.',
+    ],
+    avoid: [
+      'Arching your lower back to lift the leg higher.',
+      'Shifting your hips to the side.',
+    ],
+    fig: {
+      s: { P: [82, 112], t: -2, A1: [44, 156], A2: [46, 156], ft1: 180, ft2: 180, W1: [128, 160] },
+      e: { A1: [40, 70] },
+      props: [{ k: 'mat', x: 24, w: 130 }],
+    },
+  },
+  {
+    id: 'kb-swing', name: 'Kettlebell Swing', eq: ['kettlebell'], level: 'Intermediate',
+    pri: ['glute_max', 'hams_bf'], sec: ['hams_st', 'lower_back', 'delt_front', 'forearms'], reps: '4 × 15–20',
+    rec: { std: [0.15, 0.25, 0.35], per: 'one' },
+    steps: [
+      'Stand with feet slightly wider than shoulders, kettlebell in both hands.',
+      'Hike the bell back between your legs by hinging at the hips, back flat.',
+      'Snap your hips forward to float the bell to chest height. Your arms only guide it.',
+      'Let it fall back and hinge again, keeping the rhythm.',
+    ],
+    avoid: [
+      'Lifting the bell with your arms or shoulders.',
+      'Squatting the swing instead of hinging.',
+      'Leaning back at the top.',
+    ],
+    fig: {
+      s: { P: [94, 86], t: -26, A1: [122, 158], A2: [116, 158], W1: [112, 122] },
+      e: { P: [112, 80], t: -92, W1: ['S', 54, 2] },
+      props: [{ k: 'kb', at: 'W1' }],
+    },
+  },
+  {
+    id: 'side-lying-abduction', name: 'Side-Lying Leg Raise', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['glute_med'], sec: ['abductors'], reps: '3 × 15–20 each leg',
+    rec: { bw: true, note: 'Add an ankle weight or a mini band above the knees.' },
+    steps: [
+      'Lie on your side with legs straight and stacked, head resting on your lower arm.',
+      'Point the top toes slightly down and keep your hips stacked.',
+      'Lift the top leg to about 45°, leading with the heel.',
+      'Lower slowly without letting the legs touch.',
+    ],
+    avoid: [
+      'Rolling your hips backward. This shifts the work to the hip flexors.',
+      'Swinging the leg up fast.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [130, 146], t: 180, A1: [206, 156], A2: [204, 148], W1: [36, 156], W2: ['P2', -6, -2], ft1: 6, ft2: 6, kb1: -1, kb2: 1 },
+      e: { A2: [194, 102] },
+      props: [{ k: 'mat', x: 24, w: 200 }],
+    },
+  },
+
+  // ---------------- QUADS ----------------
+  {
+    id: 'back-squat', name: 'Barbell Back Squat', eq: ['barbell'], level: 'Intermediate',
+    pri: ['quad_vl', 'quad_rf', 'quad_vm', 'glute_max'], sec: ['adductors', 'lower_back', 'hams_st'], reps: '4 × 6–10',
+    rec: { std: [0.5, 0.9, 1.3], per: 'bar', min: 20 },
+    steps: [
+      'Set the bar on your upper back (not your neck), hands just outside the shoulders.',
+      'Feet shoulder-width, toes turned out slightly. Brace your core hard.',
+      'Sit down and back, knees tracking over your toes, until thighs are at least parallel.',
+      'Drive up through the whole foot, keeping your chest up.',
+    ],
+    avoid: [
+      'Knees caving inward on the way up.',
+      'Heels lifting or weight shifting onto the toes.',
+      'Lower back rounding at the bottom (the "butt wink").',
+    ],
+    fig: {
+      s: { P: [114, 80], t: -88, A1: [118, 158], A2: [114, 158], W1: ['S', 2, -11, 'l'], eb1: -1 },
+      e: { P: [94, 126], t: -46 },
+      props: [{ k: 'bar', at: ['S', 4, -9, 'l'] }],
+      bad: { from: 'e', o: { sp: 10, t: -30, h: 10 }, txt: 'Chest collapsing, back rounding' },
+    },
+  },
+  {
+    id: 'front-squat', name: 'Barbell Front Squat', eq: ['barbell'], level: 'Advanced',
+    pri: ['quad_rf', 'quad_vl', 'quad_vm'], sec: ['glute_max', 'abs_upper', 'traps_mid'], reps: '4 × 5–8',
+    rec: { std: [0.4, 0.75, 1.1], per: 'bar', min: 20 },
+    steps: [
+      'Rest the bar on the front of your shoulders, elbows high, fingertips under the bar.',
+      'Feet shoulder-width, brace your core.',
+      'Squat straight down, keeping your torso upright and elbows up.',
+      'Drive up, leading with your elbows and chest.',
+    ],
+    avoid: [
+      'Elbows dropping, so the bar rolls forward.',
+      'Rounding the upper back.',
+    ],
+    fig: {
+      s: { P: [114, 80], t: -90, A1: [118, 158], A2: [114, 158], W1: ['S', 3, 9, 'l'] },
+      e: { P: [96, 128], t: -62 },
+      props: [{ k: 'bar', at: ['S', 4, 10, 'l'] }],
+    },
+  },
+  {
+    id: 'goblet-squat', name: 'Goblet Squat', eq: ['dumbbell', 'kettlebell'], level: 'Beginner',
+    pri: ['quad_rf', 'quad_vl', 'glute_max'], sec: ['adductors', 'quad_vm', 'abs_upper'], reps: '3 × 10–12',
+    rec: { std: [0.15, 0.3, 0.45], per: 'one' },
+    steps: [
+      'Hold one dumbbell vertically against your chest, elbows pointing down.',
+      'Feet shoulder-width, toes slightly out.',
+      'Squat down between your heels, elbows brushing the inside of your knees.',
+      'Stand by pushing the floor away, chest tall.',
+    ],
+    avoid: [
+      'Letting the weight pull your chest forward.',
+      'Heels coming off the floor.',
+    ],
+    fig: {
+      s: { P: [114, 80], t: -90, A1: [118, 158], A2: [114, 158], W1: ['S', -12, 14, 'l'] },
+      e: { P: [98, 132], t: -64 },
+      props: [{ k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'bw-squat', name: 'Bodyweight Squat', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['quad_rf', 'quad_vl', 'glute_max'], sec: ['adductors', 'hams_st'], reps: '3 × 15–20',
+    rec: { bw: true, note: 'Slow the lowering to 3 seconds, or switch to the goblet squat.' },
+    steps: [
+      'Stand with feet shoulder-width, toes slightly out.',
+      'Reach your arms forward and sit your hips down and back.',
+      'Go as low as you can with a flat back and heels down.',
+      'Stand up tall and squeeze your glutes.',
+    ],
+    avoid: [
+      'Knees caving inward.',
+      'Rising onto your toes.',
+    ],
+    fig: {
+      s: { P: [114, 80], t: -90, A1: [118, 158], A2: [114, 158], W1: ['S', 2, 52] },
+      e: { P: [96, 128], t: -58, W1: ['S', 52, 2] },
+    },
+  },
+  {
+    id: 'wall-sit', name: 'Wall Sit', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['quad_rf', 'quad_vl', 'quad_vm'], sec: ['glute_max'], reps: '3 × 30–60 s',
+    rec: { bw: true, note: 'Hold a plate on your thighs or extend the time.' },
+    steps: [
+      'Stand with your back against a wall and walk your feet forward.',
+      'Slide down until your thighs are parallel to the floor, knees at 90°.',
+      'Keep your back flat on the wall and hold.',
+    ],
+    avoid: [
+      'Knees in front of your toes. Walk your feet out further.',
+      'Pressing your hands on your thighs to help.',
+    ],
+    fig: {
+      s: { P: [80, 122], t: -90, A1: [120, 158], A2: [116, 158], W1: ['P', 14, 4] },
+      e: {},
+      props: [{ k: 'rect', x: 56, y: 0, w: 12, h: 164, rx: 0, c: 'p2' }],
+    },
+  },
+  {
+    id: 'leg-press', name: 'Leg Press', eq: ['machine'], level: 'Beginner',
+    pri: ['quad_vl', 'quad_rf', 'quad_vm'], sec: ['glute_max', 'adductors'], reps: '4 × 10–12',
+    rec: { std: [1.0, 1.8, 2.6], per: 'stack' },
+    steps: [
+      'Sit with your back and hips flat on the pad, feet shoulder-width on the platform.',
+      'Release the safeties and lower the platform until knees reach about 90°.',
+      'Press through your whole foot until legs are almost straight.',
+      'Place feet higher on the platform for more glutes, lower for more quads.',
+    ],
+    avoid: [
+      'Locking your knees hard at the top.',
+      'Going so deep that your hips curl off the pad.',
+      'Pushing through your toes.',
+    ],
+    fig: {
+      s: { P: [74, 132], t: -136, h: 12, A1: [106, 96], A2: [102, 98], ft1: -60, ft2: -60, W1: ['P', 10, -2] },
+      e: { A1: [130, 78], A2: [126, 80] },
+      props: [
+        { k: 'line', a: [136, 116], b: [214, 54], w: 5 }, { k: 'line', a: [70, 142], b: [70, 164], w: 5 },
+        { k: 'line', a: [70, 160], b: [176, 160], w: 4 }, { k: 'line', a: [176, 160], b: [196, 70], w: 4 },
+        { k: 'pad', a: ['P', -4, -13, 'l'], b: ['N', 2, -13, 'l'], w: 8 },
+        { k: 'pad', a: ['A1', -6, -14], b: ['A1', 14, 6], w: 6, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'leg-extension', name: 'Leg Extension', eq: ['machine'], level: 'Beginner',
+    pri: ['quad_rf', 'quad_vl', 'quad_vm'], sec: [], reps: '3 × 12–15',
+    rec: { std: [0.3, 0.55, 0.8], per: 'stack' },
+    steps: [
+      'Sit with your knees lined up with the machine pivot and the pad on your lower shins.',
+      'Hold the handles and keep your hips down.',
+      'Straighten your legs and squeeze your quads for a second at the top.',
+      'Lower slowly over 2–3 seconds.',
+    ],
+    avoid: [
+      'Kicking the weight up with momentum.',
+      'Lifting your hips off the seat.',
+    ],
+    fig: {
+      s: { P: [100, 118], t: -96, A1: [140, 156], A2: [136, 156], W1: ['P', 8, 8], ft1: 10 },
+      e: { A1: [176, 112], A2: [172, 113], ft1: -70 },
+      props: [
+        { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 76, h: 9 },
+        { k: 'line', a: [104, 134], b: [104, 164], w: 5 },
+        { k: 'circ', at: { seg: ['K1', 'A1'], u: 0.85, v: -7 }, r: 6, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'hack-squat', name: 'Hack Squat', eq: ['machine'], level: 'Intermediate',
+    pri: ['quad_vl', 'quad_rf', 'quad_vm'], sec: ['glute_max', 'adductors'], reps: '4 × 8–12',
+    rec: { std: [0.6, 1.1, 1.6], per: 'stack' },
+    steps: [
+      'Stand on the platform with your back flat on the pad and shoulders under the pads.',
+      'Feet shoulder-width, middle of the platform.',
+      'Release the safeties and squat down until thighs are at least parallel.',
+      'Drive up through the whole foot.',
+    ],
+    avoid: [
+      'Heels lifting at the bottom.',
+      'Hips peeling off the back pad.',
+    ],
+    fig: {
+      s: { P: [100, 82], t: -108, A1: [128, 154], A2: [124, 154], W1: ['S', 2, 10, 'l'], ft1: -12, ft2: -12 },
+      e: { P: [78, 126], t: -112 },
+      props: [
+        { k: 'line', a: [36, 164], b: [96, 4], w: 5 },
+        { k: 'pad', a: ['P', -6, -13, 'l'], b: ['N', -2, -13, 'l'], w: 8 },
+        { k: 'pad', a: [104, 163], b: [152, 151], w: 6 },
+      ],
+    },
+  },
+  {
+    id: 'walking-lunge', name: 'Dumbbell Walking Lunge', eq: ['dumbbell'], level: 'Beginner',
+    pri: ['quad_vl', 'quad_rf', 'glute_max'], sec: ['adductors', 'glute_med', 'hams_st'], reps: '3 × 10 each leg',
+    rec: { std: [0.08, 0.18, 0.28], per: 'each' },
+    steps: [
+      'Stand tall with a dumbbell in each hand.',
+      'Take a long step forward and lower until both knees are at about 90°.',
+      'Push through the front heel and bring the back foot forward into the next step.',
+    ],
+    avoid: [
+      'Steps so short that the front heel lifts.',
+      'Back knee slamming into the floor.',
+      'Torso leaning far forward.',
+    ],
+    fig: {
+      s: { P: [112, 80], t: -90, A1: [118, 158], A2: [110, 158], W1: ['S', 2, 53] },
+      e: { P: [108, 118], t: -88, A1: [146, 158], A2: [74, 150], ft2: 50 },
+      props: [{ k: 'db', at: 'W1' }],
+    },
+  },
+
+  // ---------------- HAMSTRINGS ----------------
+  {
+    id: 'rdl', name: 'Romanian Deadlift', eq: ['barbell'], level: 'Intermediate',
+    pri: ['hams_bf', 'hams_st', 'glute_max'], sec: ['lower_back', 'forearms', 'adductors'], reps: '4 × 8–10',
+    rec: { std: [0.5, 0.9, 1.3], per: 'bar', min: 20 },
+    steps: [
+      'Stand tall holding the bar at your thighs, hands just outside your legs.',
+      'Soften your knees and push your hips straight back, sliding the bar down your thighs.',
+      'Lower until you feel a strong hamstring stretch (usually mid-shin), back flat.',
+      'Drive your hips forward to stand and squeeze your glutes.',
+    ],
+    avoid: [
+      'Rounding your back to reach lower.',
+      'Bending the knees too much, which turns it into a squat.',
+      'Letting the bar drift away from your legs.',
+    ],
+    fig: {
+      s: { ...STAND, W1: ['S', 6, 52] },
+      e: { P: [90, 86], t: -12, W1: ['S', 2, 52] },
+      props: [{ k: 'bar', at: 'W1' }],
+      bad: { from: 'e', o: { sp: 12, t: -2, h: 16 }, txt: 'Rounded lower back' },
+    },
+  },
+  {
+    id: 'deadlift', name: 'Conventional Deadlift', eq: ['barbell'], level: 'Intermediate',
+    pri: ['glute_max', 'hams_bf', 'lower_back'], sec: ['hams_st', 'quad_vl', 'traps_upper', 'forearms', 'lats'], reps: '3 × 3–6',
+    rec: { std: [0.7, 1.2, 1.7], per: 'bar', min: 20 },
+    steps: [
+      'Stand with mid-foot under the bar, feet hip-width.',
+      'Hinge and grip the bar just outside your knees. Shins touch the bar.',
+      'Pull your chest up, flatten your back and pull the slack out of the bar.',
+      'Push the floor away and stand tall, keeping the bar against your legs.',
+    ],
+    avoid: [
+      'Rounding your back off the floor.',
+      'Hips shooting up first, which turns it into a stiff-leg pull.',
+      'Leaning back at lockout.',
+    ],
+    fig: {
+      s: { P: [90, 114], t: -28, A1: [118, 158], A2: [114, 158], W1: [124, 147] },
+      e: { P: [110, 80], t: -90, W1: ['S', 5, 53] },
+      props: [{ k: 'bar', at: 'W1' }],
+      bad: { from: 's', o: { sp: 14, t: -18, h: 10 }, txt: 'Rounded back off the floor' },
+    },
+  },
+  {
+    id: 'lying-leg-curl', name: 'Lying Leg Curl', eq: ['machine'], level: 'Beginner',
+    pri: ['hams_bf', 'hams_st'], sec: ['calves_gastroc'], reps: '3 × 10–12',
+    rec: { std: [0.2, 0.4, 0.6], per: 'stack' },
+    steps: [
+      'Lie face down with knees just past the bench edge and the pad above your heels.',
+      'Hold the handles and press your hips into the bench.',
+      'Curl your heels toward your glutes as far as you can.',
+      'Lower slowly until your legs are almost straight.',
+    ],
+    avoid: [
+      'Hips lifting off the bench.',
+      'Dropping the weight on the way down.',
+    ],
+    fig: {
+      s: { P: [112, 108], t: -2, h: -8, A1: [34, 110], A2: [36, 110], ft1: 110, ft2: 110, W1: [172, 128] },
+      e: { A1: [74, 70], A2: [76, 72], ft1: 200, ft2: 200 },
+      props: [
+        { k: 'rect', x: 54, y: 116, w: 136, h: 8, rx: 4 }, { k: 'line', a: [80, 124], b: [80, 164], w: 4 },
+        { k: 'line', a: [170, 124], b: [170, 164], w: 4 },
+        { k: 'circ', at: { seg: ['K1', 'A1'], u: 0.9, v: 7 }, r: 6, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'seated-leg-curl', name: 'Seated Leg Curl', eq: ['machine'], level: 'Beginner',
+    pri: ['hams_st', 'hams_bf'], sec: ['calves_gastroc'], reps: '3 × 10–12',
+    rec: { std: [0.25, 0.45, 0.65], per: 'stack' },
+    steps: [
+      'Sit with knees lined up with the pivot, the lower pad behind your ankles and the thigh pad snug.',
+      'Hold the handles and sit tall.',
+      'Curl your heels down and back as far as possible.',
+      'Return slowly to straight legs.',
+    ],
+    avoid: [
+      'Thigh pad too loose, letting your hips lift.',
+      'Using a range that is too short.',
+    ],
+    fig: {
+      s: { P: [100, 118], t: -96, A1: [176, 112], A2: [172, 113], ft1: -70, ft2: -70, W1: ['P', 8, 8] },
+      e: { A1: [128, 152], A2: [124, 152], ft1: 30, ft2: 30 },
+      props: [
+        { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 76, h: 9 },
+        { k: 'line', a: [104, 134], b: [104, 164], w: 5 },
+        { k: 'rect', x: 116, y: 100, w: 26, h: 7, z: 'f' },
+        { k: 'circ', at: { seg: ['K1', 'A1'], u: 0.88, v: 7 }, r: 6, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'good-morning', name: 'Good Morning', eq: ['barbell'], level: 'Advanced',
+    pri: ['hams_bf', 'hams_st'], sec: ['glute_max', 'lower_back'], reps: '3 × 8–10',
+    rec: { std: [0.25, 0.45, 0.7], per: 'bar', min: 20 },
+    steps: [
+      'Set the bar on your upper back like a squat, feet hip-width.',
+      'Soften your knees and push your hips back, lowering your chest.',
+      'Stop when your torso is near parallel or your hamstrings are fully stretched.',
+      'Drive your hips forward to return to standing.',
+    ],
+    avoid: [
+      'Rounding your back. Start light: this lift punishes bad form.',
+      'Bending the knees a lot.',
+    ],
+    fig: {
+      s: { ...STAND, W1: ['S', 2, -11, 'l'], eb1: -1 },
+      e: { P: [92, 86], t: -8 },
+      props: [{ k: 'bar', at: ['S', 4, -9, 'l'] }],
+    },
+  },
+  {
+    id: 'single-leg-rdl', name: 'Single-Leg Romanian Deadlift', eq: ['dumbbell'], level: 'Intermediate',
+    pri: ['hams_bf', 'hams_st', 'glute_max'], sec: ['glute_med', 'lower_back'], reps: '3 × 8–10 each leg',
+    rec: { std: [0.08, 0.16, 0.25], per: 'each' },
+    steps: [
+      'Stand on one leg, knee soft, dumbbells in hand.',
+      'Hinge forward while the free leg reaches straight back.',
+      'Lower until your torso and back leg are near parallel to the floor.',
+      'Drive the standing hip forward to return.',
+    ],
+    avoid: [
+      'Hips rotating open (the back toes should point at the floor).',
+      'Rounding your back.',
+    ],
+    fig: {
+      s: { ...STAND, A2: [100, 150], ft2: 60, W1: ['S', 4, 52] },
+      e: { P: [100, 84], t: -4, A2: [26, 90], ft2: 90, W1: ['S', 2, 52] },
+      props: [{ k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'nordic-curl', name: 'Nordic Hamstring Curl', eq: ['bodyweight'], level: 'Advanced',
+    pri: ['hams_bf', 'hams_st'], sec: ['calves_gastroc', 'glute_max'], reps: '3 × 4–8',
+    rec: { bw: true, note: 'Use a band from above to assist, or slow the lowering further.' },
+    steps: [
+      'Kneel on a pad with your ankles anchored under something solid.',
+      'Keep a straight line from knees to head, hips locked.',
+      'Lower forward as slowly as you can, resisting with your hamstrings.',
+      'Catch yourself with your hands and push back up lightly.',
+    ],
+    avoid: [
+      'Bending at the hips. This takes the work off the hamstrings.',
+      'Dropping fast in the first half.',
+    ],
+    fig: {
+      s: { P: [100, 116], t: -90, A1: [62, 156], A2: [64, 156], ft1: 180, ft2: 180, W1: ['S', -10, 8, 'l'] },
+      e: { P: [136, 140], t: -24, W1: ['S', 16, 26] },
+      props: [{ k: 'rect', x: 84, y: 159, w: 30, h: 5 }, { k: 'circ', at: ['A1', 0, -9], r: 6 }],
+    },
+  },
+  {
+    id: 'sumo-deadlift', name: 'Sumo Deadlift', eq: ['barbell'], level: 'Intermediate',
+    pri: ['glute_max', 'adductors', 'quad_vl'], sec: ['hams_st', 'lower_back', 'traps_upper', 'forearms'], reps: '3 × 4–6',
+    rec: { std: [0.7, 1.2, 1.7], per: 'bar', min: 20 },
+    steps: [
+      'Take a wide stance, toes turned out, shins close to the bar.',
+      'Grip the bar inside your legs with straight arms.',
+      'Push your knees out, chest up, and pull the slack out of the bar.',
+      'Push the floor apart and stand tall, hips through at the top.',
+    ],
+    avoid: [
+      'Knees caving in as the bar leaves the floor.',
+      'Hips shooting up first.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 118], t: -90, sc: { t: 0.72 }, A1: [82, 158], A2: [148, 158], ft1: 110, W1: [106, 146], W2: [124, 146] },
+      e: { P: [115, 82], sc: { t: 1 }, W1: [107, 96], W2: [123, 96] },
+      props: [{ k: 'barF' }],
+    },
+  },
+
+  // ---------------- INNER / OUTER THIGH ----------------
+  {
+    id: 'hip-adduction', name: 'Hip Adduction Machine', eq: ['machine'], level: 'Beginner',
+    pri: ['adductors'], sec: ['glute_max'], reps: '3 × 12–15',
+    rec: { std: [0.4, 0.7, 1.0], per: 'stack' },
+    steps: [
+      'Sit with the pads on the inside of your knees, legs spread.',
+      'Hold the handles and sit tall.',
+      'Squeeze your legs together until the pads almost meet.',
+      'Open slowly back to the start.',
+    ],
+    avoid: [
+      'Starting wider than your hips can handle.',
+      'Letting the stack slam.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 104], t: -90, sc: { th: 0.45 }, A1: [82, 157], A2: [148, 157], W1: ['P1', -16, 4], W2: ['P2', 16, 4] },
+      e: { A1: [107, 160], A2: [123, 160] },
+      props: [
+        { k: 'rect', x: 96, y: 30, w: 38, h: 76, c: 'p2' }, { k: 'rect', x: 82, y: 106, w: 66, h: 9 },
+        { k: 'line', a: [115, 115], b: [115, 164], w: 5 },
+        { k: 'pad', a: ['K1', 7, -8], b: ['K1', 7, 8], w: 7, z: 'f' }, { k: 'pad', a: ['K2', -7, -8], b: ['K2', -7, 8], w: 7, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'sumo-squat', name: 'Dumbbell Sumo Squat', eq: ['dumbbell'], level: 'Beginner',
+    pri: ['adductors', 'glute_max'], sec: ['quad_vm', 'quad_rf'], reps: '3 × 12–15',
+    rec: { std: [0.15, 0.3, 0.45], per: 'one' },
+    steps: [
+      'Stand with a wide stance, toes turned out 30–45°.',
+      'Hold one dumbbell by the end, arms hanging between your legs.',
+      'Squat straight down, pushing your knees out over your toes.',
+      'Stand by squeezing your glutes and inner thighs.',
+    ],
+    avoid: [
+      'Knees caving in.',
+      'Leaning forward to reach the dumbbell lower.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 84], t: -90, A1: [88, 158], A2: [142, 158], ft1: 120, W1: [113, 104], W2: [117, 104] },
+      e: { P: [115, 118], W1: [113, 140], W2: [117, 140] },
+      props: [{ k: 'db', at: ['W1', 2, 6] }],
+    },
+  },
+
+  // ---------------- CALVES ----------------
+  {
+    id: 'standing-calf-raise', name: 'Standing Calf Raise', eq: ['machine'], level: 'Beginner',
+    pri: ['calves_gastroc'], sec: ['calves_soleus'], reps: '4 × 10–15',
+    rec: { std: [0.6, 1.1, 1.6], per: 'stack' },
+    steps: [
+      'Stand with the balls of your feet on the edge of the step and shoulders under the pads.',
+      'Keep your knees straight but not locked.',
+      'Let your heels drop for a full stretch.',
+      'Rise as high as possible onto your toes, pause, and lower slowly.',
+    ],
+    avoid: [
+      'Bouncing at the bottom.',
+      'Bending your knees to help.',
+    ],
+    fig: {
+      vb: [0, -16, 240, 196],
+      s: { P: [118, 78], t: -90, T1: [134, 150], T2: [130, 150], ft1: -22, ft2: -22, W1: ['S', 2, 9, 'l'] },
+      e: { P: [119, 66], ft1: 30, ft2: 30 },
+      props: [
+        { k: 'rect', x: 120, y: 151, w: 30, h: 13, rx: 2 }, { k: 'rect', x: 80, y: -16, w: 7, h: 180, rx: 2, c: 'p2' },
+        { k: 'line', a: ['S', -34, -9], b: ['S', -2, -9] },
+        { k: 'circ', at: ['S', 0, -9], r: 6, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'seated-calf-raise', name: 'Seated Calf Raise', eq: ['machine'], level: 'Beginner',
+    pri: ['calves_soleus'], sec: ['calves_gastroc'], reps: '4 × 12–20',
+    rec: { std: [0.3, 0.6, 0.9], per: 'stack' },
+    steps: [
+      'Sit with the balls of your feet on the step and the pad on top of your thighs, just above the knees.',
+      'Release the safety and let your heels drop for a deep stretch.',
+      'Push up onto your toes as high as you can.',
+      'Pause and lower slowly.',
+    ],
+    avoid: [
+      'Rushing reps. The soleus responds to slow, full range.',
+      'Rocking your upper body.',
+    ],
+    fig: {
+      s: { P: [96, 106], t: -90, T1: [150, 150], T2: [146, 150], ft1: -18, ft2: -18, W1: [130, 94] },
+      e: { ft1: 28, ft2: 28 },
+      props: [
+        { k: 'rect', x: 60, y: 113, w: 60, h: 9 }, { k: 'line', a: [90, 122], b: [90, 164], w: 5 },
+        { k: 'rect', x: 136, y: 151, w: 26, h: 13, rx: 2 },
+        { k: 'pad', a: ['K1', -22, -11], b: ['K1', 4, -11], w: 8, z: 'f' },
+      ],
+    },
+  },
+
+  // ---------------- CHEST ----------------
+  {
+    id: 'bench-press', name: 'Barbell Bench Press', eq: ['barbell', 'bench'], level: 'Intermediate',
+    pri: ['chest_mid', 'chest_lower'], sec: ['chest_upper', 'delt_front', 'triceps_lat'], reps: '4 × 6–10',
+    rec: { std: [0.5, 0.85, 1.2], per: 'bar', min: 20 },
+    steps: [
+      'Lie with eyes under the bar, feet flat, shoulder blades squeezed together and down.',
+      'Grip slightly wider than shoulders and unrack with straight arms.',
+      'Lower the bar to your mid-chest, elbows at about 45° to your body.',
+      'Press up and slightly back toward your shoulders.',
+    ],
+    avoid: [
+      'Elbows flared straight out at 90°. Hard on the shoulders.',
+      'Bouncing the bar off your chest.',
+      'Lifting your hips off the bench.',
+    ],
+    fig: {
+      s: { P: [120, 116], t: 180, h: 4, A1: [160, 158], A2: [156, 158], W1: ['S', 2, 52, 'l'] },
+      e: { W1: ['S', -8, 24, 'l'] },
+      props: [{ k: 'bench', x: 30, y: 126, w: 110 }, { k: 'bar', at: 'W1' }],
+    },
+  },
+  {
+    id: 'incline-db-press', name: 'Incline Dumbbell Press', eq: ['dumbbell', 'bench'], level: 'Beginner',
+    pri: ['chest_upper'], sec: ['delt_front', 'triceps_lat', 'chest_mid'], reps: '3 × 8–12',
+    rec: { std: [0.12, 0.25, 0.38], per: 'each' },
+    steps: [
+      'Set the bench to 30–45°. Sit back with a dumbbell on each thigh and kick them up as you lie back.',
+      'Start with the dumbbells above your upper chest, palms forward.',
+      'Lower to the sides of your upper chest, elbows slightly tucked.',
+      'Press up and slightly together.',
+    ],
+    avoid: [
+      'Bench too steep. Above 45° it becomes a shoulder press.',
+      'Arching your back off the pad.',
+    ],
+    fig: {
+      s: { P: [114, 118], t: -142, h: 8, A1: [156, 158], A2: [152, 158], W1: ['S', 4, -53] },
+      e: { W1: ['S', 12, -8] },
+      props: [
+        { k: 'pad', a: ['P', -6, -13, 'l'], b: ['N', 6, -13, 'l'], w: 8 }, { k: 'rect', x: 98, y: 126, w: 42, h: 8 },
+        { k: 'line', a: [112, 134], b: [112, 164], w: 5 }, { k: 'db', at: 'W1' },
+      ],
+    },
+  },
+  {
+    id: 'dips', name: 'Chest Dips', eq: ['bar', 'bodyweight'], level: 'Intermediate',
+    pri: ['chest_lower', 'triceps_lat'], sec: ['delt_front', 'chest_mid', 'triceps_long'], reps: '3 × 6–12',
+    rec: { bw: true, note: 'Add weight with a dip belt, or use an assisted dip machine to make it easier.' },
+    steps: [
+      'Support yourself on the bars with straight arms.',
+      'Lean your torso forward slightly and let your elbows travel back.',
+      'Lower until your shoulders are just below your elbows.',
+      'Press back up to straight arms.',
+    ],
+    avoid: [
+      'Dropping too deep with shoulders rolling forward.',
+      'Shrugging your shoulders up to your ears.',
+    ],
+    fig: {
+      vb: [0, -32, 240, 212],
+      s: { P: [99, 62], t: -80, A1: [84, 130], A2: [86, 130], ft1: 120, ft2: 120, W1: [112, 70] },
+      e: { P: [88, 100], t: -66, A1: [70, 152], A2: [72, 152] },
+      props: [{ k: 'line', a: [112, 74], b: [112, 164], w: 4 }, { k: 'circ', at: [112, 72], r: 4.5, c: 'p2' }],
+    },
+  },
+  {
+    id: 'db-fly', name: 'Dumbbell Fly', eq: ['dumbbell', 'bench'], level: 'Beginner',
+    pri: ['chest_mid'], sec: ['chest_upper', 'delt_front'], reps: '3 × 10–12',
+    rec: { std: [0.06, 0.12, 0.18], per: 'each' },
+    steps: [
+      'Lie on a flat bench with dumbbells pressed above your chest, palms facing each other.',
+      'With a fixed slight bend in your elbows, open your arms in a wide arc.',
+      'Lower until you feel a stretch across your chest (upper arms about level with the bench).',
+      'Hug the weights back up along the same arc.',
+    ],
+    avoid: [
+      'Straight, locked elbows. This stresses the elbow and shoulder.',
+      'Going too heavy and turning it into a press.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 110], t: -90, A1: [100, 160], A2: [130, 160], W1: [112, 58], W2: [118, 58], sc: { ua: 0.35, fa: 0.35, sh: 0.35 } },
+      e: { W1: [52, 72], W2: [178, 72], sc: { ua: 1, fa: 1, sh: 0.35 } },
+      nofloor: true,
+      props: [{ k: 'rect', x: 99, y: 18, w: 32, h: 128, rx: 5, c: 'p2' }, { k: 'db', at: 'W1' }, { k: 'db', at: 'W2' }],
+    },
+  },
+  {
+    id: 'cable-crossover', name: 'Cable Crossover', eq: ['cable'], level: 'Beginner',
+    pri: ['chest_mid', 'chest_lower'], sec: ['delt_front', 'chest_upper'], reps: '3 × 12–15',
+    rec: { std: [0.06, 0.12, 0.18], per: 'side' },
+    steps: [
+      'Set both pulleys high, take a handle in each hand and step forward into a split stance.',
+      'Lean forward slightly with a soft bend in your elbows.',
+      'Bring your hands together in a downward arc in front of your hips.',
+      'Squeeze your chest, then let your arms open slowly.',
+    ],
+    avoid: [
+      'Pressing the handles instead of hugging.',
+      'Letting the cables pull your shoulders forward at the top.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [120, 82], t: -90, A1: [110, 158], A2: [130, 158], W1: [62, 40], W2: [178, 40] },
+      e: { W1: [116, 96], W2: [124, 96], sc: { ua: 0.9, fa: 0.75 } },
+      props: [
+        { k: 'line', a: [12, 0], b: [12, 164], w: 5 }, { k: 'line', a: [228, 0], b: [228, 164], w: 5 },
+        { k: 'cable', from: [16, 8], to: 'W1' }, { k: 'cable', from: [224, 8], to: 'W2' },
+      ],
+    },
+  },
+  {
+    id: 'push-up', name: 'Push-Up', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['chest_mid', 'chest_lower'], sec: ['triceps_lat', 'delt_front', 'abs_upper'], reps: '3 × 10–20',
+    rec: { bw: true, note: 'Make it easier with hands on a bench, harder with feet raised.' },
+    steps: [
+      'Hands slightly wider than shoulders, body straight from head to heels.',
+      'Brace your core and squeeze your glutes.',
+      'Lower until your chest is just above the floor, elbows at about 45°.',
+      'Push the floor away to straight arms.',
+    ],
+    avoid: [
+      'Hips sagging or piking up.',
+      'Elbows flaring straight out.',
+      'Only doing half reps.',
+    ],
+    fig: {
+      s: { P: [100.2, 124.8], t: -25.3, T1: [40, 162], T2: [42, 162], ft1: 30, ft2: 30, W1: [146, 160] },
+      e: { P: [107.2, 146.5], t: -8.5 },
+      bad: { from: 's', o: { sp: -14 }, txt: 'Sagging hips' },
+    },
+  },
+  {
+    id: 'machine-chest-press', name: 'Machine Chest Press', eq: ['machine'], level: 'Beginner',
+    pri: ['chest_mid'], sec: ['delt_front', 'triceps_lat', 'chest_upper'], reps: '3 × 10–12',
+    rec: { std: [0.35, 0.65, 0.95], per: 'stack' },
+    steps: [
+      'Adjust the seat so the handles line up with your mid-chest.',
+      'Sit back with shoulder blades pulled together.',
+      'Press the handles forward until your arms are almost straight.',
+      'Return slowly until you feel a chest stretch.',
+    ],
+    avoid: [
+      'Seat too low or high, which shifts the work to the shoulders.',
+      'Shoulders rolling forward at full extension.',
+    ],
+    fig: {
+      s: { P: [86, 118], t: -92, A1: [126, 158], A2: [122, 158], W1: ['S', 16, 4] },
+      e: { W1: ['S', 53, 4] },
+      props: [
+        { k: 'rect', x: 60, y: 52, w: 10, h: 74, c: 'p2' }, { k: 'rect', x: 62, y: 125, w: 50, h: 9 },
+        { k: 'line', a: [86, 134], b: [86, 164], w: 5 }, { k: 'handle', at: 'W1' },
+      ],
+    },
+  },
+
+  // ---------------- BACK ----------------
+  {
+    id: 'pull-up', name: 'Pull-Up', eq: ['bar', 'bodyweight'], level: 'Intermediate',
+    pri: ['lats'], sec: ['biceps', 'traps_mid', 'delt_rear', 'forearms'], reps: '3 × 5–10',
+    rec: { bw: true, note: 'Use an assisted pull-up machine or a band to make it easier, a dip belt to make it harder.' },
+    steps: [
+      'Hang from the bar with hands slightly wider than shoulders, palms facing away.',
+      'Pull your shoulder blades down and back to start.',
+      'Drive your elbows down toward your ribs until your chin clears the bar.',
+      'Lower all the way to straight arms under control.',
+    ],
+    avoid: [
+      'Kicking or swinging to get up.',
+      'Half reps that stop short of straight arms.',
+      'Craning your neck to reach the bar.',
+    ],
+    fig: {
+      vb: [0, -56, 240, 236],
+      s: { P: [114, 72], t: -88, h: -6, A1: [100, 140], A2: [102, 140], ft1: 100, ft2: 100, W1: [118, -24] },
+      e: { P: [112, 28], t: -82, h: -10, A1: [96, 96], A2: [98, 96] },
+      props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
+    },
+  },
+  {
+    id: 'lat-pulldown', name: 'Lat Pulldown', eq: ['machine', 'cable'], level: 'Beginner',
+    pri: ['lats'], sec: ['biceps', 'traps_mid', 'delt_rear'], reps: '3 × 8–12',
+    rec: { std: [0.4, 0.7, 1.0], per: 'stack' },
+    steps: [
+      'Sit with your thighs locked under the pads and grip the bar slightly wider than shoulders.',
+      'Lean back slightly and lift your chest.',
+      'Pull the bar to your upper chest, driving your elbows down and back.',
+      'Let the bar rise slowly until your arms are straight.',
+    ],
+    avoid: [
+      'Pulling the bar behind your neck.',
+      'Leaning far back and turning it into a row.',
+      'Using momentum from your torso.',
+    ],
+    fig: {
+      vb: [0, -20, 240, 200],
+      s: { P: [96, 118], t: -100, A1: [140, 158], A2: [136, 158], W1: [110, 22] },
+      e: { t: -106, W1: ['S', 12, -6] },
+      props: [
+        { k: 'rect', x: 70, y: 125, w: 46, h: 9 }, { k: 'line', a: [92, 134], b: [92, 164], w: 5 },
+        { k: 'pad', a: [122, 103], b: [140, 103], w: 8, z: 'f' },
+        { k: 'cable', from: [112, -16], to: 'W1' }, { k: 'circ', at: 'W1', r: 3.5, c: 'dbk', z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'bb-row', name: 'Barbell Bent-Over Row', eq: ['barbell'], level: 'Intermediate',
+    pri: ['lats', 'traps_mid'], sec: ['delt_rear', 'biceps', 'lower_back', 'forearms'], reps: '4 × 6–10',
+    rec: { std: [0.4, 0.7, 1.0], per: 'bar', min: 20 },
+    steps: [
+      'Hold the bar at your thighs, hinge until your torso is 30–45° above parallel, knees soft.',
+      'Let the bar hang at arm length below your shoulders.',
+      'Row the bar to your lower ribs, squeezing your shoulder blades together.',
+      'Lower to straight arms without losing your back position.',
+    ],
+    avoid: [
+      'Rounding your back.',
+      'Standing up more with each rep and jerking the weight.',
+    ],
+    fig: {
+      s: { P: [92, 88], t: -28, A1: [116, 158], A2: [112, 158], W1: ['S', 2, 53] },
+      e: { W1: ['P', 22, 13, 'l'] },
+      props: [{ k: 'bar', at: 'W1' }],
+      bad: { from: 's', o: { sp: 12, h: 12 }, txt: 'Rounded back' },
+    },
+  },
+  {
+    id: 'db-row', name: 'One-Arm Dumbbell Row', eq: ['dumbbell', 'bench'], level: 'Beginner',
+    pri: ['lats', 'traps_mid'], sec: ['delt_rear', 'biceps', 'forearms'], reps: '3 × 8–12 each arm',
+    rec: { std: [0.15, 0.3, 0.45], per: 'one' },
+    steps: [
+      'Put one knee and the same hand on a bench, other foot on the floor.',
+      'Hold the dumbbell at arm length, back flat and parallel to the floor.',
+      'Row the dumbbell toward your hip, elbow close to your body.',
+      'Lower slowly to a full stretch.',
+    ],
+    avoid: [
+      'Twisting your torso to lift the weight.',
+      'Pulling toward your chest instead of your hip.',
+    ],
+    fig: {
+      s: { P: [94, 84], t: -8, A1: [100, 158], A2: [58, 120], ft2: 180, W1: [140, 130], W2: [148, 124] },
+      e: { W1: ['P', 18, 13, 'l'] },
+      props: [{ k: 'bench', x: 50, y: 126, w: 116 }, { k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'seated-cable-row', name: 'Seated Cable Row', eq: ['cable'], level: 'Beginner',
+    pri: ['traps_mid', 'lats'], sec: ['biceps', 'delt_rear', 'lower_back'], reps: '3 × 10–12',
+    rec: { std: [0.4, 0.7, 1.0], per: 'stack' },
+    steps: [
+      'Sit with feet on the platform, knees slightly bent, and grab the handle.',
+      'Sit tall with your chest up and arms straight.',
+      'Pull the handle to your belly, squeezing your shoulder blades together.',
+      'Let your arms extend forward slowly, keeping your back tall.',
+    ],
+    avoid: [
+      'Rocking your whole torso back and forth.',
+      'Shrugging your shoulders up.',
+    ],
+    fig: {
+      s: { P: [80, 124], t: -74, A1: [150, 138], A2: [146, 138], ft1: -70, ft2: -70, W1: [136, 104] },
+      e: { t: -96, W1: ['P', 16, 16, 'l'] },
+      props: [
+        { k: 'rect', x: 46, y: 131, w: 74, h: 8 }, { k: 'line', a: [80, 139], b: [80, 164], w: 5 },
+        { k: 'pad', a: [160, 126], b: [162, 160], w: 5 }, { k: 'stack', x: 206, y: 40, h: 124 },
+        { k: 'cable', from: [206, 120], to: 'W1' }, { k: 'handle', at: 'W1' },
+      ],
+    },
+  },
+  {
+    id: 'face-pull', name: 'Face Pull', eq: ['cable'], level: 'Beginner',
+    pri: ['delt_rear', 'traps_mid'], sec: ['traps_upper', 'biceps'], reps: '3 × 12–15',
+    rec: { std: [0.12, 0.22, 0.32], per: 'stack' },
+    steps: [
+      'Set a rope at upper-chest to face height and hold it with thumbs pointing back.',
+      'Step back so the arms are straight and the cable is tight.',
+      'Pull the rope toward your face, splitting it apart, elbows high.',
+      'Finish with hands beside your ears, then return slowly.',
+    ],
+    avoid: [
+      'Leaning back and pulling with your body weight.',
+      'Elbows dropping below the hands.',
+    ],
+    fig: {
+      vb: [0, -10, 240, 190],
+      s: { P: [104, 80], t: -96, A1: [112, 158], A2: [102, 158], W1: ['S', 52, -6] },
+      e: { W1: ['S', 8, -14], eb1: -1 },
+      props: [{ k: 'stack', x: 208, y: 4, h: 160 }, { k: 'cable', from: [208, 30], to: 'W1' }, { k: 'circ', at: 'W1', r: 3, c: 'dbk', z: 'f' }],
+    },
+  },
+  {
+    id: 'back-extension', name: 'Back Extension (45°)', eq: ['machine', 'bodyweight'], level: 'Beginner',
+    pri: ['lower_back', 'glute_max'], sec: ['hams_bf', 'hams_st'], reps: '3 × 12–15',
+    rec: { bw: true, note: 'Hold a plate against your chest to add load.' },
+    steps: [
+      'Set the pad just below your hip bones and hook your ankles under the rollers.',
+      'Cross your arms over your chest.',
+      'Lower your torso by bending at the hips, back flat.',
+      'Rise until your body forms a straight line, squeezing your glutes.',
+    ],
+    avoid: [
+      'Hyperextending past a straight line at the top.',
+      'Jerking up with momentum.',
+    ],
+    fig: {
+      s: { P: [110, 98], t: 62, h: 10, A1: [60, 148], A2: [62, 148], ft1: -30, ft2: -30, W1: ['S', -12, 10, 'l'] },
+      e: { t: -42, h: 0 },
+      props: [
+        { k: 'line', a: [124, 110], b: [64, 160], w: 5 }, { k: 'circ', at: [122, 108], r: 8 },
+        { k: 'pad', a: [48, 162], b: [70, 146], w: 5 }, { k: 'circ', at: ['A1', 4, -9], r: 5.5, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'shrug', name: 'Barbell Shrug', eq: ['barbell'], level: 'Beginner',
+    pri: ['traps_upper'], sec: ['forearms', 'traps_mid'], reps: '3 × 10–15',
+    rec: { std: [0.6, 1.0, 1.5], per: 'bar', min: 20 },
+    steps: [
+      'Stand tall holding the bar at your thighs, hands shoulder-width.',
+      'Keep your arms straight and relaxed.',
+      'Lift your shoulders straight up toward your ears.',
+      'Hold for a second, then lower fully.',
+    ],
+    avoid: [
+      'Rolling your shoulders in circles.',
+      'Bending your elbows to pull.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 80], t: -90, A1: [106, 158], A2: [124, 158], W1: [100, 92], W2: [130, 92] },
+      e: { shr: 7, W1: [100, 85], W2: [130, 85] },
+      props: [{ k: 'barF' }],
+    },
+  },
+  {
+    id: 'straight-arm-pulldown', name: 'Straight-Arm Pulldown', eq: ['cable'], level: 'Beginner',
+    pri: ['lats'], sec: ['triceps_long', 'delt_rear', 'abs_upper'], reps: '3 × 12–15',
+    rec: { std: [0.12, 0.25, 0.35], per: 'stack' },
+    steps: [
+      'Face a high pulley holding a bar or rope, step back and hinge forward slightly.',
+      'Arms straight out in front at about eye level.',
+      'Sweep the bar down to your thighs by squeezing your lats.',
+      'Let it rise slowly back to eye level.',
+    ],
+    avoid: [
+      'Bending your elbows and turning it into a pushdown.',
+      'Rocking your torso to move the weight.',
+    ],
+    fig: {
+      vb: [0, -14, 240, 194],
+      s: { P: [100, 82], t: -72, A1: [116, 158], A2: [108, 158], W1: ['S', 40, -34] },
+      e: { W1: ['S', 14, 50] },
+      props: [{ k: 'stack', x: 210, y: -14, h: 178 }, { k: 'cable', from: [210, -6], to: 'W1' }, { k: 'handle', at: 'W1' }],
+    },
+  },
+
+  // ---------------- SHOULDERS ----------------
+  {
+    id: 'ohp', name: 'Standing Overhead Press', eq: ['barbell'], level: 'Intermediate',
+    pri: ['delt_front', 'delt_side'], sec: ['triceps_lat', 'traps_upper', 'chest_upper', 'abs_upper'], reps: '4 × 5–8',
+    rec: { std: [0.3, 0.55, 0.8], per: 'bar', min: 20 },
+    steps: [
+      'Hold the bar on your front shoulders, hands just outside shoulder-width.',
+      'Squeeze your glutes and brace your core.',
+      'Press the bar straight up, moving your head back slightly so it can pass.',
+      'Lock out overhead with the bar over your mid-foot, then lower to your shoulders.',
+    ],
+    avoid: [
+      'Leaning back and over-arching your lower back.',
+      'Pressing the bar out in front instead of straight up.',
+    ],
+    fig: {
+      vb: [0, -40, 240, 220],
+      s: { ...STAND, W1: ['S', 12, -4] },
+      e: { W1: ['S', 2, -53] },
+      props: [{ k: 'bar', at: 'W1' }],
+      bad: { from: 'e', o: { sp: -10, t: -80, h: -8 }, txt: 'Leaning back, over-arched lower back' },
+    },
+  },
+  {
+    id: 'seated-db-press', name: 'Seated Dumbbell Shoulder Press', eq: ['dumbbell', 'bench'], level: 'Beginner',
+    pri: ['delt_front', 'delt_side'], sec: ['triceps_lat', 'traps_upper'], reps: '3 × 8–12',
+    rec: { std: [0.1, 0.2, 0.3], per: 'each' },
+    steps: [
+      'Sit on an upright bench with a dumbbell at each shoulder, palms forward.',
+      'Back against the pad, core braced.',
+      'Press the dumbbells up and slightly in until your arms are straight.',
+      'Lower until the dumbbells are at about ear level.',
+    ],
+    avoid: [
+      'Arching your back off the pad.',
+      'Banging the dumbbells together at the top.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 116], t: -90, sc: { th: 0.4 }, A1: [100, 160], A2: [130, 160], W1: ['S1', -14, -8], W2: ['S2', 14, -8], eb1: -1, eb2: 1 },
+      e: { W1: ['S1', 2, -52], W2: ['S2', -2, -52] },
+      props: [
+        { k: 'rect', x: 100, y: 40, w: 30, h: 80, c: 'p2' }, { k: 'rect', x: 92, y: 118, w: 46, h: 8 },
+        { k: 'db', at: 'W1' }, { k: 'db', at: 'W2' },
+      ],
+    },
+  },
+  {
+    id: 'lateral-raise', name: 'Dumbbell Lateral Raise', eq: ['dumbbell'], level: 'Beginner',
+    pri: ['delt_side'], sec: ['delt_front', 'traps_upper'], reps: '3 × 12–20',
+    rec: { std: [0.04, 0.08, 0.13], per: 'each' },
+    steps: [
+      'Stand tall with dumbbells at your sides, elbows slightly bent.',
+      'Raise your arms out to the sides, leading with your elbows.',
+      'Stop at shoulder height, hands no higher than elbows.',
+      'Lower slowly over 2–3 seconds.',
+    ],
+    avoid: [
+      'Shrugging the weight up with your traps.',
+      'Swinging with your body.',
+      'Going too heavy. This muscle is small.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 80], t: -90, A1: [108, 158], A2: [122, 158], W1: ['S1', -4, 52], W2: ['S2', 4, 52] },
+      e: { W1: ['S1', -52, 4], W2: ['S2', 52, 4] },
+      props: [{ k: 'db', at: 'W1' }, { k: 'db', at: 'W2' }],
+    },
+  },
+  {
+    id: 'front-raise', name: 'Dumbbell Front Raise', eq: ['dumbbell'], level: 'Beginner',
+    pri: ['delt_front'], sec: ['chest_upper', 'delt_side'], reps: '3 × 10–15',
+    rec: { std: [0.05, 0.09, 0.14], per: 'each' },
+    steps: [
+      'Stand tall with dumbbells in front of your thighs.',
+      'Raise the weights forward with a slight bend in your elbows.',
+      'Stop at shoulder height.',
+      'Lower slowly.',
+    ],
+    avoid: [
+      'Leaning back to swing the weights up.',
+      'Raising above shoulder height.',
+    ],
+    fig: {
+      s: { ...STAND, W1: ['S', 6, 52] },
+      e: { W1: ['S', 53, -2] },
+      props: [{ k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'upright-row', name: 'Barbell Upright Row', eq: ['barbell'], level: 'Intermediate',
+    pri: ['delt_side', 'traps_upper'], sec: ['delt_front', 'biceps'], reps: '3 × 10–12',
+    rec: { std: [0.2, 0.35, 0.5], per: 'bar', min: 15 },
+    steps: [
+      'Hold the bar at your thighs with a grip a bit wider than shoulders.',
+      'Lead with your elbows and pull the bar up along your body.',
+      'Stop when your upper arms are parallel to the floor.',
+      'Lower with control.',
+    ],
+    avoid: [
+      'A narrow grip with elbows going above shoulder height. It can pinch the shoulder.',
+      'Leaning back to heave the bar.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 80], t: -90, A1: [108, 158], A2: [122, 158], W1: [100, 94], W2: [130, 94] },
+      e: { W1: [98, 52], W2: [132, 52] },
+      props: [{ k: 'barF' }],
+    },
+  },
+
+  // ---------------- ARMS ----------------
+  {
+    id: 'bb-curl', name: 'Barbell Curl', eq: ['barbell'], level: 'Beginner',
+    pri: ['biceps'], sec: ['brachialis', 'forearms'], reps: '3 × 8–12',
+    rec: { std: [0.2, 0.35, 0.5], per: 'bar', min: 10 },
+    steps: [
+      'Stand with the bar at your thighs, palms up, hands shoulder-width.',
+      'Pin your elbows to your sides.',
+      'Curl the bar up to your shoulders, squeezing your biceps.',
+      'Lower slowly to straight arms.',
+    ],
+    avoid: [
+      'Swinging your hips and leaning back.',
+      'Elbows drifting forward at the top.',
+    ],
+    fig: {
+      s: { ...STAND, W1: ['S', 8, 52] },
+      e: { W1: ['S', 16, 4] },
+      props: [{ k: 'bar', at: 'W1', r: 13 }],
+      bad: { from: 'e', o: { t: -102, sp: -6, h: -6 }, txt: 'Leaning back to swing the weight' },
+    },
+  },
+  {
+    id: 'hammer-curl', name: 'Dumbbell Hammer Curl', eq: ['dumbbell'], level: 'Beginner',
+    pri: ['brachialis', 'forearms'], sec: ['biceps'], reps: '3 × 10–12',
+    rec: { std: [0.08, 0.15, 0.22], per: 'each' },
+    steps: [
+      'Stand with dumbbells at your sides, palms facing your body.',
+      'Keep your elbows pinned to your sides.',
+      'Curl the weights up keeping your palms facing in (like holding a hammer).',
+      'Lower slowly.',
+    ],
+    avoid: [
+      'Swinging the dumbbells.',
+      'Rotating your wrists. The palms stay facing in.',
+    ],
+    fig: {
+      s: { ...STAND, W1: ['S', 8, 52] },
+      e: { W1: ['S', 16, 4] },
+      props: [{ k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'preacher-curl', name: 'Preacher Curl', eq: ['barbell', 'machine'], level: 'Beginner',
+    pri: ['biceps'], sec: ['brachialis'], reps: '3 × 10–12',
+    rec: { std: [0.15, 0.28, 0.42], per: 'bar', min: 10 },
+    steps: [
+      'Sit at the preacher bench with your upper arms flat on the pad.',
+      'Hold an EZ bar with palms up.',
+      'Curl the bar up until your forearms are vertical.',
+      'Lower slowly until your arms are almost straight.',
+    ],
+    avoid: [
+      'Dropping fast into a fully locked elbow at the bottom.',
+      'Lifting your elbows off the pad.',
+    ],
+    fig: {
+      s: { P: [94, 118], t: -80, A1: [130, 158], A2: [126, 158], W1: [132.3, 118.9] },
+      e: { W1: [127.9, 68.9] },
+      props: [
+        { k: 'pad', a: [100, 94], b: [122, 116], w: 10, z: 'f' }, { k: 'line', a: [118, 116], b: [118, 164], w: 5 },
+        { k: 'rect', x: 70, y: 125, w: 40, h: 8 }, { k: 'line', a: [90, 133], b: [90, 164], w: 4 },
+        { k: 'bar', at: 'W1', r: 13 },
+      ],
+    },
+  },
+  {
+    id: 'triceps-pushdown', name: 'Cable Triceps Pushdown', eq: ['cable'], level: 'Beginner',
+    pri: ['triceps_lat'], sec: ['triceps_long'], reps: '3 × 10–15',
+    rec: { std: [0.2, 0.35, 0.5], per: 'stack' },
+    steps: [
+      'Stand facing a high pulley with a bar or rope, elbows tucked at your sides.',
+      'Lean forward very slightly.',
+      'Push down until your arms are straight and squeeze your triceps.',
+      'Let your forearms rise to just above parallel, elbows staying still.',
+    ],
+    avoid: [
+      'Elbows flaring out or moving forward.',
+      'Leaning your bodyweight onto the bar.',
+    ],
+    fig: {
+      vb: [0, -16, 240, 196],
+      s: { P: [108, 80], t: -84, A1: [114, 158], A2: [108, 158], W1: ['S', 18, 22] },
+      e: { W1: ['S', 8, 53] },
+      props: [{ k: 'stack', x: 160, y: -16, h: 180 }, { k: 'cable', from: [160, -8], to: 'W1' }, { k: 'handle', at: 'W1' }],
+    },
+  },
+  {
+    id: 'overhead-extension', name: 'Overhead Dumbbell Triceps Extension', eq: ['dumbbell'], level: 'Beginner',
+    pri: ['triceps_long'], sec: ['triceps_lat'], reps: '3 × 10–12',
+    rec: { std: [0.1, 0.2, 0.3], per: 'one' },
+    steps: [
+      'Hold one dumbbell overhead with both hands, arms straight.',
+      'Keep your elbows pointing forward and close to your head.',
+      'Lower the dumbbell behind your head until you feel a deep stretch.',
+      'Extend back up to straight arms.',
+    ],
+    avoid: [
+      'Elbows flaring wide.',
+      'Arching your lower back. Brace your core or do it seated.',
+    ],
+    fig: {
+      vb: [0, -36, 240, 216],
+      s: { ...STAND, W1: ['S', -10, -4] },
+      e: { W1: ['S', 3, -53] },
+      props: [{ k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'skull-crusher', name: 'EZ-Bar Skull Crusher', eq: ['barbell', 'bench'], level: 'Intermediate',
+    pri: ['triceps_long'], sec: ['triceps_lat'], reps: '3 × 8–12',
+    rec: { std: [0.15, 0.28, 0.42], per: 'bar', min: 10 },
+    steps: [
+      'Lie on a flat bench holding an EZ bar above your chest, arms straight.',
+      'Tilt your arms slightly back toward your head.',
+      'Bend only at the elbows to lower the bar toward your forehead.',
+      'Extend back to straight arms.',
+    ],
+    avoid: [
+      'Elbows flaring out to the sides.',
+      'Moving your upper arms, which turns it into a press.',
+    ],
+    fig: {
+      s: { P: [120, 116], t: 180, h: 4, A1: [160, 158], A2: [156, 158], W1: ['S', -6, -53] },
+      e: { W1: ['S', -30, -21] },
+      props: [{ k: 'bench', x: 30, y: 126, w: 110 }, { k: 'bar', at: 'W1', r: 13 }],
+    },
+  },
+  {
+    id: 'bench-dip', name: 'Bench Dip', eq: ['bench', 'bodyweight'], level: 'Beginner',
+    pri: ['triceps_lat', 'triceps_long'], sec: ['delt_front', 'chest_lower'], reps: '3 × 10–15',
+    rec: { bw: true, note: 'Bend your knees to make it easier, or put a plate on your lap.' },
+    steps: [
+      'Sit on the edge of a bench, hands beside your hips, fingers forward.',
+      'Slide your hips off the bench with legs out in front.',
+      'Bend your elbows straight back to lower until they reach about 90°.',
+      'Press back up to straight arms.',
+    ],
+    avoid: [
+      'Going deeper than 90°, which strains the front of the shoulder.',
+      'Hips drifting far away from the bench.',
+    ],
+    fig: {
+      s: { P: [94, 114], t: -90, A1: [164, 156], A2: [160, 156], ft1: -70, ft2: -70, W1: [88, 124] },
+      e: { P: [96, 140] },
+      props: [{ k: 'bench', x: 30, y: 126, w: 60 }],
+    },
+  },
+  {
+    id: 'farmers-carry', name: "Farmer's Carry", eq: ['dumbbell', 'kettlebell'], level: 'Beginner',
+    pri: ['forearms', 'traps_upper'], sec: ['abs_upper', 'obliques', 'glute_med'], reps: '3 × 30–40 m',
+    rec: { std: [0.25, 0.45, 0.65], per: 'each' },
+    steps: [
+      'Pick up a heavy dumbbell or kettlebell in each hand.',
+      'Stand tall, shoulders down and back, core braced.',
+      'Walk with short, quick steps for the set distance or time.',
+    ],
+    avoid: [
+      'Leaning to one side or hunching forward.',
+      'Letting your shoulders get pulled up toward your ears.',
+    ],
+    fig: {
+      s: { P: [114, 82], t: -90, A1: [134, 158], A2: [96, 156], ft2: 25, W1: ['S', 2, 53] },
+      e: { A1: [96, 156], A2: [134, 158], ft1: 25, ft2: 0 },
+      props: [{ k: 'db', at: 'W1' }],
+    },
+  },
+
+  // ---------------- CORE ----------------
+  {
+    id: 'plank', name: 'Plank', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['abs_upper', 'abs_lower'], sec: ['obliques', 'delt_front', 'glute_max'], reps: '3 × 30–60 s',
+    rec: { bw: true, note: 'Lift one foot, or have a partner place a plate on your back.' },
+    steps: [
+      'Forearms on the floor, elbows under your shoulders.',
+      'Legs straight, up on your toes.',
+      'Squeeze your glutes and pull your belly button in.',
+      'Hold a straight line from head to heels and keep breathing.',
+    ],
+    avoid: [
+      'Hips sagging toward the floor.',
+      'Hips piking up high.',
+    ],
+    fig: {
+      s: { P: [97, 139.4], t: -12.3, T1: [30, 162], T2: [32, 162], ft1: 40, ft2: 40, W1: [166, 158] },
+      e: {},
+      props: [{ k: 'mat', x: 14, w: 180 }],
+      bad: { from: 's', o: { sp: -12 }, txt: 'Sagging hips' },
+    },
+  },
+  {
+    id: 'crunch', name: 'Crunch', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['abs_upper'], sec: ['abs_lower', 'obliques'], reps: '3 × 15–20',
+    rec: { bw: true, note: 'Hold a plate on your chest, or switch to the cable crunch.' },
+    steps: [
+      'Lie on your back with knees bent and feet flat.',
+      'Fingertips lightly behind your ears.',
+      'Curl your shoulders off the floor by shortening your abs.',
+      'Pause, then lower slowly.',
+    ],
+    avoid: [
+      'Pulling on your head and neck.',
+      'Sitting all the way up with momentum.',
+    ],
+    fig: {
+      s: { ...SUPINE, W1: ['H', -2, -6, 'l'] },
+      e: { t: 206, sp: 7, h: 14 },
+      props: [{ k: 'mat', x: 30, w: 160 }],
+    },
+  },
+  {
+    id: 'hanging-leg-raise', name: 'Hanging Leg Raise', eq: ['bar'], level: 'Advanced',
+    pri: ['abs_lower', 'hip_flexors'], sec: ['abs_upper', 'obliques', 'forearms'], reps: '3 × 8–12',
+    rec: { bw: true, note: 'Make it easier by raising bent knees instead of straight legs.' },
+    steps: [
+      'Hang from a pull-up bar with straight arms.',
+      'Brace your core so you do not swing.',
+      'Raise your legs to hip height (or higher) by curling your pelvis up.',
+      'Lower slowly without swinging.',
+    ],
+    avoid: [
+      'Swinging and using momentum.',
+      'Only lifting with the hip flexors. Tilt your pelvis up at the top.',
+    ],
+    fig: {
+      vb: [0, -40, 240, 220],
+      s: { P: [112, 72], t: -88, h: -4, A1: [114, 150], A2: [112, 150], ft1: 80, ft2: 80, W1: [114, -24] },
+      e: { P: [108, 72], t: -94, A1: [188, 70], A2: [186, 72], ft1: -60, ft2: -60 },
+      props: [{ k: 'line', a: [114, -24], b: [114, -40], w: 3 }, { k: 'circ', at: [114, -24], r: 4.5, c: 'p2' }],
+    },
+  },
+  {
+    id: 'cable-crunch', name: 'Kneeling Cable Crunch', eq: ['cable'], level: 'Intermediate',
+    pri: ['abs_upper', 'abs_lower'], sec: ['obliques'], reps: '3 × 12–15',
+    rec: { std: [0.3, 0.5, 0.75], per: 'stack' },
+    steps: [
+      'Kneel facing a high pulley, holding a rope beside your head.',
+      'Keep your hips still and high.',
+      'Crunch down by curling your ribs toward your hips.',
+      'Return slowly until your abs are stretched.',
+    ],
+    avoid: [
+      'Sitting back on your heels and pulling with your hips.',
+      'Pulling with your arms.',
+    ],
+    fig: {
+      vb: [0, -16, 240, 196],
+      s: { P: [104, 116], t: -84, A1: [66, 156], A2: [68, 156], ft1: 180, ft2: 180, W1: ['H', 4, 12, 'l'] },
+      e: { t: 20, sp: 14, h: 20 },
+      props: [{ k: 'stack', x: 200, y: -16, h: 180 }, { k: 'cable', from: [200, -8], to: 'W1' }, { k: 'mat', x: 50, w: 80 }],
+    },
+  },
+  {
+    id: 'dead-bug', name: 'Dead Bug', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['abs_lower', 'abs_upper'], sec: ['obliques', 'hip_flexors'], reps: '3 × 8–10 each side',
+    rec: { bw: true, note: 'Hold a light dumbbell in your hands, or move slower.' },
+    steps: [
+      'Lie on your back, arms pointing at the ceiling, hips and knees bent at 90°.',
+      'Press your lower back into the floor.',
+      'Slowly lower one arm overhead and the opposite leg toward the floor.',
+      'Return and switch sides, never letting your lower back lift.',
+    ],
+    avoid: [
+      'Lower back arching off the floor.',
+      'Rushing the movement.',
+    ],
+    fig: {
+      s: { ...SUPINE, P: [124, 152], A1: [162, 112], A2: [160, 114], ft1: -80, ft2: -80, W1: ['S', 2, -53] },
+      e: { W1: ['S', -52, 4], W2: ['S', 2, -53], A2: [200, 140], ft2: -30 },
+      props: [{ k: 'mat', x: 22, w: 190 }],
+    },
+  },
+  {
+    id: 'lying-leg-raise', name: 'Lying Leg Raise', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['abs_lower', 'hip_flexors'], sec: ['abs_upper'], reps: '3 × 10–15',
+    rec: { bw: true, note: 'Bend your knees to make it easier, add ankle weights to make it harder.' },
+    steps: [
+      'Lie on your back, legs straight, hands flat by your hips.',
+      'Press your lower back into the floor.',
+      'Raise your legs until they point at the ceiling.',
+      'Lower slowly, stopping just before your lower back starts to arch.',
+    ],
+    avoid: [
+      'Letting your lower back arch as your legs lower.',
+      'Dropping your legs fast.',
+    ],
+    fig: {
+      s: { ...SUPINE, A1: [196, 154], A2: [194, 154], ft1: -60, ft2: -60, W1: [128, 160] },
+      e: { A1: [122, 74], A2: [120, 76], ft1: -110, ft2: -110 },
+      props: [{ k: 'mat', x: 30, w: 190 }],
+    },
+  },
+  {
+    id: 'side-plank', name: 'Side Plank', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['obliques'], sec: ['glute_med', 'abs_upper', 'abs_lower'], reps: '3 × 20–45 s each side',
+    rec: { bw: true, note: 'Raise your top leg, or add hip dips.' },
+    steps: [
+      'Lie on your side with your elbow under your shoulder and legs stacked.',
+      'Lift your hips until your body is a straight line from head to feet.',
+      'Reach your top arm to the ceiling or rest it on your hip.',
+      'Hold, keeping your hips high.',
+    ],
+    avoid: [
+      'Hips sagging toward the floor.',
+      'Rolling your chest toward the floor.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [110, 140], t: 196, A1: [184, 155], A2: [184, 147], W1: [70, 160], W2: ['P2', -4, -6], sc: { fa: 0.3 }, ft1: 4, ft2: 4, kb1: -1, kb2: 1, eb1: -1, eb2: 1 },
+      e: { P: [111.5, 127.5], t: 192, W2: ['S2', 0, -53] },
+      props: [{ k: 'mat', x: 40, w: 160 }],
+    },
+  },
+  {
+    id: 'ab-wheel', name: 'Ab Wheel Rollout', eq: ['bodyweight'], level: 'Advanced',
+    pri: ['abs_upper', 'abs_lower'], sec: ['lats', 'obliques', 'hip_flexors'], reps: '3 × 6–10',
+    rec: { bw: true, note: 'Roll out only partway, or toward a wall to limit the range.' },
+    steps: [
+      'Kneel holding the wheel under your shoulders.',
+      'Brace hard and tuck your pelvis slightly.',
+      'Roll forward as far as you can without your lower back sagging.',
+      'Pull back to the start using your abs.',
+    ],
+    avoid: [
+      'Lower back sagging at full extension.',
+      'Leading with your hips on the way back.',
+    ],
+    fig: {
+      s: { P: [72, 116], t: -24, A1: [30, 156], A2: [32, 156], ft1: 180, ft2: 180, W1: [122, 150] },
+      e: { P: [100, 140], t: -8, W1: ['S', 52, 7] },
+      props: [{ k: 'wheel', at: ['W1', 0, 4], r: 9 }, { k: 'mat', x: 14, w: 60 }],
+    },
+  },
+];
+
+export const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
+
+const T = (id, name, desc, items) => ({
+  id, name, desc, builtin: true,
+  items: items.map(([ex, sets, reps]) => ({ ex, sets, reps })),
+});
+export const TEMPLATES = [
+  T('t-glute-quad', 'Glutes & Quads Day', 'Heavy glute and quad work with hip thrusts and squats.', [
+    ['hip-thrust', 4, '8–12'], ['back-squat', 4, '6–10'], ['bulgarian-split-squat', 3, '8–12'],
+    ['leg-extension', 3, '12–15'], ['hip-abduction', 3, '15–20'], ['cable-kickback', 3, '12–15'],
+  ]),
+  T('t-glute-ham', 'Glutes & Hamstrings Day', 'The back of the legs: hinges, curls and glute isolation.', [
+    ['rdl', 4, '8–10'], ['hip-thrust', 4, '10–12'], ['lying-leg-curl', 3, '10–12'],
+    ['pull-through', 3, '12–15'], ['back-extension', 3, '12–15'], ['band-walk', 3, '15'],
+  ]),
+  T('t-quads', 'Quad Focus Day', 'Squat patterns and machines for the front of the thighs.', [
+    ['front-squat', 4, '5–8'], ['leg-press', 4, '10–12'], ['hack-squat', 3, '8–12'],
+    ['walking-lunge', 3, '10'], ['leg-extension', 3, '12–15'], ['standing-calf-raise', 4, '10–15'],
+  ]),
+  T('t-push', 'Push Day (Chest, Shoulders, Triceps)', 'Presses first, then isolation for shoulders and triceps.', [
+    ['bench-press', 4, '6–10'], ['incline-db-press', 3, '8–12'], ['ohp', 3, '5–8'],
+    ['lateral-raise', 3, '12–20'], ['cable-crossover', 3, '12–15'], ['triceps-pushdown', 3, '10–15'],
+    ['overhead-extension', 3, '10–12'],
+  ]),
+  T('t-pull', 'Pull Day (Back & Biceps)', 'Vertical and horizontal pulls plus arm work.', [
+    ['lat-pulldown', 4, '8–12'], ['bb-row', 4, '6–10'], ['seated-cable-row', 3, '10–12'],
+    ['face-pull', 3, '12–15'], ['bb-curl', 3, '8–12'], ['hammer-curl', 3, '10–12'],
+  ]),
+  T('t-upper', 'Upper Body', 'A balanced upper-body session.', [
+    ['bench-press', 3, '6–10'], ['lat-pulldown', 3, '8–12'], ['seated-db-press', 3, '8–12'],
+    ['db-row', 3, '8–12'], ['lateral-raise', 3, '12–20'], ['bb-curl', 3, '8–12'], ['triceps-pushdown', 3, '10–15'],
+  ]),
+  T('t-full', 'Full Body (Beginner)', 'One exercise per major pattern. Good for 2–3 days a week.', [
+    ['goblet-squat', 3, '10–12'], ['machine-chest-press', 3, '10–12'], ['lat-pulldown', 3, '10–12'],
+    ['rdl', 3, '8–10'], ['seated-db-press', 3, '10–12'], ['plank', 3, '30–45'],
+  ]),
+  T('t-core', 'Core Blast', 'Abs and obliques from every angle.', [
+    ['plank', 3, '45–60'], ['crunch', 3, '15–20'], ['hanging-leg-raise', 3, '8–12'],
+    ['cable-crunch', 3, '12–15'], ['side-plank', 3, '30'], ['dead-bug', 3, '8–10'],
+  ]),
+  T('t-home', 'Home / No Equipment', 'Bodyweight-only session for glutes, legs and core.', [
+    ['bw-squat', 3, '15–20'], ['glute-bridge', 3, '15–20'], ['push-up', 3, '10–20'],
+    ['donkey-kick', 3, '15'], ['side-lying-abduction', 3, '15–20'], ['wall-sit', 3, '30–60'], ['dead-bug', 3, '8–10'],
+  ]),
+];

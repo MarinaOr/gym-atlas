@@ -1,0 +1,166 @@
+// Local data (kept on the phone in localStorage), units, history and weight suggestions.
+import { EX, GROUPS, MUSCLES, TEMPLATES } from './data.js';
+
+const KEY = 'gymatlas.v1';
+const DEFAULT = () => ({
+  profile: { bw: 70, sex: 'x', level: 'beginner', unit: 'kg', set: false },
+  templates: [],
+  sessions: {},
+});
+
+function load() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY));
+    if (raw && raw.profile) return { ...DEFAULT(), ...raw, profile: { ...DEFAULT().profile, ...raw.profile } };
+  } catch { /* fall through */ }
+  return DEFAULT();
+}
+export const db = load();
+export function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+export function replaceAll(data) {
+  const d = { ...DEFAULT(), ...data, profile: { ...DEFAULT().profile, ...(data.profile || {}) } };
+  for (const k of Object.keys(db)) delete db[k];
+  Object.assign(db, d);
+  save();
+}
+
+// ---------- dates ----------
+export const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const parseISO = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+export const today = () => iso(new Date());
+export const addDays = (s, n) => { const d = parseISO(s); d.setDate(d.getDate() + n); return iso(d); };
+export const fmtDate = (s, o = { weekday: 'short', day: 'numeric', month: 'short' }) => parseISO(s).toLocaleDateString(undefined, o);
+
+// ---------- units ----------
+const LB = 2.20462;
+export const unit = () => db.profile.unit;
+export function disp(kg) {
+  if (kg == null || isNaN(kg)) return '';
+  const v = unit() === 'lb' ? kg * LB : kg;
+  return String(Math.round(v * 10) / 10);
+}
+export const toKg = v => (v === '' || v == null || isNaN(v)) ? null : (unit() === 'lb' ? Number(v) / LB : Number(v));
+export const fmtW = kg => kg == null ? '' : `${disp(kg)} ${unit()}`;
+
+// ---------- templates ----------
+export const allTemplates = () => [...db.templates, ...TEMPLATES];
+export const getTemplate = id => allTemplates().find(t => t.id === id);
+export const uid = () => Math.random().toString(36).slice(2, 9);
+
+// ---------- exercise helpers ----------
+export const isLower = ex => ex.pri.some(m => GROUPS.find(g => g.id === MUSCLES[m].group)?.lower);
+export function parseReps(s) {
+  if (!s) return [null, null];
+  const part = String(s).split('×').pop();
+  const nums = part.match(/\d+/g)?.map(Number) || [];
+  if (!nums.length) return [null, null];
+  return [nums[0], nums[1] ?? nums[0]];
+}
+export const isTimed = s => /\bs\b|sec|min|\bm\b/.test(String(s || '').split('×').pop());
+
+function step(ex, kg) {
+  const lb = unit() === 'lb';
+  const per = ex.rec?.per;
+  if (per === 'each' || per === 'one') return lb ? (kg * LB < 15 ? 2.5 : 5) / LB : (kg < 10 ? 1 : 2);
+  return lb ? 5 / LB : 2.5;
+}
+function roundTo(ex, kg) {
+  const s = step(ex, kg);
+  return Math.max(s, Math.round(kg / s) * s);
+}
+export function increment(ex, kg) {
+  const lb = unit() === 'lb', lower = isLower(ex);
+  const per = ex.rec?.per;
+  if (per === 'each' || per === 'one') return step(ex, kg);
+  if (per === 'bar') return lb ? (lower ? 10 : 5) / LB : (lower ? 5 : 2.5);
+  return lb ? (lower ? 10 : 5) / LB : (lower ? 5 : 2.5);
+}
+export const PER_LABEL = {
+  bar: 'total, including the bar', each: 'per dumbbell', one: 'one weight', stack: 'on the machine', side: 'per side',
+};
+
+// Starting estimate from bodyweight, sex and experience.
+export function recWeight(ex) {
+  const r = ex.rec;
+  if (!r || r.bw || r.band) return null;
+  const p = db.profile;
+  const lvl = { beginner: 0, intermediate: 1, advanced: 2 }[p.level] ?? 0;
+  const lower = isLower(ex);
+  const f = p.sex === 'f' ? (lower ? 0.75 : 0.6) : p.sex === 'm' ? 1 : (lower ? 0.87 : 0.8);
+  let kg = r.std[lvl] * (Number(p.bw) || 70) * f;
+  if (r.min) kg = Math.max(kg, r.min);
+  return roundTo(ex, kg);
+}
+export function bandRec() {
+  return { beginner: 'Light band', intermediate: 'Medium band', advanced: 'Heavy band' }[db.profile.level];
+}
+
+// ---------- history ----------
+const logged = s => s && (s.w != null || s.r != null);
+export function sessionDates() { return Object.keys(db.sessions).sort(); }
+
+export function lastPerf(exId, before) {
+  const dates = sessionDates().filter(d => d < before).reverse();
+  for (const d of dates) {
+    for (const it of db.sessions[d].items || []) {
+      if (it.ex === exId) {
+        const sets = it.sets.filter(logged);
+        if (sets.length) return { date: d, sets, reps: it.reps };
+      }
+    }
+  }
+  return null;
+}
+export function history(exId) {
+  const out = [];
+  for (const d of sessionDates()) {
+    for (const it of db.sessions[d].items || []) {
+      if (it.ex !== exId) continue;
+      const sets = it.sets.filter(logged);
+      if (sets.length) out.push({ date: d, sets, top: Math.max(0, ...sets.map(s => s.w || 0)) });
+    }
+  }
+  return out;
+}
+export const e1rm = (w, r) => (w && r) ? w * (1 + Math.min(r, 12) / 30) : null;
+export const fmtSet = s => {
+  const w = s.w != null ? disp(s.w) : '';
+  const r = s.r != null ? s.r : '';
+  if (w && r !== '') return `${w}×${r}`;
+  return w ? `${w}` : r !== '' ? `${r} reps` : '—';
+};
+
+// Suggest the next working weight from last time (falls back to the profile estimate).
+export function suggest(ex, last, reps) {
+  const base = recWeight(ex);
+  const withW = last?.sets.filter(s => s.w != null) || [];
+  if (!withW.length) return { kg: base, why: base != null ? 'starting estimate' : '' };
+  const top = Math.max(...withW.map(s => s.w));
+  const [, hi] = parseReps(reps || last.reps || ex.reps);
+  const atTop = withW.filter(s => Math.abs(s.w - top) < 0.01);
+  const allHit = hi && atTop.length && atTop.every(s => (s.r || 0) >= hi);
+  if (allHit && !isTimed(reps || ex.reps)) {
+    const inc = increment(ex, top);
+    return { kg: top + inc, why: `+${disp(inc)} ${unit()}: you hit ${hi} reps last time`, up: true };
+  }
+  return { kg: top, why: 'same as last time, aim for more reps' };
+}
+
+// ---------- sessions ----------
+export function getSession(date) { return db.sessions[date]; }
+export function ensureSession(date, name) {
+  if (!db.sessions[date]) db.sessions[date] = { name: name || 'Workout', items: [], done: false };
+  return db.sessions[date];
+}
+export function newItem(exId, sets = 3, reps) {
+  const ex = EX[exId];
+  return { ex: exId, reps: reps || ex.reps.split('×').pop().trim(), sets: Array.from({ length: sets }, () => ({ w: null, r: null, done: false })) };
+}
+export function applyTemplate(date, t, replace) {
+  const s = ensureSession(date, t.name);
+  if (replace || !s.items.length) { s.items = []; s.name = t.name; s.done = false; }
+  for (const it of t.items) if (EX[it.ex]) s.items.push(newItem(it.ex, it.sets, it.reps));
+  s.tpl = t.id;
+  save();
+  return s;
+}
