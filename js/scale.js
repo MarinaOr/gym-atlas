@@ -19,17 +19,20 @@ const ymd = (y, m, d) => {
   const dt = new Date(Number(y), Number(m) - 1, Number(d));
   return isNaN(dt) || dt.getMonth() !== Number(m) - 1 ? null : iso(dt);
 };
-export function parseDate(s) {
+const NUM_DATE = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/;
+// order: 'dmy' (day first, e.g. Spain) or 'mdy' (month first, e.g. US); an impossible order is swapped.
+export function parseDate(s, order = 'dmy') {
   s = String(s || '').replace(/"/g, '').trim();
   if (/^\d{10}$/.test(s)) return iso(new Date(Number(s) * 1000));
   if (/^\d{13}$/.test(s)) return iso(new Date(Number(s)));
   let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
   if (m) return ymd(m[1], m[2], m[3]);
-  m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+  m = s.match(NUM_DATE);
   if (m) {
     const y = m[3].length === 2 ? '20' + m[3] : m[3];
     const a = Number(m[1]), b = Number(m[2]);
-    return b > 12 ? ymd(y, a, b) : ymd(y, b, a); // day/month unless that is impossible
+    const mdy = order === 'mdy' ? a <= 12 : b > 12;
+    return mdy ? ymd(y, a, b) : ymd(y, b, a);
   }
   m = plain(s).match(/(\d{1,2})\s+(?:de\s+)?([a-z]{3})[a-z]*\.?\s+(?:de\s+)?(\d{4})/) || null;
   if (m && MONTHS[m[2]]) return ymd(m[3], MONTHS[m[2]], m[1]);
@@ -45,12 +48,12 @@ function classify(raw) {
   if (/visceral/.test(h)) return ['visceral'];
   if (/\b(bmi|imc)\b/.test(h)) return ['bmi'];
   if (/subcut/.test(h)) return null;
-  if (/lean|magra|fat ?free|libre de grasa|sin grasa/.test(h)) return ['lean', lb ? 'lb' : 'kg'];
+  if (/lean|magra|fat[- ]?free|libre de grasa|sin grasa/.test(h)) return ['lean', lb ? 'lb' : 'kg'];
   if (/fat|grasa|gordura/.test(h)) return kg && !pct ? ['fatKg', lb ? 'lb' : 'kg'] : ['fat'];
   if (/skeletal|esquel/.test(h)) return [pct ? 'skeletal' : kg ? 'skeletalKg' : 'skeletal?'];
   if (/muscle|musc/.test(h)) return [pct ? 'muscle' : kg ? 'muscleKg' : 'muscle?', lb ? 'lb' : 'kg'];
   if (/water|agua|hydrat|hidrat/.test(h)) return [kg && !pct ? 'waterKg' : 'water'];
-  if (/bone|osea|oseo|hueso/.test(h)) return ['bone'];
+  if (/bone|osea|oseo|hueso/.test(h)) return [pct ? 'bonePct' : 'bone'];
   if (/protein|proteina|metabol|bmr|tmb|age|edad|height|altura|imped|heart|pulso|goal|objetivo|ideal|comment/.test(h)) return null;
   if (/weight|peso|\bwt\b/.test(h)) return ['weight', lb ? 'lb' : 'kg'];
   if (/date|fecha|timestamp|\bday\b|\bdia\b|measure|medicion|tiempo|^time$/.test(h)) return ['date'];
@@ -85,10 +88,25 @@ export function parseScaleCSV(text) {
   // the first matching column wins for each field
   const idx = {};
   cols.forEach((c, i) => { if (c && idx[c[0]] == null) idx[c[0]] = i; });
-  const byDate = new Map();
-  for (const line of lines.slice(hi + 1)) {
+  const rows = lines.slice(hi + 1).map(line => {
     const v = splitLine(line, d);
-    const date = parseDate(v[idx.date]);
+    // an unquoted date like "Oct 31, 2026 11:43" splits into two fields; join them back
+    if (d === ',' && v.length === cols.length + 1) {
+      const joined = `${v[idx.date]}, ${v[idx.date + 1]}`;
+      if (parseDate(joined)) v.splice(idx.date, 2, joined);
+    }
+    return v;
+  });
+  // day/month or month/day: decided once for the whole file from dates where only one reading is possible
+  let dmy = 0, mdy = 0;
+  for (const v of rows) {
+    const m = String(v[idx.date] || '').replace(/"/g, '').trim().match(NUM_DATE);
+    if (m) { if (Number(m[1]) > 12) dmy++; if (Number(m[2]) > 12) mdy++; }
+  }
+  const order = mdy > dmy ? 'mdy' : 'dmy';
+  const byDate = new Map();
+  for (const v of rows) {
+    const date = parseDate(v[idx.date], order);
     let weight = parseNum(v[idx.weight]);
     if (!date || !weight) continue;
     if (cols[idx.weight][1] === 'lb') weight /= LB;

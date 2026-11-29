@@ -591,8 +591,11 @@ function bodyAddSheet() {
       <div class="field"><label>Date</label><input type="date" data-b="date" value="${today()}"></div>
       <div class="two"><div class="field"><label>Weight (${unit()})</label><input data-b="weight" type="number" inputmode="decimal" value="${disp(db.profile.bw)}"></div>
       <div class="field"><label>Body fat (%)</label><input data-b="fat" type="number" inputmode="decimal" placeholder="optional"></div></div>
-      <div class="two"><div class="field"><label>Muscle mass (${unit()})</label><input data-b="muscleKg" type="number" inputmode="decimal" placeholder="optional"></div>
-      <div class="field"><label>Water (%)</label><input data-b="water" type="number" inputmode="decimal" placeholder="optional"></div></div></div>
+      <div class="two"><div class="field"><label>Fat-free mass (${unit()})</label><input data-b="lean" type="number" inputmode="decimal" placeholder="optional"></div>
+      <div class="field"><label>Muscle mass (${unit()})</label><input data-b="muscleKg" type="number" inputmode="decimal" placeholder="optional"></div></div>
+      <div class="two"><div class="field"><label>Water (%)</label><input data-b="water" type="number" inputmode="decimal" placeholder="optional"></div>
+      <div class="field"><label>Visceral fat</label><input data-b="visceral" type="number" inputmode="decimal" placeholder="optional"></div></div>
+      <p class="note">Body fat % or fat-free mass is what personalizes the recommended weights.</p></div>
     <div class="sheet-foot"><button class="btn primary block" data-s="ok">Save</button></div>`, (el, close) => {
     el.querySelector('[data-s="ok"]').addEventListener('click', () => {
       const v = k => parseNum(el.querySelector(`[data-b="${k}"]`).value);
@@ -600,8 +603,10 @@ function bodyAddSheet() {
       if (!date || !weight) { toast('Enter a date and a weight'); return; }
       const e = { date, weight };
       if (v('fat') != null) e.fat = v('fat');
+      if (v('lean') != null) e.lean = toKg(v('lean'));
       if (v('muscleKg') != null) e.muscleKg = toKg(v('muscleKg'));
       if (v('water') != null) e.water = v('water');
+      if (v('visceral') != null) e.visceral = v('visceral');
       addBody([e]); close(); toast('Measurement saved'); profileView();
     });
   });
