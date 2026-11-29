@@ -70,7 +70,7 @@ function splitLine(line, d) {
 
 const LB = 2.20462;
 export function parseScaleCSV(text) {
-  const lines = text.replace(/^﻿/, '').split(/\r?\n/).filter(l => l.trim());
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
   if (!lines.length) return { entries: [], fields: [], error: 'The file is empty.' };
   // header = first line (within the first 10) that has both a date column and a weight column
   let hi = -1, d = ',', cols = null;
