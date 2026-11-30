@@ -547,6 +547,7 @@ function planView(id) {
       <p class="note">Drag ${small(ICON.grip, 13)} to change the order, or tap ${small(ICON.swap, 13)} to swap an exercise for one that works the same muscles. Either one saves the plan as your own.</p>
       <div class="btn-row" style="margin-top:12px"><button class="btn primary" data-act="sched-plan" data-id="${t.id}">${small(ICON.cal)} Schedule on a day</button>
       <button class="btn" data-act="dup-plan" data-id="${t.id}">Copy & customize</button></div>`;
+    view.querySelector('[data-sort="tpl"]').insertAdjacentHTML('afterend', `<button class="btn block" style="margin-top:2px" data-act="tpl-add">${small(ICON.plus)} Add exercise</button>`);
     return;
   }
   setTop('Edit plan', { back: '#/plans' });
@@ -574,7 +575,8 @@ function genOut() {
   return `<div class="group-title"><h2>Your plan</h2><span>${GEN.items.length} exercises</span></div>
     ${GEN.items.length < GEN.n ? `<p class="note">Only ${GEN.items.length} different exercises match these groups and equipment.</p>` : ''}
     <div data-sort="gen">${GEN.items.map((it, i) => planItemRow(it, i, 'gen')).join('')}</div>
-    <button class="btn block" data-act="gen-shuffle">Shuffle: suggest other exercises</button>
+    <div class="btn-row" style="display:grid;grid-template-columns:1fr 1fr"><button class="btn" data-act="gen-add">${small(ICON.plus)} Add exercise</button>
+    <button class="btn" data-act="gen-shuffle">Shuffle</button></div>
     <div class="field" style="margin-top:12px"><label for="gen-name">Plan name</label><input id="gen-name" value="${esc(GEN.name || genName())}"></div>
     <div class="btn-row"><button class="btn primary" data-act="gen-save">Save as my plan</button>
     <button class="btn" data-act="gen-sched">${small(ICON.cal)} ${GEN.forDate ? `Use on ${fmtDate(GEN.forDate)}` : 'Schedule on a day'}</button></div>`;
@@ -725,7 +727,7 @@ async function readScreenshot(file) {
 }
 
 // ---------- sheets ----------
-function pickExercises(title, onDone) {
+function pickExercises(title, onDone, existing = []) {
   const sel = [];
   const st = { q: '', g: 'all' };
   sheet(`${sheetHead(title)}
@@ -737,16 +739,19 @@ function pickExercises(title, onDone) {
     const draw = () => {
       chipsEl.innerHTML = [['all', 'All'], ...GROUPS.map(g => [g.id, g.name])].map(([v, l]) => `<button class="chip ${st.g === v ? 'on' : ''}" data-g="${v}">${l}</button>`).join('');
       const items = EXERCISES.filter(e => matchQ(e, st.q) && (st.g === 'all' || e.pri.some(m => MUSCLES[m].group === st.g)));
-      list.innerHTML = items.map(e => `<div class="pick ${sel.includes(e.id) ? 'on' : ''}" data-id="${e.id}"><div class="fig-box">${thumb(e)}</div>
-        <div class="t"><b>${e.name}</b><span>${musclesOf(e.pri)} · ${e.eq.map(q => EQUIP[q]).join(', ')}</span></div><span class="box"></span></div>`).join('') || '<div class="empty small">No match</div>';
+      list.innerHTML = items.map(e => `<div class="pick ${sel.includes(e.id) ? 'on' : ''} ${existing.includes(e.id) ? 'in' : ''}" data-id="${e.id}"><div class="fig-box">${thumb(e)}</div>
+        <div class="t"><b>${e.name}${levelBadge(e.id)}</b><span>${existing.includes(e.id) ? '<em>Already in the plan</em> · ' : ''}${musclesOf(e.pri)} · ${e.eq.map(q => EQUIP[q]).join(', ')}</span></div><span class="box"></span></div>`).join('') || '<div class="empty small">No match</div>';
       done.disabled = !sel.length;
       done.textContent = sel.length ? `Add ${sel.length} exercise${sel.length > 1 ? 's' : ''}` : 'Add exercises';
     };
-    el.querySelector('[data-s="q"]').addEventListener('input', e => { st.q = e.target.value; draw(); });
+    const qIn = el.querySelector('[data-s="q"]');
+    qIn.addEventListener('input', e => { st.q = e.target.value; draw(); });
+    setTimeout(() => qIn.focus(), 60);
     el.addEventListener('click', e => {
       const c = e.target.closest('[data-g]');
       if (c) { st.g = c.dataset.g; draw(); return; }
       const p = e.target.closest('.pick');
+      if (p && p.classList.contains('in')) return;
       if (p) {
         const i = sel.indexOf(p.dataset.id);
         i < 0 ? sel.push(p.dataset.id) : sel.splice(i, 1);
@@ -860,12 +865,13 @@ const ACT = {
   'load-plan'() { choosePlan(curDate); },
   'gen-for-day'() { GEN.forDate = curDate; location.hash = '#/gen'; },
   'pick-ex'() {
+    const already = (getSession(curDate)?.items || []).map(i => i.ex);
     pickExercises('Add exercises', ids => {
       const s = ensureSession(curDate, 'Custom workout');
       for (const id of ids) s.items.push(newItem(id, 3));
       s.done = false;
       save(); dayView(curDate);
-    });
+    }, already);
   },
   'set-done'(b) {
     const idx = curItem(b), row = b.closest('.set-row'), i = Number(row.dataset.i);
@@ -966,7 +972,23 @@ const ACT = {
     location.hash = '#/plans';
   },
   'tpl-size'(b) { PSIZE[curPlanId] = Number(b.dataset.v); keepScroll(() => planView(curPlanId)); },
-  'plan-add'(b) { pickExercises('Add exercises to your plan', ids => addToPlan(b.dataset.id, ids)); },
+  'plan-add'(b) { pickExercises('Add exercises to your plan', ids => addToPlan(b.dataset.id, ids), getTemplate(b.dataset.id).items.map(i => i.ex)); },
+  'tpl-add'() {
+    const t = getTemplate(curPlanId);
+    const items = tplItems(t);
+    pickExercises(`Add to “${esc(t.name)}”`, ids => {
+      const copy = { id: 'u-' + uid(), name: `${t.name} (mine)`, desc: t.desc, items: [...items.map(x => ({ ...x })), ...ids.map(ex => ({ ex, focus: '', ...defaultsFor(ex) }))] };
+      db.templates.unshift(copy); save();
+      location.hash = `#/plan/${copy.id}`;
+      toast(`Added ${ids.length} exercise${ids.length > 1 ? 's' : ''}. Saved as your own plan “${esc(copy.name)}”`);
+    }, items.map(i => i.ex));
+  },
+  'gen-add'() {
+    pickExercises('Add to your plan', ids => {
+      GEN.items.push(...ids.map(ex => ({ ex, focus: '', ...defaultsFor(ex) })));
+      keepScroll(() => { $('#gen-out').innerHTML = genOut(); });
+    }, GEN.items.map(i => i.ex));
+  },
   'plan-mv'(b) {
     const t = getTemplate(curPlanId), i = Number(b.closest('.pi').dataset.i), j = i + Number(b.dataset.v);
     if (j < 0 || j >= t.items.length) return;

@@ -1,5 +1,5 @@
 // Offline support: serve from cache first, refresh the cache in the background.
-const VERSION = 'gym-atlas-v10';
+const VERSION = 'gym-atlas-v11';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/data.js', 'js/figure.js', 'js/bodymap.js', 'js/store.js', 'js/plangen.js', 'js/scale.js', 'js/mobility.js',

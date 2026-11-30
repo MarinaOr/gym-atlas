@@ -346,3 +346,7 @@ svg:not([width]):not(.fig):not(.bm):not(.chart) { max-width: 100%; }
 .rt .chk { width: 40px; flex: none; }
 .rt.done .chk { background: var(--ok); border-color: var(--ok); color: #06140d; }
 .rt.done .rt-t b { text-decoration: line-through; text-decoration-color: var(--dim); color: var(--muted); }
+
+.pick.in { opacity: .5; }
+.pick.in .box { visibility: hidden; }
+.pick .t em { font-style: normal; color: var(--accent2); }
