@@ -8,6 +8,7 @@ An installable Android web app (PWA) for the gym:
 - **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex and experience, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
 - **Smart-scale import** (Profile): CSV exports from Zepp Life / Mi Fit, Renpho, Withings, Fitdays and similar apps (English or Spanish column names), or manual entries.
 - **Plans**: ready-made plans in 4/6/8/10-exercise versions, a generator (muscle groups + 4/6/8/10 exercises + your equipment), and a swap button to replace any single exercise. Swapping in a ready-made plan saves your own copy.
+- **Warm-up & stretching**: every workout day gets a warm-up (light cardio, mobility and activation drills, ramp-up sets for the first heavy lifts) and a stretching cool-down, picked for the muscles that day trains. 27 drills and stretches, each with an animated figure and instructions.
 - **Workout calendar**: load a plan onto any day, generate one, or build a custom workout on the spot.
 - **Logging**: weight and reps are pre-filled with the suggestion or last time's numbers, the same for every set ("All sets" row), and you can change any set. Last time's values are shown set by set.
 - Works offline. All data stays on the phone (export/import a backup from Profile).

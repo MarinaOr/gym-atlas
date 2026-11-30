@@ -162,7 +162,10 @@ nt.links.new(a_mus.outputs['Fac'], ramp.inputs['Value'])
 mix_cloth = nt.nodes.new('ShaderNodeMix'); mix_cloth.data_type = 'RGBA'
 sock(mix_cloth, 'A_Color').default_value = (0.56, 0.58, 0.62, 1)
 sock(mix_cloth, 'B_Color').default_value = (0.03, 0.034, 0.042, 1)
-nt.links.new(a_cloth.outputs['Fac'], sock(mix_cloth, 'Factor_Float'))
+hem = nt.nodes.new('ShaderNodeMapRange')
+hem.inputs['From Min'].default_value, hem.inputs['From Max'].default_value = 0.42, 0.58
+nt.links.new(a_cloth.outputs['Fac'], hem.inputs['Value'])
+nt.links.new(hem.outputs['Result'], sock(mix_cloth, 'Factor_Float'))
 mix_mus = nt.nodes.new('ShaderNodeMix'); mix_mus.data_type = 'RGBA'
 nt.links.new(sock(mix_cloth, 'Result_Color', True), sock(mix_mus, 'A_Color'))
 sock(mix_mus, 'B_Color').default_value = (1.0, 0.16, 0.05, 1)
@@ -170,7 +173,7 @@ nt.links.new(ramp.outputs['Result'], sock(mix_mus, 'Factor_Float'))
 nt.links.new(sock(mix_mus, 'Result_Color', True), bsdf.inputs['Base Color'])
 mix_r = nt.nodes.new('ShaderNodeMix'); mix_r.data_type = 'FLOAT'
 sock(mix_r, 'A_Float').default_value, sock(mix_r, 'B_Float').default_value = 0.42, 0.75
-nt.links.new(a_cloth.outputs['Fac'], sock(mix_r, 'Factor_Float'))
+nt.links.new(hem.outputs['Result'], sock(mix_r, 'Factor_Float'))
 nt.links.new(sock(mix_r, 'Result_Float', True), bsdf.inputs['Roughness'])
 body.data.materials.clear()
 body.data.materials.append(BODY_MAT)
@@ -354,11 +357,12 @@ def add(obj, material):
     return obj
 
 def box(center, size, material, name='box', bevel=0.012):
+    bpy.ops.object.select_all(action='DESELECT')
     bpy.ops.mesh.primitive_cube_add(size=1, location=center)
     o = bpy.context.active_object
     o.name = name
     o.scale = size
-    bpy.ops.object.transform_apply(scale=True)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)   # keep the position: pads rotate around their own centre
     if bevel:
         m = o.modifiers.new('bevel', 'BEVEL'); m.width = bevel; m.segments = 3
     return add(o, material)
@@ -382,7 +386,7 @@ def sphere(center, radius, material):
 def lateral(F):
     return Vector((1, 0, 0))
 
-def build_props(F, pose, R):
+def build_props(F, pose, R, ex_id=''):
     for o in PROPS:
         bpy.data.objects.remove(o, do_unlink=True)
     PROPS.clear()
@@ -436,14 +440,22 @@ def build_props(F, pose, R):
                 if d.length < 1e-4: continue
                 c = (a + b) / 2
                 o = box(c, (W if F.side else r * 2, d.length + r * 2, r * 2) if F.side else (r * 2, r * 2, d.length + r * 2), DARK, 'pad', 0.02)
-                o.rotation_mode = 'QUATERNION'
-                o.rotation_quaternion = (Vector((0, 1, 0)) if F.side else Vector((0, 0, 1))).rotation_difference(d.normalized())
+                o.rotation_mode = 'XYZ'
+                if F.side:
+                    o.rotation_euler = (math.atan2(d.z, d.y), 0, 0)          # local Y along a->b, turned about the lateral axis
+                else:
+                    o.rotation_euler = (0, math.atan2(d.x, d.z), 0)          # local Z along a->b, turned about the depth axis
             else:
                 lat = 0.0 if not F.side else (0.0 if pr.get('refs', {}).get('a') else 0.26)
                 if not F.side and not pr.get('refs', {}).get('a'):
                     a.y = b.y = 0.32
                 if F.side: a.x = b.x = lat if not pr.get('refs', {}).get('a') else a.x
                 cyl(a, b, max(r, 0.014), FRAME, 'post')
+        elif k == 'circ' and pr.get('refs', {}).get('at') in ('W1', 'W2') and pr.get('r', 6) < 5:
+            c = P(pr, 'at')
+            if F.side: c.x = 0.0
+            half = 0.55 if 'pulldown' in ex_id else 0.12
+            cyl(c - X * half, c + X * half, 0.016, METAL if half > 0.2 else DARK, 'bar' if half > 0.2 else 'rope')
         elif k == 'circ':
             c = P(pr, 'at'); r = pr.get('r', 6) * S
             if F.side: cyl(c - X * 0.17, c + X * 0.17, r, DARK, 'roller')
@@ -562,7 +574,10 @@ key = light('Key', 'AREA', (0, 0, 0), 900, 3.0, (1.0, 0.97, 0.93))
 fill = light('Fill', 'AREA', (0, 0, 0), 250, 4.0, (0.85, 0.9, 1.0))
 rim = light('Rim', 'AREA', (0, 0, 0), 700, 2.0, (0.9, 0.95, 1.0))
 
-def place_camera(F, vb):
+POSE_BACK = False
+BACK_PARTS = {'midback', 'lats', 'lowback', 'traps'}
+FRONT_PARTS = {'chest', 'abs'}
+def place_camera(F, vb, parts=()):
     cx, cy = vb[0] + vb[2] / 2, vb[1] + vb[3] / 2
     target = F.map((cx, cy))
     if F.side:
@@ -570,7 +585,9 @@ def place_camera(F, vb):
         direction = Vector((-math.cos(yaw), -math.sin(yaw), 0.12)).normalized()
     else:
         yaw = math.radians(18)
-        direction = Vector((-math.sin(yaw), -math.cos(yaw), 0.1)).normalized()
+        behind = (set(parts) & BACK_PARTS or 'delt' in parts and not set(parts) & FRONT_PARTS and POSE_BACK) and not set(parts) & FRONT_PARTS
+        sgn = 1 if behind else -1
+        direction = Vector((-math.sin(yaw), sgn * math.cos(yaw), 0.1)).normalized()
     cam.location = target + direction * 12
     look_at(cam, target)
     cam_data.ortho_scale = vb[2] * S * 0.88
@@ -594,9 +611,12 @@ for ex_id in ids:
         pose_figure(F)
         log(ex_id, which, 'posed')
         R = rig_joints(F)
-        build_props(F, pose, R)
+        build_props(F, pose, R, ex_id)
         log(ex_id, which, 'props built')
-        place_camera(F, data['s']['vb'])
+        if os.environ.get('DEBUG_PROPS'):
+            for o in PROPS: log('  prop', o.name, tuple(round(v, 2) for v in o.location), tuple(round(v, 2) for v in o.dimensions))
+        POSE_BACK = 'reverse' in ex_id or 'rear' in data['name'].lower()
+        place_camera(F, data['s']['vb'], data['highlight'])
         scene.render.filepath = os.path.join(OUT, f"{ex_id.replace('@', '--')}-{which}.webp")
         bpy.ops.render.render(write_still=True)
         log('RENDERED', scene.render.filepath)

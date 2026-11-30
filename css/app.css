@@ -322,3 +322,27 @@ svg:not([width]):not(.fig):not(.bm):not(.chart) { max-width: 100%; }
 .plan .t .hard { color: #ffcf8a; font-weight: 600; }
 .filter-label { font-size: 11.5px; font-weight: 700; color: var(--dim); text-transform: uppercase; letter-spacing: .06em; margin: 10px 2px 6px; }
 .filter-label span { text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+/* ---------- warm-up & stretching ---------- */
+.routine { background: var(--card); border-radius: var(--r); margin-bottom: 10px; overflow: hidden; border: 1px solid transparent; }
+.routine.warmup { border-color: rgba(255, 106, 61, .25); }
+.routine.stretch { border-color: rgba(62, 207, 142, .25); margin-top: 4px; }
+.routine.complete { opacity: .8; }
+.routine-head { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; padding: 12px 13px; }
+.rt-ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; }
+.rt-ic svg { width: 19px; height: 19px; }
+.warmup .rt-ic { background: var(--accent-soft); color: var(--accent); }
+.stretch .rt-ic { background: rgba(62, 207, 142, .14); color: var(--ok); }
+.rt-h { flex: 1; min-width: 0; }
+.rt-h b { display: block; font-size: 15.5px; }
+.rt-h span { font-size: 12.5px; color: var(--muted); }
+.rt-chev { width: 28px; height: 28px; border-radius: 8px; border: 1px solid var(--line); display: grid; place-items: center; font-weight: 700; font-size: 17px; color: var(--muted); flex: none; }
+.routine-list { padding: 0 12px 12px; display: grid; gap: 7px; }
+.rt { display: flex; align-items: center; gap: 10px; }
+.rt-fig { width: 62px; flex: none; border-radius: 8px; padding: 0; }
+.rt-t { flex: 1; min-width: 0; text-align: left; }
+.rt-t b { display: block; font-size: 14px; font-weight: 600; line-height: 1.25; }
+.rt-t span { font-size: 12px; color: var(--muted); }
+.rt .chk { width: 40px; flex: none; }
+.rt.done .chk { background: var(--ok); border-color: var(--ok); color: #06140d; }
+.rt.done .rt-t b { text-decoration: line-through; text-decoration-color: var(--dim); color: var(--muted); }

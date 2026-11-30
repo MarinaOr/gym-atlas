@@ -3,11 +3,12 @@ import { figSVG, hlFor, animate } from './figure.js';
 import { bodyMap } from './bodymap.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf } from './plangen.js';
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
+import { routine, totalMin, MOVE } from './mobility.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, recWeight, bandRec, PER_LABEL,
   lastPerf, history, e1rm, fmtSet, suggest, getSession, ensureSession, newItem, applyTemplate,
-  effectiveBW, latestBody, leanMass, addBody,
+  effectiveBW, latestBody, leanMass, addBody, roundTo,
 } from './store.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -36,6 +37,8 @@ const ICON = {
   cal: I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   swap: I('<path d="M4 8h14l-4-4M20 16H6l4 4"/>'),
   grip: I('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>', 'stroke-width="3.2"'),
+  flame: I('<path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7.5z"/>'),
+  leaf: I('<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7"/>'),
   spark: I('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'),
 };
 const small = (icon, s = 16) => icon.replace('<svg', `<svg width="${s}" height="${s}"`);
@@ -377,7 +380,9 @@ function dayView(date) {
     ${s.done ? `<div class="done-banner"><span>✓ Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
     <input class="name-in" id="day-name" value="${esc(s.name)}" aria-label="Workout name">
     <p class="note" style="margin:-4px 0 10px">Weights and reps are pre-filled with the suggestion or last time's numbers. Change them if needed and tap ✓. Tap + to edit set by set.</p>
+    ${routineHTML(date, s, 'warmup')}
     <div id="items" data-sort="day">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
+    ${routineHTML(date, s, 'stretch')}
     <div class="day-actions">
       <button class="btn" data-act="pick-ex">${small(ICON.plus)} Add exercises</button>
       <button class="btn" data-act="load-plan">Load a plan</button>
@@ -416,6 +421,69 @@ function checkComplete() {
     toast('Workout complete. Nice work!');
     dayView(curDate);
   }
+}
+
+// ---------- warm-up & stretching ----------
+const ROUTINE_OPEN = {}; // "kind|date" -> open/closed chosen by the user
+// Lighter sets before the first heavy lifts: about 50% x 10 and 75% x 5 of the day's working weight.
+function rampUp(date, s) {
+  const out = [];
+  for (const it of s.items) {
+    if (out.length >= 2) break;
+    if (!EX[it.ex]) continue;
+    const { ex, w } = itemDefaults(date, it);
+    if (!w || ex.rec.bw || ex.rec.band || !['bar', 'stack', 'each', 'one'].includes(ex.rec.per)) continue;
+    const sets = [];
+    for (const [f, reps] of [[0.5, 10], [0.75, 5]]) {
+      const kg = Math.max(ex.rec.min || 0, roundTo(ex, w * f));
+      if (kg < w && (!sets.length || kg > sets[sets.length - 1].kg)) sets.push({ kg, reps });
+    }
+    if (sets.length) out.push({ ex, sets });
+  }
+  return out;
+}
+function routineHTML(date, s, kind) {
+  const moves = routine(s.items, kind);
+  if (!moves.length) return '';
+  const done = s.routine?.[kind] || {};
+  const ramp = kind === 'warmup' ? rampUp(date, s) : [];
+  const ids = [...moves.map(m => m.id), ...ramp.map(r => 'ramp:' + r.ex.id)];
+  const nDone = ids.filter(id => done[id]).length;
+  const open = ROUTINE_OPEN[kind + '|' + date] ?? nDone < ids.length;
+  const mins = totalMin(moves) + ramp.length * 2;
+  const row = (id, fig, title, sub, info) => `<div class="rt ${done[id] ? 'done' : ''}">
+      <button class="fig-box rt-fig" ${info ? `data-act="move-info" data-id="${info}"` : 'tabindex="-1"'}>${fig}</button>
+      <button class="rt-t" ${info ? `data-act="move-info" data-id="${info}"` : 'tabindex="-1"'}><b>${title}</b><span>${sub}</span></button>
+      <button class="chk" data-act="routine-check" data-kind="${kind}" data-id="${id}" aria-label="Mark ${esc(title)} done">${ICON.check}</button></div>`;
+  return `<section class="routine ${kind} ${nDone === ids.length ? 'complete' : ''}">
+    <button class="routine-head" data-act="routine-toggle" data-kind="${kind}" aria-expanded="${open}">
+      <span class="rt-ic">${kind === 'warmup' ? ICON.flame : ICON.leaf}</span>
+      <span class="rt-h"><b>${kind === 'warmup' ? 'Warm-up' : 'Stretching'}</b>
+        <span>${kind === 'warmup' ? 'Before you start' : 'After your workout'} · about ${mins} min · ${nDone === ids.length ? '✓ done' : `${nDone}/${ids.length}`}</span></span>
+      <span class="rt-chev">${open ? '−' : '+'}</span></button>
+    ${open ? `<div class="routine-list">
+      ${moves.map(m => row(m.id, thumb(m), m.name, m.dose, m.id)).join('')}
+      ${ramp.map(r => row('ramp:' + r.ex.id, thumb(r.ex), `Ramp-up sets: ${r.ex.name}`, `${r.sets.map(x => `${x.reps} × ${fmtW(x.kg)}`).join(' · ')} · then your working sets`, '')).join('')}
+      <p class="note" style="margin:4px 2px 0">Picked for the muscles in today's workout. Tap a move to see how to do it.</p>
+    </div>` : ''}</section>`;
+}
+function moveSheet(id) {
+  const m = MOVE[id];
+  if (!m) return;
+  sheet(`${sheetHead(esc(m.name))}<div class="sheet-body">
+      <div class="fig-box" data-s="anim"></div>
+      <p style="margin:12px 0 6px"><span class="tag lvl">${m.kind === 'warmup' ? 'Warm-up' : 'Stretch'}</span><span class="tag">${m.dose}</span></p>
+      <ol class="steps">${m.steps.map(x => `<li>${x}</li>`).join('')}</ol>
+      <p class="small muted">Targets: ${musclesOf(m.pri)}${m.sec_m.length ? ` · also ${musclesOf(m.sec_m)}` : ''}</p>
+      <p class="note">${m.kind === 'stretch' ? 'Stretch to mild tension, not pain, and breathe slowly.' : 'Move smoothly and gradually increase the range.'}</p></div>`,
+  el => animate(el.querySelector('[data-s="anim"]'), m, hlFor(m, MUSCLES)));
+}
+function routinePreview(items) {
+  const w = routine(items, 'warmup'), s = routine(items, 'stretch');
+  if (!w.length) return '';
+  return `<div class="sec small" style="margin-top:10px"><b>Warm-up</b> <span class="muted">(about ${totalMin(w)} min)</span>: ${w.map(m => m.name).join(', ')}<br>
+    <b>Stretching</b> <span class="muted">(about ${totalMin(s)} min)</span>: ${s.map(m => m.name).join(', ')}
+    <div class="note" style="margin-top:4px">Added automatically on the workout day, with ramp-up sets for the first heavy lifts.</div></div>`;
 }
 
 // ---------- plans ----------
@@ -475,6 +543,7 @@ function planView(id) {
     view.innerHTML = `<p class="muted" style="margin-top:0">${esc(t.desc)}</p>
       <div class="toolbar"><span class="small muted">Exercises</span><div class="seg">${sizes.map(n => `<button data-act="tpl-size" data-v="${n}" class="${items.length === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>
       <div data-sort="tpl">${items.map((it, i) => planItemRow(it, i, 'tpl')).join('')}</div>
+      ${routinePreview(items)}
       <p class="note">Drag ${small(ICON.grip, 13)} to change the order, or tap ${small(ICON.swap, 13)} to swap an exercise for one that works the same muscles. Either one saves the plan as your own.</p>
       <div class="btn-row" style="margin-top:12px"><button class="btn primary" data-act="sched-plan" data-id="${t.id}">${small(ICON.cal)} Schedule on a day</button>
       <button class="btn" data-act="dup-plan" data-id="${t.id}">Copy & customize</button></div>`;
@@ -484,6 +553,7 @@ function planView(id) {
   view.innerHTML = `
     <div class="field"><label for="plan-name">Plan name</label><input id="plan-name" data-plan="${t.id}" value="${esc(t.name)}"></div>
     <div id="plan-items" data-sort="plan">${t.items.map((it, i) => planItemRow(it, i, 'plan')).join('') || `<div class="empty small">No exercises yet.</div>`}</div>
+    ${routinePreview(t.items)}
     <button class="btn block" data-act="plan-add" data-id="${t.id}">${small(ICON.plus)} Add exercises</button>
     <div class="btn-row" style="margin-top:10px"><button class="btn primary" data-act="sched-plan" data-id="${t.id}" ${t.items.length ? '' : 'disabled'}>${small(ICON.cal)} Schedule on a day</button>
     <button class="btn danger" data-act="del-plan" data-id="${t.id}">Delete plan</button></div>`;
@@ -819,6 +889,18 @@ const ACT = {
     save(); refreshItem(idx);
     if (!allDone) checkComplete();
   },
+  'routine-toggle'(b) {
+    ROUTINE_OPEN[b.dataset.kind + '|' + curDate] = b.getAttribute('aria-expanded') !== 'true';
+    keepScroll(() => dayView(curDate));
+  },
+  'routine-check'(b) {
+    const s = getSession(curDate);
+    s.routine = s.routine || {};
+    const done = s.routine[b.dataset.kind] = s.routine[b.dataset.kind] || {};
+    done[b.dataset.id] = !done[b.dataset.id];
+    save(); keepScroll(() => dayView(curDate));
+  },
+  'move-info'(b) { moveSheet(b.dataset.id); },
   'toggle-sets'(b) {
     const idx = curItem(b), key = `${curDate}|${idx}`;
     OPEN_SETS.has(key) ? OPEN_SETS.delete(key) : OPEN_SETS.add(key);

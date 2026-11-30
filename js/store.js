@@ -65,7 +65,7 @@ function step(ex, kg) {
   if (per === 'each' || per === 'one') return lb ? (kg * LB < 15 ? 2.5 : 5) / LB : (kg < 10 ? 1 : 2);
   return lb ? 5 / LB : 2.5;
 }
-function roundTo(ex, kg) {
+export function roundTo(ex, kg) {
   const s = step(ex, kg);
   return Math.max(s, Math.round(kg / s) * s);
 }
