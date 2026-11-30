@@ -4,6 +4,7 @@ import { bodyMap } from './bodymap.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf } from './plangen.js';
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import { routine, totalMin, MOVE } from './mobility.js';
+import { evaluate, evaluateWeek } from './plancheck.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, recWeight, bandRec, PER_LABEL,
@@ -298,6 +299,7 @@ function calendarView() {
       <h2>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
       <button class="icon-btn" data-act="cal-move" data-v="1" aria-label="Next month">${ICON.next}</button></div>
     <div class="cal">${grid}</div>
+    <button class="btn block check-btn" style="margin-top:10px" data-act="week-check">${small(ICON.spark)} Check this week</button>
     <p class="note" style="margin-top:8px">Tap a day to plan or log a workout. <span style="color:var(--accent)">○</span> planned · <span style="color:var(--ok)">●</span> done</p>
     <div class="group-title"><h2>Coming up</h2></div>
     <div class="up-list">${up.length ? up.map(row).join('') : `<div class="empty small">Nothing planned. Tap a day above to load a plan.</div>`}</div>
@@ -383,6 +385,7 @@ function dayView(date) {
     ${routineHTML(date, s, 'warmup')}
     <div id="items" data-sort="day">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
     ${routineHTML(date, s, 'stretch')}
+    <button class="btn block check-btn" data-act="day-check">${small(ICON.spark)} Check this workout</button>
     <div class="day-actions">
       <button class="btn" data-act="pick-ex">${small(ICON.plus)} Add exercises</button>
       <button class="btn" data-act="load-plan">Load a plan</button>
@@ -486,6 +489,130 @@ function routinePreview(items) {
     <div class="note" style="margin-top:4px">Added automatically on the workout day, with ramp-up sets for the first heavy lifts.</div></div>`;
 }
 
+// ---------- plan & week checks ----------
+const SCORE_CLS = s => (s >= 85 ? 'great' : s >= 70 ? 'ok' : s >= 50 ? 'meh' : 'bad');
+function findingsHTML(findings) {
+  return findings.map((f, i) => `<div class="finding ${f.type}">
+      <span class="fi-ic">${f.type === 'good' ? '✓' : f.type === 'warn' ? '!' : 'i'}</span>
+      <div class="fi-t"><b>${esc(f.title)}</b>${f.text ? `<span>${esc(f.text)}</span>` : ''}
+        ${f.action ? `<button class="btn sm ${f.type === 'warn' ? 'primary' : ''}" data-s="apply" data-i="${i}">${esc(f.action.label)}</button>` : ''}</div></div>`).join('');
+}
+function scoreHTML(r, sub) {
+  return `<div class="score-row"><div class="score ${SCORE_CLS(r.score)}"><b>${r.score}</b><span>/100</span></div>
+    <div><b class="score-label">${r.label}</b><div class="small muted">${sub}</div></div></div>`;
+}
+// ctx: { title, get() -> plan items, set(items) -> new ctx or undefined }
+function checkSheet(ctx) {
+  sheet(`${sheetHead('Check this ' + ctx.what)}<div class="sheet-body" data-s="body"></div>`, (el, close) => {
+    const body = el.querySelector('[data-s="body"]');
+    let r;
+    const draw = () => {
+      r = evaluate(ctx.get(), userLevel());
+      const fixable = r.findings.filter(f => f.action).length;
+      body.innerHTML = `${scoreHTML(r, `${ctx.title} · ${r.sets || 0} sets · about ${r.minutes} min`)}
+        <p class="note">Checks the order of the exercises, balance between muscles, overlap, lower-back load, length and your level. Suggestions only change the ${ctx.what} if you tap them.</p>
+        ${findingsHTML(r.findings)}
+        ${fixable > 1 ? '<button class="btn block" data-s="all">Apply all suggestions</button>' : ''}`;
+    };
+    body.addEventListener('click', e => {
+      const one = e.target.closest('[data-s="apply"]'), all = e.target.closest('[data-s="all"]');
+      if (!one && !all) return;
+      let items = ctx.get();
+      if (one) items = r.findings[Number(one.dataset.i)].action.apply(items);
+      // "apply all": one pass, re-checking after each change so suggestions don't conflict
+      else for (let k = 0; k < 8; k++) { const f = evaluate(items, userLevel()).findings.find(x => x.action); if (!f) break; items = f.action.apply(items); }
+      ctx = ctx.set(items) || ctx;
+      toast(ctx.saved || 'Plan updated');
+      ctx.saved = null;
+      draw();
+    });
+    draw();
+  });
+}
+function planCheckCtx() {
+  const t = getTemplate(curPlanId);
+  if (!t) return null;
+  if (t.builtin) {
+    return {
+      what: 'plan', title: t.name, get: () => tplItems(t).map(x => ({ ...x })),
+      set(items) {
+        const copy = { id: 'u-' + uid(), name: `${t.name} (mine)`, desc: t.desc, items };
+        db.templates.unshift(copy); save();
+        location.hash = `#/plan/${copy.id}`;
+        curPlanId = copy.id;
+        return { ...planCheckCtx(), saved: `Saved as your own plan “${esc(copy.name)}”` };
+      },
+    };
+  }
+  return { what: 'plan', title: t.name, get: () => t.items.map(x => ({ ...x })), set(items) { t.items = items; save(); keepScroll(() => planView(t.id)); } };
+}
+const genCheckCtx = () => ({ what: 'plan', title: GEN.name || genName(), get: () => GEN.items.map(x => ({ ...x })), set(items) { GEN.items = items; keepScroll(() => { $('#gen-out').innerHTML = genOut(); }); } });
+// A workout day: logged sets are kept for exercises that stay in the workout.
+function dayCheckCtx() {
+  const s = getSession(curDate);
+  return {
+    what: 'workout', title: s.name,
+    get: () => s.items.map((it, i) => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps, _src: i })),
+    set(items) {
+      const orig = s.items;
+      s.items = items.map(x => (x._src != null && orig[x._src]?.ex === x.ex ? orig[x._src] : newItem(x.ex, x.sets, x.reps, x.focus)));
+      save(); keepScroll(() => dayView(curDate));
+    },
+  };
+}
+
+// ---------- week check ----------
+const weekStart = d => { const p = parseISO(d); p.setDate(p.getDate() - ((p.getDay() + 6) % 7)); return iso(p); };
+const DAY_SHORT = d => parseISO(d).toLocaleDateString(undefined, { weekday: 'short' });
+function weekDays(start) {
+  return [0, 1, 2, 3, 4, 5, 6].map(n => {
+    const date = addDays(start, n), s = getSession(date);
+    return { date, label: s?.name || '', items: (s?.items || []).map(it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps })) };
+  });
+}
+function runWeekAction(a) {
+  if (a.type === 'move') {
+    if (db.sessions[a.to]?.items?.length) return toast('That day already has a workout');
+    db.sessions[a.to] = db.sessions[a.from];
+    delete db.sessions[a.from];
+    toast(`Moved to ${fmtDate(a.to)}`);
+  } else if (a.type === 'add') {
+    const s = ensureSession(a.date, 'Workout');
+    s.items.push(newItem(a.ex, 3, undefined, a.focus || ''));
+    s.done = false;
+    toast(`Added ${EX[a.ex].name} to ${fmtDate(a.date)}`);
+  }
+  save();
+}
+function weekSheet(start) {
+  sheet(`${sheetHead('Check the week')}<div class="sheet-body" data-s="body"></div>`, el => {
+    const body = el.querySelector('[data-s="body"]');
+    let r;
+    const draw = () => {
+      const days = weekDays(start);
+      r = evaluateWeek(days, userLevel(), DAY_SHORT);
+      const end = addDays(start, 6);
+      body.innerHTML = `<div class="week-nav"><button class="icon-btn" data-s="prev" aria-label="Previous week">${ICON.back}</button>
+          <b>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(end, { day: 'numeric', month: 'short' })}</b>
+          <button class="icon-btn" data-s="next" aria-label="Next week">${ICON.next}</button></div>
+        <div class="week-strip">${days.map(d => `<div class="${d.items.length ? 'on' : ''}"><span>${DAY_SHORT(d.date)}</span><b>${d.items.length ? esc(d.label) : 'Rest'}</b></div>`).join('')}</div>
+        ${scoreHTML(r, `${r.sessions} workout${r.sessions === 1 ? '' : 's'} planned`)}
+        <p class="note">Looks at the whole week: rest and recovery between sessions, how much each muscle group is trained, balance, and each day's own check.</p>
+        ${findingsHTML(r.findings)}`;
+    };
+    body.addEventListener('click', e => {
+      if (e.target.closest('[data-s="prev"]')) { start = addDays(start, -7); return draw(); }
+      if (e.target.closest('[data-s="next"]')) { start = addDays(start, 7); return draw(); }
+      const one = e.target.closest('[data-s="apply"]');
+      if (!one) return;
+      runWeekAction(r.findings[Number(one.dataset.i)].action.action);
+      draw();
+      if (location.hash.startsWith('#/cal')) keepScroll(calendarView);
+    });
+    draw();
+  });
+}
+
 // ---------- plans ----------
 let curPlanId = null;
 const PSIZE = {}; // chosen size for ready-made plans
@@ -547,13 +674,14 @@ function planView(id) {
       <p class="note">Drag ${small(ICON.grip, 13)} to change the order, or tap ${small(ICON.swap, 13)} to swap an exercise for one that works the same muscles. Either one saves the plan as your own.</p>
       <div class="btn-row" style="margin-top:12px"><button class="btn primary" data-act="sched-plan" data-id="${t.id}">${small(ICON.cal)} Schedule on a day</button>
       <button class="btn" data-act="dup-plan" data-id="${t.id}">Copy & customize</button></div>`;
-    view.querySelector('[data-sort="tpl"]').insertAdjacentHTML('afterend', `<button class="btn block" style="margin-top:2px" data-act="tpl-add">${small(ICON.plus)} Add exercise</button>`);
+    view.querySelector('[data-sort="tpl"]').insertAdjacentHTML('afterend', `<button class="btn block" style="margin-top:2px" data-act="tpl-add">${small(ICON.plus)} Add exercise</button><button class="btn block check-btn" data-act="plan-check">${small(ICON.spark)} Check this plan</button>`);
     return;
   }
   setTop('Edit plan', { back: '#/plans' });
   view.innerHTML = `
     <div class="field"><label for="plan-name">Plan name</label><input id="plan-name" data-plan="${t.id}" value="${esc(t.name)}"></div>
     <div id="plan-items" data-sort="plan">${t.items.map((it, i) => planItemRow(it, i, 'plan')).join('') || `<div class="empty small">No exercises yet.</div>`}</div>
+    ${t.items.length ? `<button class="btn block check-btn" data-act="plan-check">${small(ICON.spark)} Check this plan</button>` : ''}
     ${routinePreview(t.items)}
     <button class="btn block" data-act="plan-add" data-id="${t.id}">${small(ICON.plus)} Add exercises</button>
     <div class="btn-row" style="margin-top:10px"><button class="btn primary" data-act="sched-plan" data-id="${t.id}" ${t.items.length ? '' : 'disabled'}>${small(ICON.cal)} Schedule on a day</button>
@@ -577,6 +705,7 @@ function genOut() {
     <div data-sort="gen">${GEN.items.map((it, i) => planItemRow(it, i, 'gen')).join('')}</div>
     <div class="btn-row" style="display:grid;grid-template-columns:1fr 1fr"><button class="btn" data-act="gen-add">${small(ICON.plus)} Add exercise</button>
     <button class="btn" data-act="gen-shuffle">Shuffle</button></div>
+    <button class="btn block check-btn" data-act="gen-check">${small(ICON.spark)} Check this plan</button>
     <div class="field" style="margin-top:12px"><label for="gen-name">Plan name</label><input id="gen-name" value="${esc(GEN.name || genName())}"></div>
     <div class="btn-row"><button class="btn primary" data-act="gen-save">Save as my plan</button>
     <button class="btn" data-act="gen-sched">${small(ICON.cal)} ${GEN.forDate ? `Use on ${fmtDate(GEN.forDate)}` : 'Schedule on a day'}</button></div>`;
@@ -907,6 +1036,13 @@ const ACT = {
     save(); keepScroll(() => dayView(curDate));
   },
   'move-info'(b) { moveSheet(b.dataset.id); },
+  'plan-check'() { const c = planCheckCtx(); if (c) checkSheet(c); },
+  'gen-check'() { checkSheet(genCheckCtx()); },
+  'day-check'() { checkSheet(dayCheckCtx()); },
+  'week-check'() {
+    const m = calMonth || today().slice(0, 7);
+    weekSheet(weekStart(m === today().slice(0, 7) ? today() : m + '-01'));
+  },
   'toggle-sets'(b) {
     const idx = curItem(b), key = `${curDate}|${idx}`;
     OPEN_SETS.has(key) ? OPEN_SETS.delete(key) : OPEN_SETS.add(key);
