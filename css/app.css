@@ -302,3 +302,12 @@ svg:not([width]):not(.fig):not(.bm):not(.chart) { max-width: 100%; }
 .set-row.all .exp { width: 26px; height: 26px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); font-size: 18px; font-weight: 700; line-height: 1; color: var(--accent); display: grid; place-items: center; justify-self: center; }
 .set-row.all.done .chk { background: var(--ok); border-color: var(--ok); color: #06140d; }
 .set-row.all.done input { border-color: rgba(62, 207, 142, .45); }
+
+/* ---------- drag to reorder ---------- */
+.drag { flex: none; width: 26px; align-self: stretch; display: grid; place-items: center; color: var(--muted); cursor: grab; touch-action: none; user-select: none; margin-left: -4px; }
+.drag svg { width: 18px; height: 18px; pointer-events: none; }
+.drag:active { color: var(--accent); }
+.item-head .drag { align-self: center; height: 44px; }
+.sorting > .pi, .sorting > .item { transition: transform .15s ease; }
+.sorting > .dragging { transition: none; position: relative; z-index: 10; box-shadow: 0 10px 30px rgba(0, 0, 0, .55); outline: 2px solid var(--accent); }
+.sorting { user-select: none; }

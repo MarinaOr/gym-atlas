@@ -31,6 +31,7 @@ const ICON = {
   close: I('<path d="M6 6l12 12M18 6 6 18"/>'),
   cal: I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   swap: I('<path d="M4 8h14l-4-4M20 16H6l4 4"/>'),
+  grip: I('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>', 'stroke-width="3.2"'),
   spark: I('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'),
 };
 const small = (icon, s = 16) => icon.replace('<svg', `<svg width="${s}" height="${s}"`);
@@ -334,7 +335,7 @@ function itemHTML(date, it, idx) {
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="Focus">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>Focus: ${esc(o.label)}</option>`).join('')}</select>` : '';
   return `<div class="item" data-idx="${idx}">
-    <div class="item-head"><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
+    <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${focusSel}
         <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${last ? ` · Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtSet).join(', ')}</b>` : ' · First time'}</div>
         ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}</div></div>
@@ -344,7 +345,6 @@ function itemHTML(date, it, idx) {
       <button class="btn sm" data-act="rm-set">− Set</button>
       ${last ? `<button class="btn sm" data-act="fill-last">Use last</button>` : ''}
       <span style="flex:1"></span>
-      <button class="btn sm ghost" data-act="item-up" aria-label="Move up">${small(ICON.up, 15)}</button>
       <button class="btn sm ghost danger" data-act="rm-item" aria-label="Remove exercise">${small(ICON.trash, 15)}</button>
     </div></div>`;
 }
@@ -371,7 +371,7 @@ function dayView(date) {
     ${s.done ? `<div class="done-banner"><span>✓ Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
     <input class="name-in" id="day-name" value="${esc(s.name)}" aria-label="Workout name">
     <p class="note" style="margin:-4px 0 10px">Weights and reps are pre-filled with the suggestion or last time's numbers. Change them if needed and tap ✓. Tap + to edit set by set.</p>
-    <div id="items">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
+    <div id="items" data-sort="day">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
     <div class="day-actions">
       <button class="btn" data-act="pick-ex">${small(ICON.plus)} Add exercises</button>
       <button class="btn" data-act="load-plan">Load a plan</button>
@@ -442,7 +442,7 @@ function planItemRow(it, i, ctx) {
   const fl = it.focus ? focusLabel(ex, it.focus) : '';
   const edit = ctx === 'plan';
   const focusSel = edit && ex.focus ? `<select class="focus-sel" data-pf="focus" aria-label="Focus">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>Focus: ${esc(o.label)}</option>`).join('')}</select>` : '';
-  return `<div class="pi" data-i="${i}"><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
+  return `<div class="pi" data-i="${i}"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
     <div class="t"><b>${ex.name}</b>${fl && !edit ? `<span class="ftag">${esc(fl)} focus</span>` : ''}
       ${edit ? `${focusSel}<div class="ctl"><label>Sets</label><input data-pf="sets" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}">
         <label>Reps</label><input class="reps" data-pf="reps" value="${esc(it.reps)}"></div>`
@@ -450,7 +450,6 @@ function planItemRow(it, i, ctx) {
     </div>
     <div class="pi-act">
       <button class="icon-btn" data-act="swap" data-ctx="${ctx}" data-i="${i}" aria-label="Swap for another exercise" title="Swap">${ICON.swap}</button>
-      ${edit ? `<button class="icon-btn" data-act="plan-mv" data-v="-1" aria-label="Move up">${ICON.up}</button>` : ''}
       ${ctx !== 'tpl' ? `<button class="icon-btn danger" data-act="${ctx}-rm" aria-label="Remove">${ICON.trash}</button>` : ''}
     </div></div>`;
 }
@@ -464,8 +463,8 @@ function planView(id) {
     setTop(t.name, { back: '#/plans' });
     view.innerHTML = `<p class="muted" style="margin-top:0">${esc(t.desc)}</p>
       <div class="toolbar"><span class="small muted">Exercises</span><div class="seg">${sizes.map(n => `<button data-act="tpl-size" data-v="${n}" class="${items.length === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>
-      ${items.map((it, i) => planItemRow(it, i, 'tpl')).join('')}
-      <p class="note">Tap ${small(ICON.swap, 13)} to swap any exercise for one that works the same muscles. Swapping saves it as your own plan.</p>
+      <div data-sort="tpl">${items.map((it, i) => planItemRow(it, i, 'tpl')).join('')}</div>
+      <p class="note">Drag ${small(ICON.grip, 13)} to change the order, or tap ${small(ICON.swap, 13)} to swap an exercise for one that works the same muscles. Either one saves the plan as your own.</p>
       <div class="btn-row" style="margin-top:12px"><button class="btn primary" data-act="sched-plan" data-id="${t.id}">${small(ICON.cal)} Schedule on a day</button>
       <button class="btn" data-act="dup-plan" data-id="${t.id}">Copy & customize</button></div>`;
     return;
@@ -473,7 +472,7 @@ function planView(id) {
   setTop('Edit plan', { back: '#/plans' });
   view.innerHTML = `
     <div class="field"><label for="plan-name">Plan name</label><input id="plan-name" data-plan="${t.id}" value="${esc(t.name)}"></div>
-    <div id="plan-items">${t.items.map((it, i) => planItemRow(it, i, 'plan')).join('') || `<div class="empty small">No exercises yet.</div>`}</div>
+    <div id="plan-items" data-sort="plan">${t.items.map((it, i) => planItemRow(it, i, 'plan')).join('') || `<div class="empty small">No exercises yet.</div>`}</div>
     <button class="btn block" data-act="plan-add" data-id="${t.id}">${small(ICON.plus)} Add exercises</button>
     <div class="btn-row" style="margin-top:10px"><button class="btn primary" data-act="sched-plan" data-id="${t.id}" ${t.items.length ? '' : 'disabled'}>${small(ICON.cal)} Schedule on a day</button>
     <button class="btn danger" data-act="del-plan" data-id="${t.id}">Delete plan</button></div>`;
@@ -493,7 +492,7 @@ function genOut() {
   if (!GEN.items.length) return `<div class="empty small">No exercises match that equipment.</div>`;
   return `<div class="group-title"><h2>Your plan</h2><span>${GEN.items.length} exercises</span></div>
     ${GEN.items.length < GEN.n ? `<p class="note">Only ${GEN.items.length} different exercises match these groups and equipment.</p>` : ''}
-    ${GEN.items.map((it, i) => planItemRow(it, i, 'gen')).join('')}
+    <div data-sort="gen">${GEN.items.map((it, i) => planItemRow(it, i, 'gen')).join('')}</div>
     <button class="btn block" data-act="gen-shuffle">Shuffle: suggest other exercises</button>
     <div class="field" style="margin-top:12px"><label for="gen-name">Plan name</label><input id="gen-name" value="${esc(GEN.name || genName())}"></div>
     <div class="btn-row"><button class="btn primary" data-act="gen-save">Save as my plan</button>
@@ -964,6 +963,81 @@ function addToPlan(id, ids) {
   for (const ex of ids) t.items.push({ ex, focus: '', ...defaultsFor(ex), sets: 3 });
   save(); planView(id);
 }
+
+// ---------- drag to reorder ----------
+const moveIn = (arr, from, to) => arr.splice(to, 0, arr.splice(from, 1)[0]);
+function reorder(ctx, from, to) {
+  if (ctx === 'gen') {
+    moveIn(GEN.items, from, to);
+    keepScroll(() => { $('#gen-out').innerHTML = genOut(); });
+  } else if (ctx === 'plan') {
+    const t = getTemplate(curPlanId);
+    moveIn(t.items, from, to); save();
+    keepScroll(() => planView(t.id));
+  } else if (ctx === 'tpl') {
+    const t = getTemplate(curPlanId);
+    const copy = { id: 'u-' + uid(), name: `${t.name} (mine)`, desc: t.desc, items: tplItems(t).map(x => ({ ...x })) };
+    moveIn(copy.items, from, to);
+    db.templates.unshift(copy); save();
+    location.hash = `#/plan/${copy.id}`;
+    toast(`Saved as your own plan “${esc(copy.name)}”`);
+  } else if (ctx === 'day') {
+    const s = getSession(curDate);
+    moveIn(s.items, from, to); save();
+    for (const k of [...OPEN_SETS]) if (k.startsWith(curDate + '|')) OPEN_SETS.delete(k);
+    keepScroll(() => dayView(curDate));
+  }
+}
+document.addEventListener('pointerdown', e => {
+  const handle = e.target.closest('.drag');
+  const list = handle?.closest('[data-sort]');
+  if (!list || e.button > 0) return;
+  e.preventDefault();
+  const items = [...list.children].filter(x => x.matches('.pi, .item'));
+  const el = handle.closest('.pi, .item');
+  const from = items.indexOf(el);
+  if (from < 0 || items.length < 2) return;
+  const rects = items.map(x => { const r = x.getBoundingClientRect(); return { top: r.top + window.scrollY, h: r.height }; });
+  const gap = rects[1].top - (rects[0].top + rects[0].h);
+  const step = rects[from].h + gap;
+  const centers = rects.map(r => r.top + r.h / 2);
+  const startY = e.pageY;
+  let to = from, lastY = e.clientY, raf = 0;
+  el.classList.add('dragging');
+  list.classList.add('sorting');
+  const update = () => {
+    const dy = lastY + window.scrollY - startY;
+    el.style.transform = `translateY(${dy}px)`;
+    const mid = centers[from] + dy;
+    to = centers.filter((c, i) => i !== from && c < mid).length;
+    items.forEach((x, i) => {
+      if (i === from) return;
+      const shift = from < to && i > from && i <= to ? -step : from > to && i >= to && i < from ? step : 0;
+      x.style.transform = shift ? `translateY(${shift}px)` : '';
+    });
+  };
+  // keep scrolling while the finger is held near the top or bottom edge
+  const tick = () => {
+    const edge = 90, v = lastY < edge ? -(edge - lastY) / 6 : lastY > innerHeight - edge - 70 ? (lastY - (innerHeight - edge - 70)) / 6 : 0;
+    if (v) { window.scrollBy(0, v); update(); }
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+  const move = ev => { lastY = ev.clientY; update(); };
+  const end = () => {
+    cancelAnimationFrame(raf);
+    document.removeEventListener('pointermove', move);
+    document.removeEventListener('pointerup', end);
+    document.removeEventListener('pointercancel', end);
+    items.forEach(x => { x.style.transform = ''; });
+    el.classList.remove('dragging');
+    list.classList.remove('sorting');
+    if (to !== from) reorder(list.dataset.sort, from, to);
+  };
+  document.addEventListener('pointermove', move);
+  document.addEventListener('pointerup', end);
+  document.addEventListener('pointercancel', end);
+});
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
