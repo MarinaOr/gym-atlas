@@ -5,11 +5,13 @@ import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf } f
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import { routine, totalMin, MOVE } from './mobility.js';
 import { evaluate, evaluateWeek } from './plancheck.js';
+import './setup.js';
+import { stats } from './stats.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, recWeight, bandRec, PER_LABEL,
   lastPerf, history, e1rm, fmtSet, suggest, getSession, ensureSession, newItem, applyTemplate,
-  effectiveBW, latestBody, leanMass, addBody, roundTo,
+  effectiveBW, latestBody, leanMass, addBody, roundTo, setLevel,
 } from './store.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -82,7 +84,7 @@ function route() {
   anim?.stop(); anim = null;
   document.body.classList.remove('has-cta');
   const [r, a, b] = (location.hash.slice(2) || 'ex').split('/');
-  const tab = { ex: 'ex', cal: 'cal', day: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', me: 'me' }[r] || 'ex';
+  const tab = { ex: 'ex', cal: 'cal', day: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', stats: 'stats', me: 'me' }[r] || 'ex';
   document.querySelectorAll('.nav a').forEach(n => n.classList.toggle('on', n.dataset.tab === tab));
   if (r === 'ex' && a) exerciseView(decodeURIComponent(a), b || '');
   else if (r === 'cal') calendarView();
@@ -90,6 +92,7 @@ function route() {
   else if (r === 'plans') plansView();
   else if (r === 'plan') planView(a);
   else if (r === 'gen') genView();
+  else if (r === 'stats') statsView();
   else if (r === 'me') profileView();
   else libraryView();
   window.scrollTo(0, scrollMem[location.hash] || 0);
@@ -250,13 +253,14 @@ function exerciseView(id, fid = '') {
         <div class="seg" id="anim-seg"><button data-act="anim-show" data-k="0">Start</button><button data-act="anim-show" data-k="1">End</button></div>
       </div></div>
     <div class="ex-head"><h1>${ex.name}</h1>
-      <div>${fid ? `<span class="tag lvl">${esc(focusLabel(ex, fid))} focus</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<span class="tag lvl">Difficulty: ${ex.level}</span><span class="tag">${ex.reps}</span></div></div>
+      <div>${fid ? `<span class="tag lvl">${esc(focusLabel(ex, fid))} focus</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">Difficulty: ${ex.level}${db.levels?.[ex.id] ? ' (yours)' : ''} ✎</button><span class="tag">${ex.reps}</span></div></div>
     ${levelNotice(ex, fid)}
     ${ex.focus ? focusSection(ex, fid) : ''}
     <section class="sec"><h2>Muscles worked</h2>${bodyMap(d.pri, d.sec)}
       <div class="legend"><div class="small muted">Main target</div>${legendRows(d.pri, 'is-pri')}
       ${d.sec.length ? `<div class="small muted" style="margin-top:6px">Also works</div>${legendRows(d.sec, 'is-sec')}` : ''}</div></section>
     <section class="sec"><h2>Recommended weight</h2>${recHTML(ex, last)}</section>
+    ${ex.setup ? `<section class="sec"><h2>⚙ How to set up the machine</h2><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}
     <section class="sec"><h2>How to do it</h2><ol class="steps">${ex.steps.map(s => `<li>${s}</li>`).join('')}</ol></section>
     <section class="sec"><h2>What to avoid</h2>${dodont}<ul class="avoid">${ex.avoid.map(s => `<li>${s}</li>`).join('')}</ul></section>
     <section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>
@@ -311,11 +315,15 @@ function calendarView() {
 // or the starting estimate) and last time's reps (or the bottom of the target range).
 function itemDefaults(date, it) {
   const ex = EX[it.ex];
-  const last = lastPerf(it.ex, date, ex.focus ? it.focus || '' : undefined);
-  const sg = suggest(ex, last, it.reps);
+  const fo = ex.focus ? it.focus || '' : undefined;
+  const last = lastPerf(it.ex, date, fo);
+  const prev = last ? lastPerf(it.ex, last.date, fo) : null;
+  const sg = suggest(ex, last, it.reps, prev);
   const [lo] = parseReps(it.reps);
   const bw = ex.rec.bw || ex.rec.band;
-  return { ex, last, sg, bw, w: sg.kg != null ? sg.kg : bw ? 0 : null, r: last?.sets[0]?.r ?? lo ?? null };
+  // pre-fill with the weight used last time; the starting estimate only when there is no history
+  const w = sg.last != null ? sg.last : sg.kg != null ? sg.kg : bw ? 0 : null;
+  return { ex, last, sg, bw, w, r: last?.sets[0]?.r ?? lo ?? null };
 }
 const same = arr => arr.every(v => v === arr[0]);
 function itemHTML(date, it, idx) {
@@ -342,14 +350,18 @@ function itemHTML(date, it, idx) {
       <input data-f="r" class="${s.r == null ? 'dflt' : ''}" type="number" inputmode="numeric" min="0" value="${curR[i] ?? ''}" aria-label="${timed ? 'Seconds' : 'Reps'} set ${i + 1}">
       <button class="chk" data-act="set-done" aria-label="Mark set ${i + 1} done">${ICON.check}</button></div>`;
   }).join('');
-  const sugLine = bw ? (ex.rec.band ? `Suggested: ${bandRec()}` : 'Bodyweight. Log any added weight.') : sg.kg != null ? `Suggested: <b>${fmtW(sg.kg)}</b> · ${sg.why}` : '';
+  const sugLine = bw ? (ex.rec.band ? `Suggested: ${bandRec()}` : 'Bodyweight. Log any added weight.')
+    : sg.up && nDone < n ? `<span class="up-sug">↑ Ready to increase to <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
+    : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). Goal: ${sg.why}.`
+    : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>` : '';
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="Focus">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>Focus: ${esc(o.label)}</option>`).join('')}</select>` : '';
-  return `<div class="item" data-idx="${idx}">
+  return `<div class="item ${n && nDone === n ? 'complete' : ''}" data-idx="${idx}">
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${levelBadge(ex.id)}${focusSel}
         <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${last ? ` · Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtSet).join(', ')}</b>` : ' · First time'}</div>
-        ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}</div></div>
+        ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
+        ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">⚙ Machine setup</button>` : ''}</div></div>
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${bw ? '+' : ''}${unit()}</span><span style="text-align:center">${timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     <div class="item-foot">
       <button class="btn sm" data-act="add-set">${small(ICON.plus, 15)} Set</button>
@@ -390,6 +402,7 @@ function dayView(date) {
       <button class="btn" data-act="pick-ex">${small(ICON.plus)} Add exercises</button>
       <button class="btn" data-act="load-plan">Load a plan</button>
       <button class="btn" data-act="save-plan">Save as plan</button>
+      <button class="btn" data-act="copy-day">Copy to another day</button>
       <button class="btn danger" data-act="clear-day">Clear day</button>
     </div>
     ${!s.done ? `<button class="btn ${allDone ? 'primary' : ''} block" style="margin-top:10px" data-act="toggle-done">${small(ICON.check)} Finish workout</button>` : ''}`;
@@ -421,9 +434,28 @@ function checkComplete() {
   const s = getSession(curDate);
   if (s.items.every(it => it.sets.every(x => x.done)) && !s.done) {
     s.done = true; save();
-    toast('Workout complete. Nice work!');
     dayView(curDate);
+    celebrate(s);
   }
+}
+
+// ---------- celebration ----------
+function celebrate(s) {
+  const sets = s.items.reduce((n, it) => n + it.sets.filter(x => x.done).length, 0);
+  const vol = s.items.reduce((n, it) => n + it.sets.filter(x => x.done).reduce((m, x) => m + (x.w || 0) * (x.r || 0), 0), 0);
+  const ups = s.items.filter(it => { const last = lastPerf(it.ex, curDate, EX[it.ex]?.focus ? it.focus || '' : undefined); const top = Math.max(0, ...it.sets.map(x => x.w || 0)); return last && top > Math.max(0, ...last.sets.map(x => x.w || 0)); }).length;
+  const EMO = ['🎉', '💪', '🔥', '🏆', '⭐', '🥳', '👏', '✨'];
+  const wrap = document.createElement('div');
+  wrap.className = 'celebrate';
+  wrap.innerHTML = Array.from({ length: 34 }, () => `<span style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 0.9).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;font-size:${22 + Math.random() * 22 | 0}px">${EMO[Math.random() * EMO.length | 0]}</span>`).join('') +
+    `<div class="cele-card"><div class="cele-big">🏆</div><b>Workout complete!</b>
+      <span>${sets} sets${vol ? ` · ${disp(vol)} ${unit()} lifted` : ''}${ups ? ` · 💪 heavier than last time on ${ups} exercise${ups > 1 ? 's' : ''}` : ''}</span>
+      <button class="btn primary">Nice!</button></div>`;
+  document.body.append(wrap);
+  navigator.vibrate?.([40, 60, 40]);
+  const close = () => wrap.remove();
+  wrap.querySelector('.btn').addEventListener('click', close);
+  setTimeout(close, 6000);
 }
 
 // ---------- warm-up & stretching ----------
@@ -725,6 +757,64 @@ function genView() {
 }
 const genChanged = () => { GEN.items = null; GEN.name = ''; keepScroll(genView); };
 
+// ---------- stats dashboard ----------
+let STATS_DAYS = 28;
+const bars = (rows, max, cls = '') => rows.map(r => `<div class="bar-row ${cls}"><span class="bar-l">${r.label}</span>
+  <span class="bar-t"><span style="width:${max ? Math.max(2, (r.v / max) * 100) : 0}%"></span></span><span class="bar-v">${r.text ?? r.v}</span></div>`).join('');
+function statsView() {
+  setTop('Stats');
+  const S = stats(STATS_DAYS);
+  const periods = [[28, '4 weeks'], [91, '3 months'], [365, 'Year'], [0, 'All time']];
+  const head = `<div class="chips wrap" style="margin-bottom:10px">${periods.map(([d, l]) => `<button class="chip ${(STATS_DAYS || 0) === d ? 'on' : ''}" data-act="stats-period" data-v="${d}">${l}</button>`).join('')}</div>`;
+  if (!S.workouts) {
+    view.innerHTML = head + `<div class="empty">${ICON.spark}<p>No finished workouts in this period yet.<br>Tick off your sets during a workout and your statistics appear here.</p><a class="btn primary" href="#/day/${today()}">Go to today's workout</a></div>`;
+    return;
+  }
+  const big = n => (n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
+  const tiles = [
+    ['Workouts', S.workouts], ['Per week', S.perWeekAvg.toFixed(1)], ['Week streak', `${S.streak}🔥`],
+    ['Sets', S.sets], ['Reps', big(S.reps)], [`${unit()} lifted`, big(unit() === 'lb' ? S.volume * 2.20462 : S.volume)],
+  ];
+  const maxWeek = Math.max(1, ...S.perWeek.map(w => w.n));
+  const groupsTrained = S.groups.filter(g => g.sets > 0);
+  const maxG = Math.max(1, ...groupsTrained.map(g => g.sets));
+  const topMuscles = S.muscles.slice(0, 4).map(x => x.m), nextMuscles = S.muscles.slice(4, 10).map(x => x.m);
+  const notTrained = S.groups.filter(g => !g.sets).map(g => g.name);
+  const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const maxD = Math.max(1, ...S.weekday);
+  const b = latestBody(), first = db.body?.length ? db.body.find(x => x.date >= addDays(today(), -(STATS_DAYS || 9999))) : null;
+  view.innerHTML = head + `
+    <div class="tiles tiles3">${tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+
+    <section class="sec"><h2>Workouts per week</h2>
+      <div class="week-bars">${S.perWeek.map((w, i) => `<div class="wb ${i === S.perWeek.length - 1 ? 'now' : ''}"><span style="height:${(w.n / maxWeek) * 100}%"></span><b>${w.n || ''}</b><i>${parseISO(w.week).getDate()}/${parseISO(w.week).getMonth() + 1}</i></div>`).join('')}</div>
+      <div class="small muted" style="margin-top:6px">Last 12 weeks (week starting date).</div></section>
+
+    <section class="sec"><h2>Muscle areas</h2>
+      ${bodyMap(topMuscles, nextMuscles)}
+      <div class="small muted" style="margin:6px 0 10px;text-align:center">Orange = most trained · light = also trained</div>
+      ${bars(groupsTrained.map(g => ({ label: g.name, v: g.sets, text: `${g.sets} sets` })), maxG)}
+      ${notTrained.length ? `<p class="note">Not trained in this period: ${notTrained.join(', ')}.</p>` : ''}</section>
+
+    <section class="sec"><h2>Progression</h2>
+      ${S.progress.length ? S.progress.slice(0, 8).map(p => `<a class="prog" href="#/ex/${p.id}">
+          <div class="prog-t"><b>${EX[p.id].name}</b><span>${fmtW(p.first)} → ${fmtW(p.last)} · best estimated 1-rep max ${fmtW(p.best)}</span></div>
+          <div class="prog-spark">${chartSVG(p.points.map(x => ({ y: x.top })), () => '')}</div>
+          <span class="prog-ch ${p.change > 0 ? 'up' : p.change < 0 ? 'down' : ''}">${p.change > 0 ? '+' : ''}${Math.round(p.change * 100)}%</span></a>`).join('')
+        : '<p class="small muted" style="margin:0">Log the same exercise on two or more days to see your progress.</p>'}</section>
+
+    ${S.prs.length ? `<section class="sec"><h2>Personal records 🏆</h2>${S.prs.slice(0, 6).map(r => `<div class="hist-item"><span><b>${EX[r.id].name}</b><br><span class="muted small">${fmtDate(r.date)}</span></span><span>${fmtW(r.kg)} <span class="muted small">(was ${fmtW(r.prev)})</span></span></div>`).join('')}</section>` : ''}
+
+    <section class="sec"><h2>Most-used exercises</h2>
+      ${bars(S.exercises.slice(0, 8).map(x => ({ label: EX[x.id].name, v: x.sets, text: `${x.sessions}× · ${x.sets} sets` })), Math.max(1, ...S.exercises.map(x => x.sets)), 'wide')}</section>
+
+    <section class="sec"><h2>Training days</h2>
+      <div class="week-bars dow">${S.weekday.map((n, i) => `<div class="wb"><span style="height:${(n / maxD) * 100}%"></span><b>${n || ''}</b><i>${DOW[i]}</i></div>`).join('')}</div></section>
+
+    ${b ? `<section class="sec"><h2>Body</h2><div class="tiles">${[['Weight', fmtW(b.weight)], ['Body fat', b.fat != null ? b.fat + '%' : '—'], ['Lean mass', leanMass(b) ? fmtW(leanMass(b)) : '—'], ['Since', first && first !== b ? `${b.weight - first.weight > 0 ? '+' : ''}${disp(b.weight - first.weight)} ${unit()}` : '—']].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+      <a class="btn sm" style="margin-top:10px" href="#/me">Body composition details</a></section>` : ''}`;
+}
+
 // ---------- profile ----------
 const BODY_LABEL = { weight: 'weight', fat: 'body fat %', muscle: 'muscle %', muscleKg: 'muscle mass', skeletal: 'skeletal muscle %', lean: 'lean mass', water: 'water %', bone: 'bone mass', visceral: 'visceral fat', bmi: 'BMI' };
 function bodySection() {
@@ -1005,11 +1095,13 @@ const ACT = {
   'set-done'(b) {
     const idx = curItem(b), row = b.closest('.set-row'), i = Number(row.dataset.i);
     const it = getSession(curDate).items[idx], set = it.sets[i];
+    const wasDone = it.sets.every(x => x.done);
     if (set.done) set.done = false;
     else markSetDone(curDate, it, i, row);
     row.classList.toggle('done', set.done);
     row.querySelectorAll('input').forEach(x => x.classList.remove('dflt'));
     save();
+    if (wasDone !== it.sets.every(x => x.done)) refreshItem(idx);
     if (set.done) checkComplete();
   },
   'all-done'(b) {
@@ -1043,6 +1135,40 @@ const ACT = {
     const m = calMonth || today().slice(0, 7);
     weekSheet(weekStart(m === today().slice(0, 7) ? today() : m + '-01'));
   },
+  'use-sug'(b) {
+    const idx = curItem(b), it = getSession(curDate).items[idx], kg = Number(b.dataset.kg);
+    it.sets.forEach(x => { if (!x.done) x.w = kg; });
+    save(); refreshItem(idx);
+    toast(`All sets set to ${fmtW(kg)}`);
+  },
+  'setup-info'(b) {
+    const ex = EX[b.dataset.id];
+    sheet(`${sheetHead('⚙ Set up: ' + esc(ex.name))}<div class="sheet-body"><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn block" style="margin-top:12px" href="${exHref(ex.id)}" data-s="close">Open exercise</a></div>`);
+  },
+  'copy-day'() {
+    const src = getSession(curDate);
+    pickDate(`Copy “${esc(src.name)}” to…`, d => {
+      if (d === curDate) return toast('Pick a different day');
+      const t = getSession(d);
+      const replace = !(t && t.items.length) || confirm(`${fmtDate(d)} already has a workout. Replace it? (Cancel adds these exercises to it instead.)`);
+      const target = ensureSession(d, src.name);
+      if (replace) { target.items = []; target.name = src.name; target.done = false; target.routine = {}; }
+      for (const it of src.items) target.items.push(newItem(it.ex, it.sets.length, it.reps, it.focus || ''));
+      target.done = false;
+      save();
+      toast(`Copied to ${fmtDate(d)}`, ['Open', `#/day/${d}`]);
+    });
+  },
+  'set-level'(b) {
+    const ex = EX[b.dataset.id], cur = db.levels?.[ex.id];
+    const opts = [['Beginner', 'Easy to learn and control'], ['Intermediate', 'Needs some practice and technique'], ['Advanced', 'Hard: needs good technique, strength or mobility']];
+    sheet(`${sheetHead('How hard is this for you?')}<div class="sheet-body"><p class="note" style="margin-top:0">${esc(ex.name)} is rated <b>${ex._level}</b> by default. Your rating is used everywhere in the app: badges, plan checks, generated plans and swaps.</p>
+      ${opts.map(([l, d]) => `<button class="opt ${ex.level === l ? 'on' : ''}" data-lv="${l}"><div><b>${l}${ex.level === l ? ' ✓' : ''}</b><span>${d}</span></div></button>`).join('')}
+      ${cur ? `<button class="btn block ghost" data-lv="">Use the default (${ex._level})</button>` : ''}</div>`, (el, close) => {
+      el.addEventListener('click', e => { const o = e.target.closest('[data-lv]'); if (!o) return; setLevel(ex.id, o.dataset.lv === ex._level ? '' : o.dataset.lv); close(); keepScroll(() => exerciseView(ex.id, (location.hash.split('/')[3] || ''))); toast('Difficulty updated'); });
+    });
+  },
+  'stats-period'(b) { STATS_DAYS = Number(b.dataset.v) || null; statsView(); },
   'toggle-sets'(b) {
     const idx = curItem(b), key = `${curDate}|${idx}`;
     OPEN_SETS.has(key) ? OPEN_SETS.delete(key) : OPEN_SETS.add(key);
@@ -1077,7 +1203,7 @@ const ACT = {
     if (!s.items.length) delete db.sessions[curDate];
     save(); keepScroll(() => dayView(curDate));
   },
-  'toggle-done'() { const s = getSession(curDate); s.done = !s.done; save(); dayView(curDate); if (s.done) toast('Workout marked as done'); },
+  'toggle-done'() { const s = getSession(curDate); s.done = !s.done; save(); dayView(curDate); if (s.done) celebrate(s); },
   'clear-day'() {
     if (!confirm('Remove this workout and everything logged in it?')) return;
     delete db.sessions[curDate]; save(); dayView(curDate);
@@ -1245,21 +1371,46 @@ function reorder(ctx, from, to) {
     keepScroll(() => dayView(curDate));
   }
 }
+const HOLD_MS = 2000;           // press and hold this long to pick an exercise up
+let suppressClick = false, dragActive = false;
+// registered up front (not mid-gesture) so mobile browsers honour it: no page scroll while an exercise is being dragged
+document.addEventListener('touchmove', e => { if (dragActive) e.preventDefault(); }, { passive: false });
+document.addEventListener('click', e => { if (suppressClick) { e.preventDefault(); e.stopPropagation(); suppressClick = false; } }, true);
+document.addEventListener('contextmenu', e => { if (e.target.closest('[data-sort] .pi, [data-sort] .item')) e.preventDefault(); });
 document.addEventListener('pointerdown', e => {
-  const handle = e.target.closest('.drag');
-  const list = handle?.closest('[data-sort]');
-  if (!list || e.button > 0) return;
-  e.preventDefault();
+  if (e.button > 0) return;
+  const list = e.target.closest('[data-sort]');
+  const el = e.target.closest('.pi, .item');
+  if (!list || !el || el.parentElement !== list) return;
+  if (e.target.closest('.drag')) { e.preventDefault(); startDrag(list, el, e.clientY); return; }
+  if (e.target.closest('input, select, textarea, button')) return;
+  const x0 = e.clientX, y0 = e.clientY;
+  let y = y0;
+  el.classList.add('holding');
+  const cancel = () => {
+    clearTimeout(timer);
+    el.classList.remove('holding');
+    document.removeEventListener('pointermove', mv);
+    document.removeEventListener('pointerup', cancel);
+    document.removeEventListener('pointercancel', cancel);
+  };
+  const mv = ev => { y = ev.clientY; if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 10) cancel(); };   // moving = scrolling
+  const timer = setTimeout(() => { cancel(); navigator.vibrate?.(30); startDrag(list, el, y); }, HOLD_MS);
+  document.addEventListener('pointermove', mv);
+  document.addEventListener('pointerup', cancel);
+  document.addEventListener('pointercancel', cancel);
+});
+function startDrag(list, el, clientY) {
   const items = [...list.children].filter(x => x.matches('.pi, .item'));
-  const el = handle.closest('.pi, .item');
   const from = items.indexOf(el);
   if (from < 0 || items.length < 2) return;
   const rects = items.map(x => { const r = x.getBoundingClientRect(); return { top: r.top + window.scrollY, h: r.height }; });
   const gap = rects[1].top - (rects[0].top + rects[0].h);
   const step = rects[from].h + gap;
   const centers = rects.map(r => r.top + r.h / 2);
-  const startY = e.pageY;
-  let to = from, lastY = e.clientY, raf = 0;
+  const startY = clientY + window.scrollY;
+  let to = from, lastY = clientY, raf = 0;
+  dragActive = true;
   el.classList.add('dragging');
   list.classList.add('sorting');
   const update = () => {
@@ -1283,6 +1434,8 @@ document.addEventListener('pointerdown', e => {
   const move = ev => { lastY = ev.clientY; update(); };
   const end = () => {
     cancelAnimationFrame(raf);
+    dragActive = false;
+    suppressClick = true; setTimeout(() => { suppressClick = false; }, 400);
     document.removeEventListener('pointermove', move);
     document.removeEventListener('pointerup', end);
     document.removeEventListener('pointercancel', end);
@@ -1294,7 +1447,7 @@ document.addEventListener('pointerdown', e => {
   document.addEventListener('pointermove', move);
   document.addEventListener('pointerup', end);
   document.addEventListener('pointercancel', end);
-});
+}
 
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');

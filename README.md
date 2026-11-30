@@ -11,6 +11,10 @@ An installable Android web app (PWA) for the gym:
 - **Warm-up & stretching**: every workout day gets a warm-up (light cardio, mobility and activation drills, ramp-up sets for the first heavy lifts) and a stretching cool-down, picked for the muscles that day trains. 27 drills and stretches, each with an animated figure and instructions.
 - **Workout calendar**: load a plan onto any day, generate one, or build a custom workout on the spot.
 - **Logging**: weight and reps are pre-filled with the suggestion or last time's numbers, the same for every set ("All sets" row), and you can change any set. Last time's values are shown set by set.
+- **Workout day**: finished exercises turn gray, a celebration pops up when the whole workout is done, press and hold an exercise for 2 seconds to move it, and copy a workout to another day (weights start from last time, with an "↑ Ready to increase" hint when you have earned it).
+- **Machine setup tips** for 39 machine and cable exercises (seat, pads, handles, pulley height).
+- **Your own difficulty rating** per exercise (tap the Difficulty badge), used everywhere in the app.
+- **Stats tab**: workouts per week, streak, sets/reps/volume, trained muscle areas on a body map, progression per exercise, personal records and training days, for 4 weeks / 3 months / a year / all time.
 - Works offline. All data stays on the phone (export/import a backup from Profile).
 
 No build step and no dependencies. It's plain HTML/CSS/JS.
@@ -49,10 +53,15 @@ A `fig` describes two poses (`s` start, `e` end). Each pose gives the pelvis pos
 | Path | What it is |
 | --- | --- |
 | `index.html`, `css/app.css` | App shell and styles |
-| `js/app.js` | Screens: library, exercise page, calendar, day log, plans, profile |
+| `js/app.js` | Screens: library, exercise page, calendar, day log, plans, stats, profile |
 | `js/data.js` | Exercise database and ready-made plans |
 | `js/figure.js` | Illustration and animation engine |
 | `js/bodymap.js` | Front/back muscle maps |
-| `js/store.js` | Local storage, history, weight suggestions |
+| `js/store.js` | Local storage, history, weight suggestions, difficulty ratings |
+| `js/plangen.js`, `js/plancheck.js` | Plan generator and plan/week checks |
+| `js/mobility.js` | Warm-up and stretching routines |
+| `js/setup.js` | Machine setup tips |
+| `js/stats.js` | Stats dashboard numbers |
+| `js/scale.js` | Smart-scale CSV and screenshot import |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and install metadata |
 | `tools/` | Dev server, icon generator, illustration gallery |

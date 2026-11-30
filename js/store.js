@@ -7,6 +7,7 @@ const DEFAULT = () => ({
   templates: [],
   sessions: {},
   body: [],
+  levels: {},          // user's own difficulty rating per exercise
 });
 
 function load() {
@@ -167,20 +168,45 @@ export const fmtSet = s => {
 };
 
 // Suggest the next working weight from last time (falls back to the profile estimate).
-export function suggest(ex, last, reps) {
+// Weight suggestion. `last` is the previous session for this exercise, `prev` the one before it.
+// Returns { last: last top weight, kg: recommended weight, up: true when it is time to increase }.
+export function suggest(ex, last, reps, prev) {
   const base = recWeight(ex);
   const withW = last?.sets.filter(s => s.w != null) || [];
-  if (!withW.length) return { kg: base, why: base != null ? 'starting estimate' : '' };
+  if (!withW.length) return { kg: base, last: null, why: base != null ? 'starting estimate' : '' };
   const top = Math.max(...withW.map(s => s.w));
-  const [, hi] = parseReps(reps || last.reps || ex.reps);
+  const [lo, hi] = parseReps(reps || last.reps || ex.reps);
   const atTop = withW.filter(s => Math.abs(s.w - top) < 0.01);
-  const allHit = hi && atTop.length && atTop.every(s => (s.r || 0) >= hi);
-  if (allHit && !isTimed(reps || ex.reps)) {
-    const inc = increment(ex, top);
-    return { kg: top + inc, why: `+${disp(inc)} ${unit()}: you hit ${hi} reps last time`, up: true };
+  const timed = isTimed(reps || ex.reps);
+  const inc = increment(ex, top);
+  // 1) every set at the top weight reached the top of the rep range
+  if (!timed && hi && atTop.length && atTop.every(s => (s.r || 0) >= hi)) {
+    return { kg: top + inc, last: top, up: true, why: `you hit ${hi} reps on every set last time` };
   }
-  return { kg: top, why: 'same as last time, aim for more reps' };
+  // 2) two sessions in a row at this weight with all target reps done
+  const prevSets = prev?.sets.filter(s => s.w != null) || [];
+  const prevTop = prevSets.length ? Math.max(...prevSets.map(s => s.w)) : null;
+  if (!timed && lo && prevTop != null && Math.abs(prevTop - top) < 0.01 &&
+      atTop.every(s => (s.r || 0) >= lo) && prevSets.filter(s => Math.abs(s.w - top) < 0.01).every(s => (s.r || 0) >= lo)) {
+    return { kg: top + inc, last: top, up: true, why: `two sessions in a row at ${disp(top)} ${unit()} with all reps done` };
+  }
+  return { kg: top, last: top, up: false, why: hi && !timed ? `get ${hi} reps on every set, then the app suggests going up` : 'try to beat last time' };
 }
+
+// ---------- difficulty ratings ----------
+// The user's own rating replaces an exercise's default level everywhere in the app.
+export function applyLevels() {
+  for (const ex of Object.values(EX)) {
+    if (ex._level == null) ex._level = ex.level;
+    ex.level = db.levels?.[ex.id] || ex._level;
+  }
+}
+export function setLevel(id, level) {
+  db.levels = db.levels || {};
+  if (level) db.levels[id] = level; else delete db.levels[id];
+  save(); applyLevels();
+}
+applyLevels();
 
 // ---------- sessions ----------
 export function getSession(date) { return db.sessions[date]; }
