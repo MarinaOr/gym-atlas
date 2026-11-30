@@ -2200,7 +2200,7 @@ export const TEMPLATES = [
   ]),
   T('t-full', 'Full Body (Beginner)', 'One exercise per major pattern. Good for 2–3 days a week.', [
     ['goblet-squat', 3, '10–12'], ['machine-chest-press', 3, '10–12'], ['lat-pulldown', 3, '10–12'],
-    ['rdl', 3, '8–10'], ['seated-db-press', 3, '10–12'], ['plank', 3, '30–45'],
+    ['pull-through', 3, '12–15'], ['seated-db-press', 3, '10–12'], ['plank', 3, '30–45'],
   ]),
   T('t-machines', 'Machines Only', 'A full-body session on machines and cables. Easy to learn and safe to push hard.', [
     ['leg-press', 3, '10–12'], ['seated-leg-curl', 3, '10–12'], ['machine-chest-press', 3, '10–12'],

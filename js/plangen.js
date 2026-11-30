@@ -1,6 +1,10 @@
 // Plan generator, exercise alternatives (swap) and plan resizing.
 import { EXERCISES, EX, MUSCLES, GROUPS, withFocus } from './data.js';
 
+// Exercise difficulty vs the user's experience (0 beginner, 1 intermediate, 2 advanced).
+export const LEVEL = { Beginner: 0, Intermediate: 1, Advanced: 2 };
+export const levelOf = exId => LEVEL[EX[exId]?.level] ?? 0;
+
 export const groupsOf = ms => [...new Set(ms.map(m => MUSCLES[m].group))];
 
 // Equipment check: a bench or box is needed only in addition to the main equipment.
@@ -42,10 +46,12 @@ export function defaultsFor(exId) {
 
 // Pick n different exercises spread over the chosen muscle groups, covering different
 // muscles inside each group and putting big multi-muscle lifts first.
-export function generate({ groups, n, equip = null, seed = Date.now(), exclude = [] }) {
+export function generate({ groups, n, equip = null, seed = Date.now(), exclude = [], maxLevel = 2 }) {
   if (!groups.length) return [];
   const rnd = rng(seed);
-  const pool = options(equip);
+  const all = options(equip);
+  const within = all.filter(o => levelOf(o.ex) <= maxLevel);
+  let pool = within;
   const used = new Set(exclude);
   const covered = {};
   const picks = [];
@@ -66,6 +72,8 @@ export function generate({ groups, n, equip = null, seed = Date.now(), exclude =
     return best;
   };
   for (let i = 0; i < n; i++) pickFor(groups[i % groups.length]);
+  // not enough exercises at this level: allow harder ones as a last resort
+  if (picks.length < n && within.length < all.length) pool = all;
   for (let round = 0; picks.length < n && round < 6; round++) {
     for (const g of groups) { if (picks.length >= n) break; pickFor(g); }
   }
@@ -76,7 +84,7 @@ export function generate({ groups, n, equip = null, seed = Date.now(), exclude =
 }
 
 // Exercises that can replace an item: same main muscles first, then same muscle group.
-export function alternatives(item, exclude = []) {
+export function alternatives(item, exclude = [], maxLevel = 2) {
   const cur = withFocus(EX[item.ex], item.focus);
   const gs = groupsOf(cur.pri);
   const best = new Map();
@@ -86,7 +94,8 @@ export function alternatives(item, exclude = []) {
     const gHit = groupsOf(o.pri).filter(g => gs.includes(g)).length;
     if (!gHit) continue;
     const s = o.pri.filter(m => cur.pri.includes(m)).length * 3 + gHit * 2 +
-      o.sec.filter(m => cur.sec.includes(m)).length * 0.5 - Math.abs(o.pri.length - cur.pri.length) * 0.3;
+      o.sec.filter(m => cur.sec.includes(m)).length * 0.5 - Math.abs(o.pri.length - cur.pri.length) * 0.3 -
+      (levelOf(o.ex) > maxLevel ? 20 : 0);
     const key = o.ex === item.ex ? o.ex + '@' + o.focus : o.ex;
     if (!best.has(key) || best.get(key).s < s) best.set(key, { ...o, s });
   }
@@ -94,12 +103,12 @@ export function alternatives(item, exclude = []) {
 }
 
 // A plan with n exercises: shorter keeps the first ones, longer adds exercises for the same muscle groups.
-export function resize(items, n, seed = 1) {
+export function resize(items, n, seed = 1, maxLevel = 2) {
   if (n <= items.length) return items.slice(0, n);
   const count = {};
   for (const it of items) for (const g of groupsOf(withFocus(EX[it.ex], it.focus).pri)) count[g] = (count[g] || 0) + 1;
   const groups = Object.keys(count).sort((a, b) => count[b] - count[a]);
-  return [...items, ...generate({ groups, n: n - items.length, seed, exclude: items.map(i => i.ex) })];
+  return [...items, ...generate({ groups, n: n - items.length, seed, exclude: items.map(i => i.ex), maxLevel })];
 }
 
 export const GROUP_PRESETS = [

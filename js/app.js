@@ -1,7 +1,7 @@
 import { EXERCISES, EX, MUSCLES, GROUPS, EQUIP, focusList, focusLabel, withFocus } from './data.js';
 import { figSVG, hlFor, animate } from './figure.js';
 import { bodyMap } from './bodymap.js';
-import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS } from './plangen.js';
+import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf } from './plangen.js';
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
@@ -16,6 +16,10 @@ const view = $('#view'), topbar = $('#top');
 const thumb = (ex, which) => figSVG(ex, hlFor(ex, MUSCLES), which);
 const exHref = (id, fid) => `#/ex/${id}${fid ? '/' + fid : ''}`;
 const musclesOf = ms => ms.map(m => MUSCLES[m].name).join(' · ');
+const LEVEL_NAME = ['Beginner', 'Intermediate', 'Advanced'];
+const userLevel = () => ({ beginner: 0, intermediate: 1, advanced: 2 }[db.profile.level] ?? 0);
+const tooHard = exId => levelOf(exId) > userLevel();
+const levelBadge = exId => (tooHard(exId) ? `<span class="lvl-badge" title="Harder than your level">${EX[exId].level}</span>` : '');
 
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
 const ICON = {
@@ -136,7 +140,7 @@ function card(ex, fid = '') {
     : ex.focus ? `<div class="card-tag dim">${focusList(ex).length} focus options</div>` : '';
   return `<a class="card" href="${exHref(ex.id, fid)}"><div class="fig-box">${thumb(d)}</div><div class="card-body">
     <div class="card-title">${ex.name}</div>${tag}<div class="card-sub">${musclesOf(d.pri)}</div>
-    <div class="card-eq">${ex.eq.map(e => EQUIP[e]).join(' · ')}</div></div></a>`;
+    <div class="card-eq">${ex.eq.map(e => EQUIP[e]).join(' · ')} · <span class="${tooHard(ex.id) ? 'hard' : ''}">${ex.level}</span></div></div></a>`;
 }
 function renderList() {
   const pool = EXERCISES.filter(e => matchQ(e, LS.q));
@@ -171,11 +175,11 @@ function legendRows(ms, cls) {
 }
 function basisNote() {
   const p = db.profile, eb = effectiveBW();
-  const lvl = p.level;
+  const lvl = `for your experience level (${LEVEL_NAME[userLevel()].toLowerCase()})`;
   if (eb.basis === 'lean') {
     return `Based on your lean mass of ${disp(eb.lbm)} ${unit()}${eb.b.fat != null ? ` (body fat ${eb.b.fat}%)` : ''} from your scale on ${fmtDate(eb.b.date)}, ${lvl}.`;
   }
-  return p.set ? `Based on ${disp(eb.kg)} ${unit()} bodyweight, ${lvl}.` : 'Using a default profile (70 kg, beginner).';
+  return p.set ? `Based on ${disp(eb.kg)} ${unit()} bodyweight, ${lvl}.` : `Using a default bodyweight of 70 kg, ${lvl}.`;
 }
 function recHTML(ex, last) {
   const r = ex.rec;
@@ -224,6 +228,15 @@ function focusSection(ex, fid) {
     <h3 class="cues-h">How to set up: ${esc(cur.label)}</h3>
     <ul class="cues">${cur.cues.map(c => `<li>${c}</li>`).join('')}</ul></section>`;
 }
+// Shown when the exercise is rated harder than the user's experience level.
+function levelNotice(ex, fid) {
+  if (!tooHard(ex.id)) return '';
+  const u = userLevel();
+  const alts = alternatives({ ex: ex.id, focus: fid }, [], u).filter(o => levelOf(o.ex) <= u && o.ex !== ex.id).slice(0, 3);
+  return `<div class="lvl-warn"><b>Harder than your level</b>
+    <span>This exercise is rated <b>${ex.level}</b> and your profile is set to <b>${LEVEL_NAME[u]}</b>. If you do it, start with a very light weight and focus on technique${alts.length ? ', or begin with an easier option that works the same muscles:' : '.'}</span>
+    ${alts.length ? `<div class="alt-links">${alts.map(o => `<a href="${exHref(o.ex, o.focus)}">${EX[o.ex].name}${o.focus ? ` (${esc(focusLabel(EX[o.ex], o.focus))})` : ''}</a>`).join('')}</div>` : ''}</div>`;
+}
 function exerciseView(id, fid = '') {
   const ex = EX[id];
   if (!ex) { location.hash = '#/ex'; return; }
@@ -241,7 +254,8 @@ function exerciseView(id, fid = '') {
         <div class="seg" id="anim-seg"><button data-act="anim-show" data-k="0">Start</button><button data-act="anim-show" data-k="1">End</button></div>
       </div></div>
     <div class="ex-head"><h1>${ex.name}</h1>
-      <div>${fid ? `<span class="tag lvl">${esc(focusLabel(ex, fid))} focus</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<span class="tag lvl">${ex.level}</span><span class="tag">${ex.reps}</span></div></div>
+      <div>${fid ? `<span class="tag lvl">${esc(focusLabel(ex, fid))} focus</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<span class="tag lvl">Difficulty: ${ex.level}</span><span class="tag">${ex.reps}</span></div></div>
+    ${levelNotice(ex, fid)}
     ${ex.focus ? focusSection(ex, fid) : ''}
     <section class="sec"><h2>Muscles worked</h2>${bodyMap(d.pri, d.sec)}
       <div class="legend"><div class="small muted">Main target</div>${legendRows(d.pri, 'is-pri')}
@@ -336,7 +350,7 @@ function itemHTML(date, it, idx) {
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="Focus">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>Focus: ${esc(o.label)}</option>`).join('')}</select>` : '';
   return `<div class="item" data-idx="${idx}">
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
-      <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${focusSel}
+      <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${levelBadge(ex.id)}${focusSel}
         <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${last ? ` · Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtSet).join(', ')}</b>` : ' · First time'}</div>
         ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}</div></div>
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${bw ? '+' : ''}${unit()}</span><span style="text-align:center">${timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
@@ -415,12 +429,17 @@ function checkComplete() {
 // ---------- plans ----------
 let curPlanId = null;
 const PSIZE = {}; // chosen size for ready-made plans
-const tplItems = t => (t.builtin && PSIZE[t.id] && PSIZE[t.id] !== t.items.length ? resize(t.items, PSIZE[t.id], t.id.length * 7919) : t.items);
+const tplItems = t => (t.builtin && PSIZE[t.id] && PSIZE[t.id] !== t.items.length ? resize(t.items, PSIZE[t.id], t.id.length * 7919, userLevel()) : t.items);
 
+// A plan's level is its hardest exercise; highlighted when it is above the user's level.
+function planLevel(t) {
+  const lv = Math.max(0, ...t.items.filter(i => EX[i.ex]).map(i => levelOf(i.ex)));
+  return lv > userLevel() ? `<span class="hard">${LEVEL_NAME[lv]}</span>` : LEVEL_NAME[lv];
+}
 function planCard(t) {
   const ex = t.items.slice(0, 4).map(i => EX[i.ex] && withFocus(EX[i.ex], i.focus)).filter(Boolean);
   return `<a class="plan" href="#/plan/${t.id}"><div class="thumbs">${ex.map(e => `<div class="fig-box">${thumb(e)}</div>`).join('')}</div>
-    <div class="t"><b>${esc(t.name)}</b><span>${t.items.length} exercises${t.desc ? ' · ' + esc(t.desc) : ''}</span></div>${ICON.next.replace('<svg', '<svg width="18" height="18" style="color:var(--dim);flex:none"')}</a>`;
+    <div class="t"><b>${esc(t.name)}</b><span>${t.items.length} exercises · ${planLevel(t)}${t.desc ? ' · ' + esc(t.desc) : ''}</span></div>${ICON.next.replace('<svg', '<svg width="18" height="18" style="color:var(--dim);flex:none"')}</a>`;
 }
 function plansView() {
   setTop('Plans');
@@ -443,7 +462,7 @@ function planItemRow(it, i, ctx) {
   const edit = ctx === 'plan';
   const focusSel = edit && ex.focus ? `<select class="focus-sel" data-pf="focus" aria-label="Focus">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>Focus: ${esc(o.label)}</option>`).join('')}</select>` : '';
   return `<div class="pi" data-i="${i}"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
-    <div class="t"><b>${ex.name}</b>${fl && !edit ? `<span class="ftag">${esc(fl)} focus</span>` : ''}
+    <div class="t"><b>${ex.name}</b>${levelBadge(ex.id)}${fl && !edit ? `<span class="ftag">${esc(fl)} focus</span>` : ''}
       ${edit ? `${focusSel}<div class="ctl"><label>Sets</label><input data-pf="sets" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}">
         <label>Reps</label><input class="reps" data-pf="reps" value="${esc(it.reps)}"></div>`
         : `<span class="small muted">${it.sets} × ${esc(it.reps)} · ${musclesOf(d.pri)}</span>`}
@@ -484,7 +503,7 @@ const GEN = { groups: [], n: 6, equip: [...ALL_EQ], seed: 1, items: null, name: 
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 const genName = () => `${GEN.groups.map(g => GROUPS.find(x => x.id === g).name).join(' & ')} (${GEN.n})`;
 function regen() {
-  GEN.items = GEN.groups.length ? generate({ groups: GEN.groups, n: GEN.n, equip: GEN.equip.length === ALL_EQ.length ? null : GEN.equip, seed: GEN.seed }) : null;
+  GEN.items = GEN.groups.length ? generate({ groups: GEN.groups, n: GEN.n, equip: GEN.equip.length === ALL_EQ.length ? null : GEN.equip, seed: GEN.seed, maxLevel: userLevel() }) : null;
 }
 function genOut() {
   if (!GEN.groups.length) return `<div class="empty small">Pick at least one muscle group above.</div>`;
@@ -558,10 +577,11 @@ function profileView() {
           <option value="f" ${p.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Male</option>
           <option value="x" ${p.sex === 'x' ? 'selected' : ''}>Prefer not to say</option></select></div>
       </div>
-      <div class="field"><label for="level">Experience</label><select id="level" data-p="level">
+      <div class="field"><label for="level">Your experience level</label><select id="level" data-p="level">
         <option value="beginner" ${p.level === 'beginner' ? 'selected' : ''}>Beginner (under 1 year of regular training)</option>
         <option value="intermediate" ${p.level === 'intermediate' ? 'selected' : ''}>Intermediate (1–3 years)</option>
-        <option value="advanced" ${p.level === 'advanced' ? 'selected' : ''}>Advanced (3+ years)</option></select></div>
+        <option value="advanced" ${p.level === 'advanced' ? 'selected' : ''}>Advanced (3+ years)</option></select>
+        <span class="note">Sets your starting weights. Exercises rated harder than this are marked, and generated plans and swaps leave them out.</span></div>
       <div class="field"><label>Units</label><div class="seg"><button data-act="unit" data-v="kg" class="${p.unit === 'kg' ? 'on' : ''}">kg</button><button data-act="unit" data-v="lb" class="${p.unit === 'lb' ? 'on' : ''}">lb</button></div></div>
     </section>
     ${bodySection()}
@@ -679,12 +699,12 @@ function swapSheet(it, exclude, onPick) {
   const row = (o, cls = '') => {
     const e = EX[o.ex], d = withFocus(e, o.focus);
     return `<div class="pick ${cls}" ${cls ? '' : `data-ex="${o.ex}" data-fo="${o.focus}"`}><div class="fig-box">${thumb(d)}</div>
-      <div class="t"><b>${e.name}${o.focus ? ` · <span class="ftag">${esc(focusLabel(e, o.focus))}</span>` : ''}</b><span>${musclesOf(d.pri)} · ${e.eq.map(q => EQUIP[q]).join(', ')}</span></div></div>`;
+      <div class="t"><b>${e.name}${o.focus ? ` · <span class="ftag">${esc(focusLabel(e, o.focus))}</span>` : ''}${levelBadge(o.ex)}</b><span>${musclesOf(d.pri)} · ${e.eq.map(q => EQUIP[q]).join(', ')}</span></div></div>`;
   };
   sheet(`${sheetHead('Swap exercise')}<div class="sheet-body">
       <div class="small muted">Replacing</div>${row(it, 'cur')}
       <div class="small muted" style="margin-top:12px">Works the same muscles</div>
-      ${alternatives(it, exclude).map(o => row(o)).join('')}</div>`, (el, close) => {
+      ${alternatives(it, exclude, userLevel()).map(o => row(o)).join('')}</div>`, (el, close) => {
     el.addEventListener('click', e => {
       const p = e.target.closest('[data-ex]');
       if (p) { close(); onPick({ ex: p.dataset.ex, focus: p.dataset.fo || '' }); }
