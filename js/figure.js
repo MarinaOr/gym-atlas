@@ -303,6 +303,31 @@ export function figSVG(ex, hl, which = 'thumb') {
   return out;
 }
 
+// Joint positions and resolved equipment for one moment of an exercise (k: 0 start … 1 end, or 'bad').
+// Used by tools/export-poses.mjs to pose the 3D model in Blender.
+const JOINTS = ['P', 'N', 'S', 'H', 'S1', 'S2', 'P1', 'P2', 'E1', 'W1', 'E2', 'W2', 'K1', 'A1', 'T1', 'K2', 'A2', 'T2'];
+export function sceneData(ex, k) {
+  const c = compile(ex);
+  const pose = k === 'bad' ? c.bad : blend(c.s, c.e, k);
+  const J = solve(pose, c.front);
+  const joints = Object.fromEntries(JOINTS.map(n => [n, J[n].map(r1)]));
+  const P = r => (r == null ? r : pt(r, J).map(r1));
+  // the joint a point is attached to (W1, A1, K1 …), so the 3D renderer can follow the 3D body
+  const jointOf = r => (typeof r === 'string' ? r : Array.isArray(r) && typeof r[0] === 'string' ? r[0] : r && r.seg ? r.seg[0] : null);
+  const props = (ex.fig.props || []).map(pr => {
+    const o = { ...pr, refs: {} };
+    for (const key of ['at', 'a', 'b', 'from', 'to']) if (pr[key] != null) o.refs[key] = jointOf(pr[key]);
+    if (pr.k === 'barF') { o.refs.a = jointOf(pr.a || 'W1'); o.refs.b = jointOf(pr.b || 'W2'); }
+    if ((pr.k === 'cable' && pr.to == null) || (pr.k === 'handle' && pr.at == null)) o.refs[pr.k === 'cable' ? 'to' : 'at'] = 'W1';
+    for (const key of ['at', 'a', 'b', 'from', 'to']) if (pr[key] != null) o[key] = P(pr[key]);
+    if (pr.k === 'barF') { o.a = P(pr.a || 'W1'); o.b = P(pr.b || 'W2'); }
+    if (pr.k === 'cable' && pr.to == null) o.to = P('W1');
+    if (pr.k === 'handle' && pr.at == null) o.at = P('W1');
+    return o;
+  });
+  return { view: c.front ? 'front' : 'side', t: pose.t, sp: pose.sp, h: pose.h, sc: pose.sc, ft1: pose.ft1, ft2: pose.ft2, joints, props, vb: c.vb, nofloor: !!ex.fig.nofloor };
+}
+
 // Animated figure: loops start -> end -> start.
 export function animate(host, ex, hl) {
   const c = compile(ex);

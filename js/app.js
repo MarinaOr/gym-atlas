@@ -92,29 +92,26 @@ function route() {
 }
 
 // ---------- library ----------
-const LS = { mode: 'muscle', group: 'all', sub: 'all', equip: 'all', q: '' };
+// Muscle and equipment filters work together: muscle chips choose the sections, equipment chips
+// (several can be on) narrow every section to exercises that use that equipment.
+const LS = { group: 'all', sub: 'all', equip: [], q: '' };
 const chip = (act, v, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${v}">${esc(label)}</button>`;
 
 function libraryView() {
   setTop('Exercises');
   view.innerHTML = `
     <div class="toolbar"><input class="search" id="q" type="search" placeholder="Search exercises or muscles" value="${esc(LS.q)}" autocomplete="off"></div>
-    <div class="toolbar">
-      <div class="seg"><button data-act="lib-mode" data-v="muscle" class="${LS.mode === 'muscle' ? 'on' : ''}">By muscle</button><button data-act="lib-mode" data-v="equip" class="${LS.mode === 'equip' ? 'on' : ''}">By equipment</button></div>
-    </div>
     <div id="chips"></div><div id="list"></div>`;
   renderChips(); renderList();
   $('#q').addEventListener('input', e => { LS.q = e.target.value; renderList(); });
 }
 function renderChips() {
-  let h = '';
-  if (LS.mode === 'muscle') {
-    h = `<div class="chips">${chip('lib-group', 'all', 'All', LS.group === 'all')}${GROUPS.map(g => chip('lib-group', g.id, g.name, LS.group === g.id)).join('')}</div>`;
-    const g = GROUPS.find(x => x.id === LS.group);
-    if (g) h += `<div class="chips sub" style="margin-top:6px">${chip('lib-sub', 'all', 'All ' + g.name.toLowerCase(), LS.sub === 'all')}${g.muscles.map(m => chip('lib-sub', m, MUSCLES[m].name, LS.sub === m)).join('')}</div>`;
-  } else {
-    h = `<div class="chips">${chip('lib-equip', 'all', 'All', LS.equip === 'all')}${Object.entries(EQUIP).map(([k, v]) => chip('lib-equip', k, v, LS.equip === k)).join('')}</div>`;
-  }
+  const g = GROUPS.find(x => x.id === LS.group);
+  let h = `<div class="filter-label">Muscle</div>
+    <div class="chips">${chip('lib-group', 'all', 'All', LS.group === 'all')}${GROUPS.map(x => chip('lib-group', x.id, x.name, LS.group === x.id)).join('')}</div>`;
+  if (g) h += `<div class="chips sub" style="margin-top:6px">${chip('lib-sub', 'all', 'All ' + g.name.toLowerCase(), LS.sub === 'all')}${g.muscles.map(m => chip('lib-sub', m, MUSCLES[m].name, LS.sub === m)).join('')}</div>`;
+  h += `<div class="filter-label">Equipment${LS.equip.length > 1 ? ' <span>· any of these</span>' : ''}</div>
+    <div class="chips">${chip('lib-equip', 'all', 'All', !LS.equip.length)}${Object.entries(EQUIP).map(([k, v]) => chip('lib-equip', k, v, LS.equip.includes(k))).join('')}</div>`;
   $('#chips').innerHTML = h;
 }
 function matchQ(ex, q) {
@@ -143,27 +140,22 @@ function card(ex, fid = '') {
     <div class="card-eq">${ex.eq.map(e => EQUIP[e]).join(' · ')} · <span class="${tooHard(ex.id) ? 'hard' : ''}">${ex.level}</span></div></div></a>`;
 }
 function renderList() {
-  const pool = EXERCISES.filter(e => matchQ(e, LS.q));
+  const pool = EXERCISES.filter(e => matchQ(e, LS.q) && (!LS.equip.length || e.eq.some(q => LS.equip.includes(q))));
   const forMuscles = ms => pool.map(e => [e, bestFocus(e, ms)]).filter(([, f]) => f !== null);
+  const g = GROUPS.find(x => x.id === LS.group);
   let secs;
-  if (LS.mode === 'muscle') {
-    const g = GROUPS.find(x => x.id === LS.group);
-    if (!g) secs = GROUPS.map(g => ({ t: g.name, items: forMuscles(g.muscles) }));
-    else {
-      const ms = LS.sub === 'all' ? g.muscles : [LS.sub];
-      const main = forMuscles(ms);
-      const also = pool.filter(e => !main.some(([x]) => x === e) && e.sec.some(m => ms.includes(m))).map(e => [e, '']);
-      secs = [{ t: 'Main focus', items: main }, { t: 'Also works it', items: also }];
-    }
-  } else {
-    secs = LS.equip === 'all'
-      ? Object.entries(EQUIP).map(([k, v]) => ({ t: v, items: pool.filter(e => e.eq.includes(k)).map(e => [e, '']) }))
-      : [{ t: EQUIP[LS.equip], items: pool.filter(e => e.eq.includes(LS.equip)).map(e => [e, '']) }];
+  if (!g) secs = GROUPS.map(x => ({ t: x.name, items: forMuscles(x.muscles) }));
+  else {
+    const ms = LS.sub === 'all' ? g.muscles : [LS.sub];
+    const main = forMuscles(ms);
+    const also = pool.filter(e => !main.some(([x]) => x === e) && e.sec.some(m => ms.includes(m))).map(e => [e, '']);
+    secs = [{ t: 'Main focus', items: main }, { t: 'Also works it', items: also }];
   }
   secs = secs.filter(s => s.items.length);
+  const what = [g ? (LS.sub === 'all' ? g.name : MUSCLES[LS.sub].name) : '', LS.equip.map(q => EQUIP[q]).join(' or '), LS.q ? `“${esc(LS.q)}”` : ''].filter(Boolean).join(' + ');
   $('#list').innerHTML = secs.length
     ? secs.map(s => `<div class="group-title"><h2>${s.t}</h2><span>${s.items.length}</span></div><div class="grid">${s.items.map(([e, f]) => card(e, f)).join('')}</div>`).join('')
-    : `<div class="empty">No exercises match “${esc(LS.q)}”.</div>`;
+    : `<div class="empty">No exercises for ${what || 'this filter'}.<br><button class="btn sm" style="margin-top:10px" data-act="lib-clear">Clear filters</button></div>`;
 }
 
 // ---------- exercise detail ----------
@@ -753,10 +745,15 @@ function schedule(t, d) {
 const curItem = b => Number(b.closest('.item')?.dataset.idx);
 const ACT = {
   back(b) { if (b.dataset.to) location.hash = b.dataset.to; else if (window.history.length > 1) window.history.back(); else location.hash = '#/ex'; },
-  'lib-mode'(b) { LS.mode = b.dataset.v; libraryView(); },
   'lib-group'(b) { LS.group = b.dataset.v; LS.sub = 'all'; renderChips(); renderList(); },
   'lib-sub'(b) { LS.sub = b.dataset.v; renderChips(); renderList(); },
-  'lib-equip'(b) { LS.equip = b.dataset.v; renderChips(); renderList(); },
+  'lib-equip'(b) {
+    const k = b.dataset.v, i = LS.equip.indexOf(k);
+    if (k === 'all') LS.equip = [];
+    else i < 0 ? LS.equip.push(k) : LS.equip.splice(i, 1);
+    renderChips(); renderList();
+  },
+  'lib-clear'() { LS.group = 'all'; LS.sub = 'all'; LS.equip = []; LS.q = ''; libraryView(); },
   'anim-toggle'(b) {
     if (!anim) return;
     if (anim.playing) { anim.pause(); b.innerHTML = ICON.play; b.setAttribute('aria-label', 'Play'); }
