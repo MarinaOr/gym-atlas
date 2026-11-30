@@ -1570,6 +1570,438 @@ export const EXERCISES = [
       props: [{ k: 'wheel', at: ['W1', 0, 4], r: 9 }, { k: 'mat', x: 14, w: 60 }],
     },
   },
+
+  // ---------------- MORE MACHINES & CABLES ----------------
+  {
+    id: 'pec-deck', name: 'Pec Deck (Machine Fly)', eq: ['machine'], level: 'Beginner',
+    pri: ['chest_mid'], sec: ['chest_upper', 'chest_lower', 'delt_front'], reps: '3 × 10–15',
+    rec: { std: [0.25, 0.45, 0.65], per: 'stack' },
+    steps: [
+      'Set the seat so the handles are at chest height and sit with your back flat on the pad.',
+      'Grab the handles (or place forearms on the pads) with a slight bend in your elbows.',
+      'Bring your hands together in front of your chest in a wide arc, squeezing your chest.',
+      'Open slowly until you feel a stretch across the chest, without letting the weight touch down.',
+    ],
+    avoid: [
+      'Opening so far back that your shoulders roll forward or hurt.',
+      'Pushing with your arms instead of hugging with the chest.',
+      'Lifting your back off the pad.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 116], t: -90, sc: { th: 0.4 }, A1: [100, 160], A2: [130, 160], W1: [56, 70], W2: [174, 70] },
+      e: { W1: [112, 78], W2: [118, 78], sc: { th: 0.4, ua: 0.75, fa: 0.6 } },
+      props: [
+        { k: 'rect', x: 98, y: 32, w: 34, h: 86, c: 'p2' }, { k: 'rect', x: 92, y: 118, w: 46, h: 8 },
+        { k: 'line', a: [115, 126], b: [115, 164], w: 5 }, { k: 'line', a: [30, 18], b: [200, 18], w: 4 },
+        { k: 'pad', a: ['W1', 0, -11], b: ['W1', 0, 11], w: 7, z: 'f' }, { k: 'pad', a: ['W2', 0, -11], b: ['W2', 0, 11], w: 7, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'reverse-pec-deck', name: 'Reverse Pec Deck (Rear Delt Fly)', eq: ['machine'], level: 'Beginner',
+    pri: ['delt_rear'], sec: ['traps_mid', 'delt_side'], reps: '3 × 12–20',
+    rec: { std: [0.12, 0.22, 0.32], per: 'stack' },
+    steps: [
+      'Sit facing the machine with your chest against the pad and handles at shoulder height.',
+      'Hold the handles with straight arms (palms facing each other or down).',
+      'Sweep your arms out and back in a wide arc until they are in line with your body.',
+      'Pause, then return slowly until your hands nearly meet.',
+    ],
+    avoid: [
+      'Shrugging your shoulders up toward your ears.',
+      'Bending the elbows a lot and turning it into a row.',
+      'Swinging the weight with your body.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 116], t: -90, sc: { th: 0.4, ua: 0.75, fa: 0.6 }, A1: [100, 160], A2: [130, 160], W1: [112, 76], W2: [118, 76] },
+      e: { W1: [52, 72], W2: [178, 72], sc: { th: 0.4 } },
+      props: [
+        { k: 'rect', x: 92, y: 118, w: 46, h: 8 }, { k: 'line', a: [115, 126], b: [115, 164], w: 5 },
+        { k: 'line', a: [30, 18], b: [200, 18], w: 4 },
+        { k: 'pad', a: ['W1', 0, -11], b: ['W1', 0, 11], w: 7, z: 'f' }, { k: 'pad', a: ['W2', 0, -11], b: ['W2', 0, 11], w: 7, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'db-reverse-fly', name: 'Bent-Over Dumbbell Reverse Fly', eq: ['dumbbell'], level: 'Beginner',
+    pri: ['delt_rear'], sec: ['traps_mid'], reps: '3 × 12–15',
+    rec: { std: [0.03, 0.06, 0.1], per: 'each' },
+    steps: [
+      'Hold light dumbbells and hinge forward until your torso is nearly parallel to the floor, back flat.',
+      'Let your arms hang below your shoulders with a slight bend in the elbows.',
+      'Raise your arms out to the sides until they are level with your back.',
+      'Lower slowly.',
+    ],
+    avoid: [
+      'Using heavy weights and swinging your torso up.',
+      'Squeezing your shoulder blades so hard that your traps take over.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 82], t: -90, sc: { t: 0.55 }, A1: [107, 158], A2: [123, 158], W1: ['S1', -2, 50], W2: ['S2', 2, 50] },
+      e: { W1: ['S1', -50, 6], W2: ['S2', 50, 6] },
+      props: [{ k: 'db', at: 'W1' }, { k: 'db', at: 'W2' }],
+    },
+  },
+  {
+    id: 'machine-row', name: 'Chest-Supported Machine Row', eq: ['machine'], level: 'Beginner',
+    pri: ['traps_mid', 'lats'], sec: ['delt_rear', 'biceps'], reps: '3 × 10–12',
+    rec: { std: [0.35, 0.65, 0.95], per: 'stack' },
+    steps: [
+      'Set the seat so the handles are at lower-chest height and rest your chest on the pad.',
+      'Grab the handles with straight arms.',
+      'Pull your elbows back past your body, squeezing your shoulder blades together.',
+      'Let the handles go forward slowly until your arms are straight.',
+    ],
+    avoid: [
+      'Lifting your chest off the pad to heave the weight.',
+      'Shrugging instead of pulling the shoulder blades back.',
+    ],
+    fig: {
+      s: { P: [92, 118], t: -86, A1: [130, 158], A2: [126, 158], W1: ['S', 52, 6] },
+      e: { W1: ['P', 28, 16, 'l'] },
+      props: [
+        { k: 'rect', x: 62, y: 125, w: 46, h: 9 }, { k: 'line', a: [86, 134], b: [86, 164], w: 5 },
+        { k: 'pad', a: ['S', -26, 15, 'l'], b: ['S', 2, 15, 'l'], w: 9, z: 'f' },
+        { k: 'line', a: [166, 36], b: [166, 164], w: 6 }, { k: 'handle', at: 'W1' },
+      ],
+    },
+  },
+  {
+    id: 'assisted-pull-up', name: 'Assisted Pull-Up Machine', eq: ['machine'], level: 'Beginner',
+    pri: ['lats'], sec: ['biceps', 'traps_mid', 'delt_rear'], reps: '3 × 8–12',
+    rec: { bw: true, note: 'Choose enough assistance to do 8–12 clean reps. More weight on the stack = more help; lower it over time.' },
+    steps: [
+      'Set the assistance weight, kneel on the pad and grab the handles slightly wider than your shoulders.',
+      'Start from straight arms with your shoulders pulled down.',
+      'Pull until your chin is above the handles, driving your elbows down.',
+      'Lower all the way under control.',
+    ],
+    avoid: [
+      'Dropping fast on the way down.',
+      'Stopping halfway instead of using the full range.',
+    ],
+    fig: {
+      vb: [0, -56, 240, 236],
+      s: { P: [114, 72], t: -88, h: -6, A1: [76, 112], A2: [78, 112], ft1: 180, ft2: 180, W1: [118, -24] },
+      e: { P: [112, 28], t: -82, h: -10, A1: [74, 68], A2: [76, 68] },
+      props: [
+        { k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' },
+        { k: 'pad', a: ['K1', -36, 9], b: ['K1', 6, 9], w: 8 }, { k: 'line', a: ['K1', -14, 12], b: [70, 164], w: 4 },
+      ],
+    },
+  },
+  {
+    id: 'tbar-row', name: 'T-Bar Row', eq: ['barbell', 'machine'], level: 'Intermediate',
+    pri: ['traps_mid', 'lats'], sec: ['delt_rear', 'biceps', 'lower_back'], reps: '4 × 8–10',
+    rec: { std: [0.3, 0.6, 0.9], per: 'stack' },
+    steps: [
+      'Stand over the bar (or on the platform of a T-bar machine) and grip the handles.',
+      'Hinge with a flat back until your torso is at about 45°.',
+      'Row the weight to your lower chest, squeezing your shoulder blades.',
+      'Lower until your arms are straight without rounding your back.',
+    ],
+    avoid: [
+      'Rounding your back at the bottom.',
+      'Standing up more on each rep to swing the weight.',
+    ],
+    fig: {
+      s: { P: [92, 88], t: -34, A1: [116, 158], A2: [112, 158], W1: ['S', 2, 53] },
+      e: { W1: ['P', 24, 14, 'l'] },
+      props: [{ k: 'bar', at: ['W1', 2, 4] }, { k: 'line', a: ['W1', 0, 0], b: [40, 162], w: 4, z: 'b' }],
+    },
+  },
+  {
+    id: 'machine-shoulder-press', name: 'Machine Shoulder Press', eq: ['machine'], level: 'Beginner',
+    pri: ['delt_front', 'delt_side'], sec: ['triceps_lat', 'traps_upper'], reps: '3 × 8–12',
+    rec: { std: [0.25, 0.45, 0.65], per: 'stack' },
+    steps: [
+      'Set the seat so the handles start at shoulder height and sit with your back on the pad.',
+      'Grip the handles, elbows slightly in front of your body.',
+      'Press up until your arms are almost straight.',
+      'Lower slowly back to shoulder height.',
+    ],
+    avoid: [
+      'Arching your back off the pad.',
+      'Locking the elbows hard at the top.',
+    ],
+    fig: {
+      vb: [0, -30, 240, 210],
+      s: { P: [96, 118], t: -92, A1: [136, 158], A2: [132, 158], W1: ['S', 10, -6] },
+      e: { W1: ['S', 6, -53] },
+      props: [
+        { k: 'pad', a: ['P', -2, -13, 'l'], b: ['N', 4, -13, 'l'], w: 8 }, { k: 'rect', x: 66, y: 125, w: 46, h: 9 },
+        { k: 'line', a: [88, 134], b: [88, 164], w: 5 }, { k: 'handle', at: 'W1' },
+      ],
+    },
+  },
+  {
+    id: 'machine-lateral-raise', name: 'Machine Lateral Raise', eq: ['machine'], level: 'Beginner',
+    pri: ['delt_side'], sec: ['delt_front', 'traps_upper'], reps: '3 × 12–20',
+    rec: { std: [0.15, 0.3, 0.45], per: 'stack' },
+    steps: [
+      'Sit with the pivot of the machine lined up with your shoulders and the pads on the outside of your arms.',
+      'Hold the handles lightly; the pads do the lifting.',
+      'Raise your arms out to the sides up to shoulder height.',
+      'Lower slowly.',
+    ],
+    avoid: [
+      'Shrugging your shoulders up.',
+      'Going above shoulder height.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 116], t: -90, sc: { th: 0.4 }, A1: [100, 160], A2: [130, 160], W1: ['S1', -6, 50], W2: ['S2', 6, 50] },
+      e: { W1: ['S1', -51, -2], W2: ['S2', 51, -2] },
+      props: [
+        { k: 'rect', x: 98, y: 32, w: 34, h: 86, c: 'p2' }, { k: 'rect', x: 92, y: 118, w: 46, h: 8 },
+        { k: 'line', a: [115, 126], b: [115, 164], w: 5 },
+        { k: 'circ', at: { seg: ['S1', 'E1'], u: 0.7, v: 7 }, r: 6, z: 'f' }, { k: 'circ', at: { seg: ['S2', 'E2'], u: 0.7, v: -7 }, r: 6, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'cable-lateral-raise', name: 'Cable Lateral Raise', eq: ['cable'], level: 'Beginner',
+    pri: ['delt_side'], sec: ['delt_front', 'traps_upper'], reps: '3 × 12–15 each arm',
+    rec: { std: [0.03, 0.06, 0.1], per: 'side' },
+    steps: [
+      'Stand side-on to a low pulley and take the handle in the far hand, cable crossing in front of you.',
+      'Hold the machine with your other hand and stand tall.',
+      'Raise your arm out to the side to shoulder height, leading with the elbow.',
+      'Lower slowly. The cable keeps tension on the shoulder the whole way.',
+    ],
+    avoid: [
+      'Leaning away to swing the weight up.',
+      'Shrugging your shoulder.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [114, 80], t: -90, A1: [106, 158], A2: [122, 158], W1: [60, 70], W2: ['S2', -10, 50] },
+      e: { W2: ['S2', 51, 0] },
+      props: [{ k: 'line', a: [50, 0], b: [50, 164], w: 6 }, { k: 'cable', from: [54, 154], to: 'W2' }, { k: 'handle', at: 'W2' }],
+    },
+  },
+  {
+    id: 'cable-curl', name: 'Cable Biceps Curl', eq: ['cable'], level: 'Beginner',
+    pri: ['biceps'], sec: ['brachialis', 'forearms'], reps: '3 × 10–15',
+    rec: { std: [0.15, 0.3, 0.45], per: 'stack' },
+    steps: [
+      'Attach a straight or EZ bar to a low pulley and stand facing it.',
+      'Hold the bar with palms up, elbows pinned to your sides.',
+      'Curl the bar up to your shoulders.',
+      'Lower slowly. The cable keeps the biceps working at the bottom too.',
+    ],
+    avoid: [
+      'Leaning back or swinging.',
+      'Letting your elbows drift forward.',
+    ],
+    fig: {
+      s: { ...STAND, W1: ['S', 8, 52] },
+      e: { W1: ['S', 16, 4] },
+      props: [{ k: 'stack', x: 196, y: 40, h: 124 }, { k: 'cable', from: [196, 152], to: 'W1' }, { k: 'handle', at: 'W1' }],
+    },
+  },
+  {
+    id: 'machine-dip', name: 'Seated Dip Machine', eq: ['machine'], level: 'Beginner',
+    pri: ['triceps_lat', 'triceps_long'], sec: ['chest_lower', 'delt_front'], reps: '3 × 10–12',
+    rec: { std: [0.4, 0.8, 1.2], per: 'stack' },
+    steps: [
+      'Sit with your back on the pad and grab the handles beside your body.',
+      'Start with your elbows bent at about 90°, pointing back.',
+      'Press the handles down until your arms are straight.',
+      'Let them come up slowly.',
+    ],
+    avoid: [
+      'Flaring your elbows out to the sides.',
+      'Leaning forward and rounding your shoulders.',
+    ],
+    fig: {
+      s: { P: [96, 118], t: -92, A1: [136, 158], A2: [132, 158], W1: ['S', 6, 24] },
+      e: { W1: ['S', 5, 52] },
+      props: [
+        { k: 'pad', a: ['P', -2, -13, 'l'], b: ['N', 4, -13, 'l'], w: 8 }, { k: 'rect', x: 66, y: 125, w: 46, h: 9 },
+        { k: 'line', a: [88, 134], b: [88, 164], w: 5 }, { k: 'handle', at: 'W1' },
+      ],
+    },
+  },
+  {
+    id: 'cable-overhead-extension', name: 'Cable Overhead Triceps Extension', eq: ['cable'], level: 'Intermediate',
+    pri: ['triceps_long'], sec: ['triceps_lat'], reps: '3 × 10–15',
+    rec: { std: [0.12, 0.25, 0.38], per: 'stack' },
+    steps: [
+      'Attach a rope to a pulley, take it overhead and turn away from the machine in a split stance.',
+      'Lean forward slightly with your elbows by your head, hands behind it.',
+      'Extend your arms forward and up until they are straight.',
+      'Bend only at the elbows to return to a deep stretch.',
+    ],
+    avoid: [
+      'Moving your elbows forward and down, which turns it into a press.',
+      'Arching your lower back.',
+    ],
+    fig: {
+      s: { P: [110, 82], t: -72, A1: [128, 158], A2: [92, 158], W1: ['S', -8, -11] },
+      e: { W1: ['S', 42, -34] },
+      props: [{ k: 'stack', x: 10, y: 0, h: 164 }, { k: 'cable', from: [26, 40], to: 'W1' }, { k: 'circ', at: 'W1', r: 3, c: 'dbk', z: 'f' }],
+    },
+  },
+  {
+    id: 'smith-squat', name: 'Smith Machine Squat', eq: ['machine'], level: 'Beginner',
+    pri: ['quad_vl', 'quad_rf', 'glute_max'], sec: ['quad_vm', 'adductors'], reps: '4 × 8–12',
+    rec: { std: [0.4, 0.8, 1.2], per: 'bar', min: 15 },
+    steps: [
+      'Set the bar at shoulder height, step under it and rest it on your upper back.',
+      'Place your feet slightly in front of the bar, shoulder-width apart.',
+      'Unhook the bar and squat down until your thighs are at least parallel.',
+      'Drive up through your whole foot, keeping your chest tall.',
+    ],
+    avoid: [
+      'Feet directly under the bar, which puts a lot of stress on the knees.',
+      'Forgetting to re-hook the bar safely at the end of the set.',
+    ],
+    fig: {
+      s: { P: [112, 80], t: -90, A1: [126, 158], A2: [122, 158], W1: ['S', 2, -11, 'l'], eb1: -1 },
+      e: { P: [96, 124], t: -66 },
+      props: [{ k: 'line', a: [105, -2], b: [105, 164], w: 3, c: 'p2', z: 'b' }, { k: 'bar', at: ['S', 4, -9, 'l'] }],
+    },
+  },
+  {
+    id: 'glute-kickback-machine', name: 'Glute Kickback Machine', eq: ['machine'], level: 'Beginner',
+    pri: ['glute_max'], sec: ['hams_bf', 'glute_med'], reps: '3 × 12–15 each leg',
+    rec: { std: [0.2, 0.4, 0.6], per: 'stack' },
+    steps: [
+      'Rest your chest or forearms on the pad and put the working foot against the foot plate.',
+      'Brace your core and keep your hips square.',
+      'Push the plate back and up by squeezing your glute until your hip is straight.',
+      'Return slowly without letting the weight rest.',
+    ],
+    avoid: [
+      'Arching your lower back to push the leg higher.',
+      'Twisting your hips open.',
+    ],
+    fig: {
+      s: { P: [108, 86], t: -38, A1: [116, 140], A2: [114, 158], ft1: 20, W1: ['S', 18, 20] },
+      e: { A1: [50, 100], ft1: 70 },
+      props: [
+        { k: 'pad', a: ['S', -22, 14, 'l'], b: ['S', 2, 14, 'l'], w: 9 }, { k: 'line', a: [142, 92], b: [142, 164], w: 5 },
+        { k: 'circ', at: { seg: ['K1', 'A1'], u: 1.08, v: 6 }, r: 6, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'hip-thrust-machine', name: 'Hip Thrust Machine', eq: ['machine'], level: 'Beginner',
+    pri: ['glute_max'], sec: ['glute_med', 'hams_st', 'quad_rf'], reps: '4 × 10–12',
+    rec: { std: [0.6, 1.2, 1.8], per: 'stack' },
+    steps: [
+      'Sit with your upper back against the pad and the hip pad or belt across your hip crease.',
+      'Feet flat, hip-width apart, so your shins are vertical at the top.',
+      'Drive through your heels to lift your hips until your body is straight from shoulders to knees.',
+      'Squeeze your glutes at the top, then lower under control.',
+    ],
+    avoid: [
+      'Arching your lower back at the top.',
+      'Pushing through your toes.',
+    ],
+    fig: {
+      s: { P: [102, 146], t: 212, h: 10, A1: [150, 158], A2: [146, 158], W1: ['P', -6, 16, 'l'], eb1: -1 },
+      e: { P: [112, 121], t: 180 },
+      props: [
+        { k: 'bench', x: 18, y: 126, w: 56 },
+        { k: 'pad', a: ['P', -16, 13, 'l'], b: ['P', 10, 13, 'l'], w: 9, z: 'f' },
+        { k: 'line', a: ['P', 0, 16, 'l'], b: [40, 120], w: 4, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'cable-hip-abduction', name: 'Standing Cable Hip Abduction', eq: ['cable'], level: 'Beginner',
+    pri: ['glute_med'], sec: ['abductors', 'glute_max'], reps: '3 × 12–15 each leg',
+    rec: { std: [0.05, 0.1, 0.16], per: 'stack' },
+    steps: [
+      'Attach an ankle strap to a low pulley and stand side-on, strap on the outside leg.',
+      'Hold the machine for balance and stand tall on the inside leg.',
+      'Lift the strapped leg out to the side, toes pointing forward.',
+      'Return slowly until the feet are close together.',
+    ],
+    avoid: [
+      'Leaning your torso sideways to lift the leg higher.',
+      'Turning the toes up toward the ceiling.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [112, 80], t: -90, A1: [104, 158], A2: [124, 158], W1: [60, 72], W2: ['P2', 8, -4] },
+      e: { A2: [168, 140] },
+      props: [{ k: 'line', a: [52, 0], b: [52, 164], w: 6 }, { k: 'cable', from: [56, 154], to: 'A2' }],
+    },
+  },
+  {
+    id: 'ab-crunch-machine', name: 'Ab Crunch Machine', eq: ['machine'], level: 'Beginner',
+    pri: ['abs_upper', 'abs_lower'], sec: ['obliques'], reps: '3 × 12–15',
+    rec: { std: [0.3, 0.5, 0.75], per: 'stack' },
+    steps: [
+      'Sit with the pads on your upper chest (or hold the handles by your shoulders) and feet under the rollers.',
+      'Exhale and curl your ribs down toward your hips.',
+      'Pause and squeeze your abs.',
+      'Return slowly until your abs are stretched.',
+    ],
+    avoid: [
+      'Pulling with your arms.',
+      'Bending at the hips instead of rounding the spine.',
+    ],
+    fig: {
+      s: { P: [96, 118], t: -96, A1: [138, 156], A2: [134, 156], W1: ['S', 4, 10, 'l'] },
+      e: { t: -40, sp: 10, h: 16 },
+      props: [
+        { k: 'rect', x: 66, y: 125, w: 46, h: 9 }, { k: 'line', a: [88, 134], b: [88, 164], w: 5 },
+        { k: 'circ', at: ['S', 2, 12, 'l'], r: 6, z: 'f' }, { k: 'circ', at: ['A1', 4, -8], r: 5.5, z: 'f' },
+      ],
+    },
+  },
+  {
+    id: 'knee-raise-station', name: "Captain's Chair Knee Raise", eq: ['machine', 'bodyweight'], level: 'Beginner',
+    pri: ['abs_lower', 'hip_flexors'], sec: ['abs_upper', 'obliques'], reps: '3 × 10–15',
+    rec: { bw: true, note: 'Straighten your legs to make it harder, or hold a dumbbell between your feet.' },
+    steps: [
+      'Rest your forearms on the pads, back against the backrest, legs hanging.',
+      'Brace your core and keep your shoulders down.',
+      'Raise your knees toward your chest, curling your pelvis up at the top.',
+      'Lower slowly without swinging.',
+    ],
+    avoid: [
+      'Swinging your legs with momentum.',
+      'Only lifting the thighs without curling the pelvis.',
+    ],
+    fig: {
+      nofloor: true,
+      s: { P: [104, 80], t: -90, A1: [106, 156], A2: [104, 156], ft1: 80, ft2: 80, W1: [130, 64] },
+      e: { t: -95, A1: [144, 118], A2: [142, 120], ft1: 20, ft2: 20 },
+      props: [
+        { k: 'rect', x: 82, y: 26, w: 10, h: 72, c: 'p2' }, { k: 'pad', a: [98, 72], b: [142, 72], w: 7 },
+        { k: 'line', a: [87, 98], b: [87, 176], w: 5 }, { k: 'line', a: [140, 76], b: [140, 176], w: 4 },
+      ],
+    },
+  },
+  {
+    id: 'cable-woodchop', name: 'Cable Woodchop', eq: ['cable'], level: 'Intermediate',
+    pri: ['obliques'], sec: ['abs_upper', 'delt_front', 'glute_max'], reps: '3 × 10–12 each side',
+    rec: { std: [0.12, 0.22, 0.32], per: 'stack' },
+    steps: [
+      'Set a pulley high, stand side-on with feet wide and hold the handle with both hands.',
+      'Keep your arms long and turn your chest toward the machine.',
+      'Pull the handle diagonally down and across your body, rotating through your torso and pivoting the back foot.',
+      'Return slowly along the same path.',
+    ],
+    avoid: [
+      'Pulling with your arms instead of rotating the torso.',
+      'Rounding your lower back at the bottom.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 82], t: -94, A1: [94, 158], A2: [138, 158], W1: [70, 24], W2: [74, 26] },
+      e: { t: -86, W1: [138, 84], W2: [134, 82] },
+      props: [{ k: 'line', a: [16, 0], b: [16, 164], w: 6 }, { k: 'cable', from: [20, 8], to: 'W1' }, { k: 'handle', at: 'W1' }],
+    },
+  },
 ];
 
 export const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -1769,6 +2201,11 @@ export const TEMPLATES = [
   T('t-full', 'Full Body (Beginner)', 'One exercise per major pattern. Good for 2–3 days a week.', [
     ['goblet-squat', 3, '10–12'], ['machine-chest-press', 3, '10–12'], ['lat-pulldown', 3, '10–12'],
     ['rdl', 3, '8–10'], ['seated-db-press', 3, '10–12'], ['plank', 3, '30–45'],
+  ]),
+  T('t-machines', 'Machines Only', 'A full-body session on machines and cables. Easy to learn and safe to push hard.', [
+    ['leg-press', 3, '10–12'], ['seated-leg-curl', 3, '10–12'], ['machine-chest-press', 3, '10–12'],
+    ['machine-row', 3, '10–12'], ['pec-deck', 3, '12–15'], ['reverse-pec-deck', 3, '12–20'],
+    ['machine-shoulder-press', 3, '10–12'], ['ab-crunch-machine', 3, '12–15'],
   ]),
   T('t-core', 'Core Blast', 'Abs and obliques from every angle.', [
     ['plank', 3, '45–60'], ['crunch', 3, '15–20'], ['hanging-leg-raise', 3, '8–12'],

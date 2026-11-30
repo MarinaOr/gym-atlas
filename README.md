@@ -2,7 +2,7 @@
 
 An installable Android web app (PWA) for the gym:
 
-- **69 exercises** with animated illustrations (start ↔ end), front/back muscle maps, step-by-step form cues and a "what to avoid" list (with a correct-vs-wrong picture for the big lifts).
+- **88 exercises** (including machines like pec deck, reverse pec deck, machine row, shoulder press, hip thrust and kickback machines) with animated illustrations (start ↔ end), front/back muscle maps, step-by-step form cues and a "what to avoid" list (with a correct-vs-wrong picture for the big lifts).
 - **Browse by muscle group → specific muscle** (e.g. Glutes → upper/side glute vs lower/main glute) or **by equipment** (barbell, dumbbells, machine, cable, floor, bench, band…).
 - **Focus options** for 12 exercises (e.g. Bulgarian split squat: glutes vs quads, cable crossover: upper/mid/lower chest, dips: chest vs triceps). Each option has its own illustrated position, muscle map and setup cues, and is remembered in plans, workouts and history.
 - **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex and experience, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
