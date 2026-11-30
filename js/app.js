@@ -312,12 +312,17 @@ function itemHTML(date, it, idx) {
   const d = withFocus(ex, it.focus);
   const timed = isTimed(it.reps) || isTimed(ex.reps);
   const curW = it.sets.map(s => s.w ?? defW), curR = it.sets.map(s => s.r ?? defR);
-  const allRow = it.sets.length > 1 ? `<div class="set-row all">
-      <span class="lbl">All sets</span>
+  // One row for all sets; the individual sets show only when expanded with +, or by themselves
+  // when they no longer share the same values or only some of them are done.
+  const n = it.sets.length, nDone = it.sets.filter(s => s.done).length;
+  const open = OPEN_SETS.has(`${date}|${idx}`) || !same(curW) || !same(curR) || (nDone > 0 && nDone < n);
+  const allRow = `<div class="set-row all ${nDone === n ? 'done' : ''}">
+      <button class="exp" data-act="toggle-sets" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} individual sets">${open ? '−' : '+'}</button>
+      <span class="lbl">${n} set${n > 1 ? 's' : ''}${last ? `<small>last ${fmtSet(last.sets[0])}</small>` : ''}</span>
       <input data-f="aw" type="number" inputmode="decimal" step="any" min="0" value="${same(curW) ? disp(curW[0]) : ''}" placeholder="${same(curW) ? '' : 'mixed'}" aria-label="Weight for all sets">
       <input data-f="ar" type="number" inputmode="numeric" min="0" value="${same(curR) && curR[0] != null ? curR[0] : ''}" placeholder="${same(curR) ? '' : 'mixed'}" aria-label="${timed ? 'Seconds' : 'Reps'} for all sets">
-      <button class="chk" data-act="all-done" aria-label="Mark all sets done">${ICON.check}</button></div>` : '';
-  const rows = it.sets.map((s, i) => {
+      <button class="chk" data-act="all-done" aria-label="Mark all sets done">${ICON.check}</button></div>`;
+  const rows = !open ? '' : it.sets.map((s, i) => {
     const ls = last?.sets[i];
     return `<div class="set-row ${s.done ? 'done' : ''}" data-i="${i}">
       <span class="n">${i + 1}</span><span class="last">${ls ? fmtSet(ls) : '—'}</span>
@@ -333,7 +338,7 @@ function itemHTML(date, it, idx) {
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${focusSel}
         <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${last ? ` · Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtSet).join(', ')}</b>` : ' · First time'}</div>
         ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}</div></div>
-    <div class="sets"><div class="set-row hdr"><span>Set</span><span style="text-align:center">Last</span><span style="text-align:center">${bw ? '+' : ''}${unit()}</span><span style="text-align:center">${timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
+    <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${bw ? '+' : ''}${unit()}</span><span style="text-align:center">${timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     <div class="item-foot">
       <button class="btn sm" data-act="add-set">${small(ICON.plus, 15)} Set</button>
       <button class="btn sm" data-act="rm-set">− Set</button>
@@ -344,6 +349,7 @@ function itemHTML(date, it, idx) {
     </div></div>`;
 }
 let curDate = null;
+const OPEN_SETS = new Set(); // exercises whose individual sets are expanded ("date|index")
 function dayView(date) {
   curDate = date;
   const t = today();
@@ -364,7 +370,7 @@ function dayView(date) {
   view.innerHTML = `${nav}
     ${s.done ? `<div class="done-banner"><span>✓ Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
     <input class="name-in" id="day-name" value="${esc(s.name)}" aria-label="Workout name">
-    <p class="note" style="margin:-4px 0 10px">Weights and reps are pre-filled with the suggestion or last time's numbers. Change any number if needed, then tap ✓.</p>
+    <p class="note" style="margin:-4px 0 10px">Weights and reps are pre-filled with the suggestion or last time's numbers. Change them if needed and tap ✓. Tap + to edit set by set.</p>
     <div id="items">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
     <div class="day-actions">
       <button class="btn" data-act="pick-ex">${small(ICON.plus)} Add exercises</button>
@@ -392,7 +398,7 @@ function syncAllRow(itemEl) {
 function markSetDone(date, it, i, row) {
   const set = it.sets[i];
   if (set.done) return;
-  const wIn = row.querySelector('[data-f="w"]'), rIn = row.querySelector('[data-f="r"]');
+  const wIn = row.querySelector('[data-f="w"], [data-f="aw"]'), rIn = row.querySelector('[data-f="r"], [data-f="ar"]');
   if (set.w == null) set.w = toKg(wIn.value);
   if (set.r == null && rIn.value !== '') set.r = Math.round(Number(rIn.value));
   set.done = true;
@@ -788,12 +794,19 @@ const ACT = {
   'all-done'(b) {
     const el = b.closest('.item'), idx = curItem(b), it = getSession(curDate).items[idx];
     const allDone = it.sets.every(s => s.done);
-    el.querySelectorAll('.set-row[data-i]').forEach(row => {
-      const i = Number(row.dataset.i);
-      if (allDone) it.sets[i].done = false; else markSetDone(curDate, it, i, row);
+    const all = el.querySelector('.set-row.all');
+    it.sets.forEach((s, i) => {
+      if (allDone) { s.done = false; return; }
+      // expanded: take each set's own row; collapsed: the shared row holds the values for every set
+      markSetDone(curDate, it, i, el.querySelector(`.set-row[data-i="${i}"]`) || all);
     });
     save(); refreshItem(idx);
     if (!allDone) checkComplete();
+  },
+  'toggle-sets'(b) {
+    const idx = curItem(b), key = `${curDate}|${idx}`;
+    OPEN_SETS.has(key) ? OPEN_SETS.delete(key) : OPEN_SETS.add(key);
+    refreshItem(idx);
   },
   'add-set'(b) {
     const idx = curItem(b), it = getSession(curDate).items[idx];

@@ -296,3 +296,9 @@ svg:not([width]):not(.fig):not(.bm):not(.chart) { max-width: 100%; }
 .switch input { width: 20px; height: 20px; accent-color: var(--accent); }
 .progress { height: 8px; background: var(--bg); border-radius: 99px; overflow: hidden; margin-top: 6px; }
 .progress span { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.set-row.all { padding: 5px 0; }
+.set-row.all .lbl { grid-column: auto; display: flex; flex-direction: column; line-height: 1.2; }
+.set-row.all .lbl small { font-size: 11px; font-weight: 500; color: var(--muted); }
+.set-row.all .exp { width: 26px; height: 26px; border-radius: 8px; background: var(--card); border: 1px solid var(--line); font-size: 18px; font-weight: 700; line-height: 1; color: var(--accent); display: grid; place-items: center; justify-self: center; }
+.set-row.all.done .chk { background: var(--ok); border-color: var(--ok); color: #06140d; }
+.set-row.all.done input { border-color: rgba(62, 207, 142, .45); }
