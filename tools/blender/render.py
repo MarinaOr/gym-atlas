@@ -234,7 +234,7 @@ class Frame:
 def reset_pose():
     for pb in rig.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
-    rig.location = (0, 0, 0)
+    rig.matrix_world = Matrix.Identity(4)
     bpy.context.view_layer.update()
 
 def world_head(name):
@@ -347,6 +347,40 @@ def rig_joints(F):
     return r
 
 # ---------------------------------------------------------------- props
+# exercises done hanging from a pull-up bar: the 2D bar end becomes a full-width bar
+HANG_BAR = {'pull-up', 'chin-up', 'negative-pull-up', 'scapular-pull-up', 'dead-hang', 'hanging-leg-raise', 'hanging-knee-raise', 'toes-to-bar'}
+def dip_bars(R):
+    """Parallel dip bars under both hands, running front to back, on posts to the floor."""
+    for i in ('1', '2'):
+        h = R['W' + i].copy()
+        h.z -= 0.035
+        a, b = h + Vector((0, -0.38, 0)), h + Vector((0, 0.32, 0))
+        cyl(a, b, 0.022, METAL, 'dip bar')
+        for e in (a, b):
+            cyl(e, Vector((e.x, e.y, 0.0)), 0.024, FRAME, 'dip post')
+
+def lay_down(F):
+    """Front-view poses drawn from above (lying on a bench): tip the body and props onto their back,
+    the head toward +Y, with the bench top at bench height and legs under it. Returns the move applied."""
+    pivot = F.map(F.J['P'])
+    rot = Matrix.Translation(pivot) @ Matrix.Rotation(-math.pi / 2, 4, 'X') @ Matrix.Translation(-pivot)
+    objs = [rig] + PROPS
+    for o in objs:
+        o.matrix_world = rot @ o.matrix_world
+    bpy.context.view_layer.update()
+    bench = PROPS[0]
+    pts = [bench.matrix_world @ Vector(c) for c in bench.bound_box]
+    dz = 0.40 - min(p.z for p in pts)
+    for o in objs:
+        o.location.z += dz
+    bpy.context.view_layer.update()
+    xs, ys = [p.x for p in pts], [p.y for p in pts]
+    top = 0.40
+    for x in (min(xs) + 0.05, max(xs) - 0.05):
+        for y in (min(ys) + 0.12, max(ys) - 0.12):
+            cyl((x, y, top), (x, y, 0.0), 0.02, FRAME, 'bench leg')
+    return Matrix.Translation((0, 0, dz)) @ rot
+
 PROPS = []
 def add(obj, material):
     obj.data.materials.clear()
@@ -458,7 +492,9 @@ def build_props(F, pose, R, ex_id=''):
             cyl(c - X * half, c + X * half, 0.016, METAL if half > 0.2 else DARK, 'bar' if half > 0.2 else 'rope')
         elif k == 'circ':
             c = P(pr, 'at'); r = pr.get('r', 6) * S
-            if F.side: cyl(c - X * 0.17, c + X * 0.17, r, DARK, 'roller')
+            if F.side and ex_id.split('@')[0] in HANG_BAR:
+                cyl(c - X * 0.6, c + X * 0.6, 0.017, METAL, 'pull-up bar')     # the bar the hands hang from
+            elif F.side: cyl(c - X * 0.17, c + X * 0.17, r, DARK, 'roller')
             else: cyl(c + Vector((0, -0.1, 0)), c + Vector((0, 0.1, 0)), r, DARK, 'roller')
         elif k == 'stack':
             x0, y0, h2 = pr['x'], pr['y'], pr['h']
@@ -577,10 +613,14 @@ rim = light('Rim', 'AREA', (0, 0, 0), 700, 2.0, (0.9, 0.95, 1.0))
 POSE_BACK = False
 BACK_PARTS = {'midback', 'lats', 'lowback', 'traps'}
 FRONT_PARTS = {'chest', 'abs'}
-def place_camera(F, vb, parts=()):
+def place_camera(F, vb, parts=(), moved=None):
     cx, cy = vb[0] + vb[2] / 2, vb[1] + vb[3] / 2
     target = F.map((cx, cy))
-    if F.side:
+    if moved is not None:
+        # lying on a bench: seen from above, past the feet, so the arms read left and right
+        target = moved @ target
+        direction = Vector((-0.32, -0.62, 0.72)).normalized()
+    elif F.side:
         yaw = math.radians(22)          # from the near side, turned a little toward the front
         direction = Vector((-math.cos(yaw), -math.sin(yaw), 0.12)).normalized()
     else:
@@ -590,7 +630,8 @@ def place_camera(F, vb, parts=()):
         direction = Vector((-math.sin(yaw), sgn * math.cos(yaw), 0.1)).normalized()
     cam.location = target + direction * 12
     look_at(cam, target)
-    cam_data.ortho_scale = vb[2] * S * 0.88
+    # fit the 2D frame's width, or its height when it is tall (the image is 4:3)
+    cam_data.ortho_scale = max(vb[2] * 0.88, vb[3] * 4 / 3 * 0.84) * S
     cam_data.clip_end = 40
     # lights relative to the camera
     right = direction.cross(Vector((0, 0, 1))).normalized()
@@ -612,11 +653,17 @@ for ex_id in ids:
         log(ex_id, which, 'posed')
         R = rig_joints(F)
         build_props(F, pose, R, ex_id)
+        if ex_id.split('@')[0] == 'dips':
+            for o in PROPS: bpy.data.objects.remove(o, do_unlink=True)
+            PROPS.clear()
+            dip_bars(R)
+        moved = lay_down(F) if data['s'].get('nofloor') and not F.side else None
+        floor.hide_render = data['s'].get('nofloor', False) and moved is None
         log(ex_id, which, 'props built')
         if os.environ.get('DEBUG_PROPS'):
             for o in PROPS: log('  prop', o.name, tuple(round(v, 2) for v in o.location), tuple(round(v, 2) for v in o.dimensions))
         POSE_BACK = 'reverse' in ex_id or 'rear' in data['name'].lower()
-        place_camera(F, data['s']['vb'], data['highlight'])
+        place_camera(F, data['s']['vb'], data['highlight'], moved)
         scene.render.filepath = os.path.join(OUT, f"{ex_id.replace('@', '--')}-{which}.webp")
         bpy.ops.render.render(write_still=True)
         log('RENDERED', scene.render.filepath)

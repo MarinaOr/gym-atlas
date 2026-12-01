@@ -15,11 +15,14 @@ export function usable(ex, equip) {
   return (!main.length || main.some(e => equip.includes(e))) && ex.eq.filter(e => AUX.includes(e)).every(e => equip.includes(e));
 }
 
-// Every exercise in every focus option.
-function options(equip) {
+export const isCardio = id => !!EX[id]?.rec.cardio;
+export const CARDIO = EXERCISES.filter(e => e.rec.cardio).map(e => e.id);
+
+// Every strength exercise in every focus option (cardio is added separately).
+function options(equip, cardio = false) {
   const out = [];
   for (const ex of EXERCISES) {
-    if (!usable(ex, equip)) continue;
+    if (!usable(ex, equip) || !!ex.rec.cardio !== cardio) continue;
     for (const fid of ['', ...(ex.focus?.options || []).map(o => o.id)]) {
       const d = withFocus(ex, fid);
       out.push({ ex: ex.id, focus: fid, pri: d.pri, sec: d.sec, span: groupsOf([...d.pri, ...d.sec]).length });
@@ -40,6 +43,7 @@ function rng(seed) {
 
 export function defaultsFor(exId) {
   const r = EX[exId].reps;
+  if (EX[exId].rec.cardio) return { sets: 1, reps: r.split('×').pop().trim() };
   const sets = Number(r.match(/^(\d+)\s*×/)?.[1]) || 3;
   return { sets: Math.min(sets, 4), reps: r.split('×').pop().trim() };
 }
@@ -88,7 +92,7 @@ export function alternatives(item, exclude = [], maxLevel = 2) {
   const cur = withFocus(EX[item.ex], item.focus);
   const gs = groupsOf(cur.pri);
   const best = new Map();
-  for (const o of options(null)) {
+  for (const o of options(null, isCardio(item.ex))) {
     if (o.ex === item.ex && o.focus === (item.focus || '')) continue;
     if (o.ex !== item.ex && exclude.includes(o.ex)) continue;
     const gHit = groupsOf(o.pri).filter(g => gs.includes(g)).length;
@@ -103,6 +107,13 @@ export function alternatives(item, exclude = [], maxLevel = 2) {
 }
 
 // A plan with n exercises: shorter keeps the first ones, longer adds exercises for the same muscle groups.
+// A cardio block for a plan: which machine depends on the equipment and the seed.
+export function cardioItem(minutes, equip = null, seed = 1) {
+  const list = CARDIO.filter(id => usable(EX[id], equip));
+  if (!list.length) return null;
+  return { ex: list[Math.abs(seed) % list.length], focus: '', sets: 1, reps: `${minutes} min` };
+}
+
 export function resize(items, n, seed = 1, maxLevel = 2) {
   if (n <= items.length) return items.slice(0, n);
   const count = {};

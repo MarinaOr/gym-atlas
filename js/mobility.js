@@ -306,7 +306,7 @@ export function routine(items, kind) {
   const picks = [];
   const take = id => { if (id && !picks.includes(id)) picks.push(id); };
   if (kind === 'warmup') {
-    take('wu-cardio');
+    if (!EX[items[0]?.ex]?.rec.cardio) take('wu-cardio');
     const lower = main.filter(g => LOWER.has(g)).length, upper = main.length - lower;
     take(lower >= upper ? 'wu-leg-swings' : 'wu-arm-circles');
     // the most-worked group gets two drills, the next ones one each

@@ -14,12 +14,18 @@ export function stats(days) {
     .sort(([a], [b]) => (a < b ? -1 : 1));
 
   let sets = 0, reps = 0, volume = 0;
+  const cardio = { sessions: 0, minutes: 0, dist: 0, days: new Set() };
   const groupSets = {}, muscleSets = {}, exUse = {}, weekday = [0, 0, 0, 0, 0, 0, 0];
   for (const [d, s] of sessions) {
     weekday[(parseISO(d).getDay() + 6) % 7]++;
     for (const it of s.items) {
       const ds = doneSets(it);
       if (!ds.length || !EX[it.ex]) continue;
+      if (EX[it.ex].rec.cardio) {
+        cardio.sessions++; cardio.days.add(d);
+        for (const x of ds) { cardio.minutes += x.r || 0; cardio.dist += x.w || 0; }
+        continue;
+      }
       const ex = withFocus(EX[it.ex], it.focus);
       sets += ds.length;
       for (const x of ds) { reps += x.r || 0; volume += (x.w || 0) * (x.r || 0); }
@@ -54,6 +60,7 @@ export function stats(days) {
   const bestSoFar = {};
   for (const [d, s] of Object.entries(db.sessions).sort(([a], [b]) => (a < b ? -1 : 1))) {
     for (const it of s.items) {
+      if (EX[it.ex]?.rec.cardio) continue;
       const top = Math.max(0, ...doneSets(it).map(x => x.w || 0));
       if (!top) continue;
       if (bestSoFar[it.ex] != null && top > bestSoFar[it.ex] && d >= from) prs.push({ date: d, id: it.ex, kg: top, prev: bestSoFar[it.ex] });
@@ -67,6 +74,7 @@ export function stats(days) {
   const spanWeeks = days ? days / 7 : Math.max(1, sessions.length ? (parseISO(t) - parseISO(sessions[0][0])) / 6048e5 : 1);
   return {
     workouts: sessions.length, sets, reps, volume, streak, perWeek, weekday, groups, muscles, exercises, progress,
+    cardio: { sessions: cardio.sessions, days: cardio.days.size, minutes: cardio.minutes, dist: cardio.dist },
     prs: prs.reverse(), perWeekAvg: sessions.length / Math.max(1, spanWeeks),
   };
 }

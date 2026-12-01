@@ -2,6 +2,8 @@
 // Every suggestion carries an `apply(items) -> newItems` function; nothing changes unless the user taps it.
 import { EX, MUSCLES, withFocus } from './data.js';
 import { alternatives, defaultsFor, levelOf, groupsOf } from './plangen.js';
+import { workoutTime, fmtRange } from './timing.js';
+const cardioOf = it => !!EX[it.ex]?.rec.cardio;
 
 const full = it => withFocus(EX[it.ex], it.focus);
 const groupsIn = ms => new Set(ms.map(m => MUSCLES[m].group));
@@ -91,11 +93,25 @@ function replaceAt(items, i, repl) {
 export function evaluate(items, maxLevel = 2) {
   const F = [];
   const good = t => F.push({ type: 'good', title: t });
-  const add = (type, title, text, action) => F.push({ type, title, text, action });
-  items = items.filter(it => EX[it.ex]);
+  const all = items.filter(it => EX[it.ex]);
+  // Cardio is checked on its own; the strength rules see only the strength exercises. A suggested change
+  // works on those, and the cardio goes back where it was (before or after the strength work).
+  const firstLift = all.findIndex(it => !cardioOf(it));
+  const cardioBefore = all.filter((it, i) => cardioOf(it) && (firstLift < 0 || i < firstLift));
+  const cardioAfter = all.filter((it, i) => cardioOf(it) && firstLift >= 0 && i > firstLift);
+  const withCardio = apply => xs => { const lift = xs.filter(it => !cardioOf(it)); return [...xs.filter(it => cardioOf(it) && cardioBefore.includes(it)), ...apply(lift), ...xs.filter(it => cardioOf(it) && !cardioBefore.includes(it))]; };
+  const add = (type, title, text, action) => F.push({ type, title, text, action: action && action.apply ? { ...action, apply: withCardio(action.apply) } : action });
+  items = all.filter(it => !cardioOf(it));
   const n = items.length;
-  const totalSets = items.reduce((s, it) => s + (Number(it.sets) || 0), 0);
-  const minutes = Math.round(totalSets * 2.4 + 8);
+  const totalSets = items.reduce((s, it) => s + (Array.isArray(it.sets) ? it.sets.length : Number(it.sets) || 0), 0);
+  const tm = workoutTime(all);
+  const minutes = fmtRange(tm.lo, tm.hi);
+  const longFirst = cardioBefore.find(it => (Number(String(it.reps).match(/\d+/)?.[0]) || 0) > 15);
+  if (longFirst && n) {
+    F.push({ type: 'warn', title: `Long cardio before lifting`, text: 'More than 15 minutes of cardio first tires your legs and lowers your strength. Keep 5–10 minutes as a warm-up, or move it to the end.',
+      action: { label: 'Move the cardio to the end', apply: xs => [...xs.filter(it => !cardioBefore.includes(it)), ...cardioBefore] } });
+  } else if (cardioAfter.length && n) good('Cardio after the strength work: the right order.');
+  if (!n && all.length) return { score: 100, label: 'Cardio', minutes, sets: 0, findings: [{ type: 'good', title: `Cardio session, about ${minutes}.` }] };
   if (!n) return { score: 0, label: 'Empty', minutes: 0, findings: [{ type: 'warn', title: 'This plan has no exercises yet.' }] };
 
   // ---- duplicates
@@ -203,7 +219,7 @@ export function evaluate(items, maxLevel = 2) {
 
   // ---- length
   if (totalSets < 9) {
-    add('info', 'Short session', `${totalSets} sets in total (about ${minutes} min). Fine for a quick day; for steady progress most sessions have 12–25 working sets.`);
+    add('info', 'Short session', `${totalSets} sets in total (about ${minutes}). Fine for a quick day; for steady progress most sessions have 12–25 working sets.`);
   } else if (totalSets > 28 || n > 9) {
     // drop the exercise that adds least: an isolation move for the most-trained muscle
     const counts = setsPer(items);
@@ -213,9 +229,9 @@ export function evaluate(items, maxLevel = 2) {
       const s = (k.isolation ? 2 : 0) + Math.max(...full(it).pri.map(m => counts[m] || 0)) / 10 - priority(it) / 5;
       if (s > dropScore) { dropScore = s; drop = i; }
     });
-    add('warn', 'Very long session', `${totalSets} sets (about ${minutes} min). Quality usually drops after roughly an hour of hard training.`,
+    add('warn', 'Very long session', `${totalSets} sets (about ${minutes}). Quality usually drops after roughly an hour of hard training.`,
       drop >= 0 && { label: `Remove ${name(items[drop])}`, apply: xs => xs.filter((_, j) => j !== drop) });
-  } else good(`Good length: ${totalSets} sets, about ${minutes} min.`);
+  } else good(`Good length: ${totalSets} sets, about ${minutes}.`);
 
   const penalty = F.reduce((s, f) => s + (f.type === 'warn' ? 14 : f.type === 'info' ? 6 : 0), 0);
   const score = Math.max(0, Math.min(100, 100 - penalty));
@@ -244,6 +260,7 @@ function groupSets(items) {
 }
 
 export function evaluateWeek(days, maxLevel = 2, dayLabel = d => d) {
+  days = days.map(d => ({ ...d, items: d.items.filter(it => !cardioOf(it)) }));
   const F = [];
   const good = t => F.push({ type: 'good', title: t });
   const seenActions = new Set();

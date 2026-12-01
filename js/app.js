@@ -1,12 +1,14 @@
 import { EXERCISES, EX, MUSCLES, GROUPS, EQUIP, focusList, focusLabel, withFocus } from './data.js';
 import { figSVG, hlFor, animate } from './figure.js';
 import { bodyMap } from './bodymap.js';
-import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf } from './plangen.js';
+import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import { routine, totalMin, MOVE } from './mobility.js';
 import { evaluate, evaluateWeek } from './plancheck.js';
 import './setup.js';
+import { RENDERS } from './renders.js';
 import { stats } from './stats.js';
+import { workoutTime, fmtRange, REST } from './timing.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, recWeight, bandRec, PER_LABEL,
@@ -17,7 +19,50 @@ import {
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const view = $('#view'), topbar = $('#top');
-const thumb = (ex, which) => figSVG(ex, hlFor(ex, MUSCLES), which);
+// ---------- cardio & workout time ----------
+// Cardio is logged as minutes (in the reps column) and an optional distance (in the weight column,
+// shown in km, or miles when the profile uses lb).
+const distUnit = () => (unit() === 'lb' ? 'mi' : 'km');
+const fmtCardio = x => [x.r != null && x.r !== '' ? `${x.r} min` : '', x.w ? `${disp(x.w)} ${distUnit()}` : ''].filter(Boolean).join(' · ') || '—';
+const setFmt = ex => (ex?.rec.cardio ? fmtCardio : x => fmtSet(x));
+const PLAN_SIZES = [4, 6, 8, 10, 12, 15, 20];
+function timeHTML(items, cls = '') {
+  if (!items.length) return '';
+  const t = workoutTime(items);
+  return `<div class="time-est ${cls}">⏱ <b>About ${fmtRange(t.lo, t.hi)}</b><span>Exercises ${fmtRange(...t.exercises)}${t.warm ? ` · warm-up ${t.warm} min` : ''}${t.stretch ? ` · stretching ${t.stretch} min` : ''} · resting ${REST[0]}–${REST[1]} min between sets</span></div>`;
+}
+
+// 3D render file name for an exercise or focus option ("hip-thrust@hams" -> "hip-thrust--hams"), or null if there is none
+const r3d = ex => { const k = ex.id.replace('@', '--'); return RENDERS.has(k) ? k : null; };
+const imgSrc = (k, w) => `img/ex/${k}-${w}.webp`;
+// Picture of an exercise: the 3D render when there is one, otherwise the drawing. flat = always the drawing.
+const thumb = (ex, which, flat) => {
+  const k = !flat && which !== 'bad' && r3d(ex);
+  if (!k) return figSVG(ex, hlFor(ex, MUSCLES), which);
+  const w = which === 's' || which === 'e' ? which : (ex.fig?.thumb ?? 1) === 0 ? 's' : 'e';
+  return `<img class="r3d" src="${imgSrc(k, w)}" alt="" loading="lazy" decoding="async">`;
+};
+// Start/end 3D images that cross-fade, with the same controls as the drawing animation.
+function animate3d(host, k, name) {
+  host.innerHTML = `<div class="r3d-anim"><img src="${imgSrc(k, 's')}" alt="${esc(name)}: start position"><img class="e" src="${imgSrc(k, 'e')}" alt="${esc(name)}: end position"></div>`;
+  const end = host.querySelector('img.e');
+  let playing = true, at = 0;
+  const set = v => { at = v; end.classList.toggle('on', !!v); };
+  const timer = setInterval(() => { if (!host.isConnected) clearInterval(timer); else if (playing) set(at ? 0 : 1); }, 1700);
+  return {
+    get playing() { return playing; },
+    play() { playing = true; },
+    pause() { playing = false; },
+    show(v) { playing = false; set(v); },
+    stop() { clearInterval(timer); },
+  };
+}
+// Hero picture: 3D when available (with a switch to the drawing), else the drawing animation.
+let VIEW_2D = false;
+function heroAnim(host, d) {
+  const k = r3d(d);
+  return k && !VIEW_2D ? animate3d(host, k, d.name) : animate(host, d, hlFor(d, MUSCLES));
+}
 const exHref = (id, fid) => `#/ex/${id}${fid ? '/' + fid : ''}`;
 const musclesOf = ms => ms.map(m => MUSCLES[m].name).join(' · ');
 const LEVEL_NAME = ['Beginner', 'Intermediate', 'Advanced'];
@@ -183,7 +228,8 @@ function basisNote() {
 function recHTML(ex, last) {
   const r = ex.rec;
   const target = ex.reps.split('×').pop().trim();
-  const lastRow = last ? `<div class="rec-row small"><span class="muted">Last time · ${fmtDate(last.date)}</span><span>${last.sets.map(fmtSet).join(', ')}</span></div>` : '';
+  const lastRow = last ? `<div class="rec-row small"><span class="muted">Last time · ${fmtDate(last.date)}</span><span>${last.sets.map(setFmt(ex)).join(', ')}</span></div>` : '';
+  if (r.cardio) return `<div class="rec-big">${target}</div><p class="muted small">${r.note}</p>${lastRow}`;
   if (r.bw) return `<div class="rec-big">Bodyweight</div><p class="muted small">Target: ${ex.reps}. ${r.note}</p>${lastRow}`;
   if (r.band) return `<div class="rec-big">${bandRec()}</div><p class="muted small">Target: ${ex.reps}. Pick a band that makes the last 3–4 reps hard.</p>${lastRow}`;
   const base = recWeight(ex);
@@ -211,9 +257,11 @@ function chartSVG(pts, fmt = disp) {
 function historyHTML(ex) {
   const h = history(ex.id);
   if (!h.length) return `<p class="muted small">Nothing logged yet. Add this exercise to a workout and log your weights. Your progress shows up here.</p>`;
-  const pts = h.filter(x => x.top > 0).slice(-12).map(x => ({ y: x.top }));
-  return (pts.length > 1 ? `<div class="small muted">Top weight per session (${unit()})</div>${chartSVG(pts)}` : '') +
-    `<div class="hist-list">${h.slice(-8).reverse().map(x => `<a class="hist-item" href="#/day/${x.date}"><span class="muted">${fmtDate(x.date)}${ex.focus ? `<br><span class="ftag">${esc(focusLabel(ex, x.focus))}</span>` : ''}</span><span>${x.sets.map(fmtSet).join(', ')}</span></a>`).join('')}</div>`;
+  const cardio = ex.rec.cardio;
+  const pts = cardio ? h.map(x => ({ y: x.sets.reduce((n, z) => n + (z.r || 0), 0) })).filter(p => p.y > 0).slice(-12)
+    : h.filter(x => x.top > 0).slice(-12).map(x => ({ y: x.top }));
+  return (pts.length > 1 ? `<div class="small muted">${cardio ? 'Minutes per session' : `Top weight per session (${unit()})`}</div>${chartSVG(pts, cardio ? v => `${Math.round(v)}` : undefined)}` : '') +
+    `<div class="hist-list">${h.slice(-8).reverse().map(x => `<a class="hist-item" href="#/day/${x.date}"><span class="muted">${fmtDate(x.date)}${ex.focus ? `<br><span class="ftag">${esc(focusLabel(ex, x.focus))}</span>` : ''}</span><span>${x.sets.map(setFmt(ex)).join(', ')}</span></a>`).join('')}</div>`;
 }
 function focusSection(ex, fid) {
   const list = focusList(ex);
@@ -244,14 +292,14 @@ function exerciseView(id, fid = '') {
   setTop(ex.name, { back: true });
   const last = lastPerf(id, '9999-12-31', ex.focus ? fid : undefined);
   const dodont = ex.fig.bad && !fid ? `<div class="dodont">
-      <figure class="ok"><div class="fig-box">${thumb(ex, ex.fig.bad.from === 's' ? 's' : 'e')}</div><figcaption><b>✓</b> Correct</figcaption></figure>
+      <figure class="ok"><div class="fig-box">${thumb(ex, ex.fig.bad.from === 's' ? 's' : 'e', true)}</div><figcaption><b>✓</b> Correct</figcaption></figure>
       <figure class="no"><div class="fig-box">${thumb(ex, 'bad')}</div><figcaption><b>✕</b> ${ex.fig.bad.txt}</figcaption></figure></div>` : '';
   view.innerHTML = `
     <div class="hero"><div class="fig-box" id="anim"></div>
       <div class="hero-ctl">
         <button class="play" data-act="anim-toggle" aria-label="Pause">${ICON.pause}</button>
         <div class="seg" id="anim-seg"><button data-act="anim-show" data-k="0">Start</button><button data-act="anim-show" data-k="1">End</button></div>
-      </div></div>
+      </div>${r3d(d) ? `<div class="seg view-seg"><button class="${VIEW_2D ? '' : 'on'}" data-act="view-mode" data-v="3d">3D</button><button class="${VIEW_2D ? 'on' : ''}" data-act="view-mode" data-v="2d">Drawing</button></div>` : ''}</div>
     <div class="ex-head"><h1>${ex.name}</h1>
       <div>${fid ? `<span class="tag lvl">${esc(focusLabel(ex, fid))} focus</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">Difficulty: ${ex.level}${db.levels?.[ex.id] ? ' (yours)' : ''} ✎</button><span class="tag">${ex.reps}</span></div></div>
     ${levelNotice(ex, fid)}
@@ -266,7 +314,7 @@ function exerciseView(id, fid = '') {
     <section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>
     <div class="cta"><button class="btn primary" data-act="add-ex" data-id="${id}" data-focus="${fid}">${ICON.plus} Add to a workout</button></div>`;
   document.body.classList.add('has-cta');
-  anim = animate($('#anim'), d, hlFor(d, MUSCLES));
+  anim = heroAnim($('#anim'), d);
 }
 
 // ---------- calendar ----------
@@ -320,6 +368,7 @@ function itemDefaults(date, it) {
   const prev = last ? lastPerf(it.ex, last.date, fo) : null;
   const sg = suggest(ex, last, it.reps, prev);
   const [lo] = parseReps(it.reps);
+  if (ex.rec.cardio) return { ex, last, sg: {}, bw: false, cardio: true, w: last?.sets[0]?.w ?? null, r: last?.sets[0]?.r ?? lo ?? null };
   const bw = ex.rec.bw || ex.rec.band;
   // pre-fill with the weight used last time; the starting estimate only when there is no history
   const w = sg.last != null ? sg.last : sg.kg != null ? sg.kg : bw ? 0 : null;
@@ -328,9 +377,11 @@ function itemDefaults(date, it) {
 const same = arr => arr.every(v => v === arr[0]);
 function itemHTML(date, it, idx) {
   if (!EX[it.ex]) return '';
-  const { ex, last, sg, bw, w: defW, r: defR } = itemDefaults(date, it);
+  const { ex, last, sg, bw, w: defW, r: defR, cardio } = itemDefaults(date, it);
   const d = withFocus(ex, it.focus);
-  const timed = isTimed(it.reps) || isTimed(ex.reps);
+  const timed = !cardio && (isTimed(it.reps) || isTimed(ex.reps));
+  const fmtS = setFmt(ex);
+  const wLbl = cardio ? 'Distance' : 'Weight', rLbl = cardio ? 'Minutes' : timed ? 'Seconds' : 'Reps';
   const curW = it.sets.map(s => s.w ?? defW), curR = it.sets.map(s => s.r ?? defR);
   // One row for all sets; the individual sets show only when expanded with +, or by themselves
   // when they no longer share the same values or only some of them are done.
@@ -338,19 +389,20 @@ function itemHTML(date, it, idx) {
   const open = OPEN_SETS.has(`${date}|${idx}`) || !same(curW) || !same(curR) || (nDone > 0 && nDone < n);
   const allRow = `<div class="set-row all ${nDone === n ? 'done' : ''}">
       <button class="exp" data-act="toggle-sets" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} individual sets">${open ? '−' : '+'}</button>
-      <span class="lbl">${n} set${n > 1 ? 's' : ''}${last ? `<small>last ${fmtSet(last.sets[0])}</small>` : ''}</span>
-      <input data-f="aw" type="number" inputmode="decimal" step="any" min="0" value="${same(curW) ? disp(curW[0]) : ''}" placeholder="${same(curW) ? '' : 'mixed'}" aria-label="Weight for all sets">
-      <input data-f="ar" type="number" inputmode="numeric" min="0" value="${same(curR) && curR[0] != null ? curR[0] : ''}" placeholder="${same(curR) ? '' : 'mixed'}" aria-label="${timed ? 'Seconds' : 'Reps'} for all sets">
+      <span class="lbl">${n} set${n > 1 ? 's' : ''}${last ? `<small>last ${fmtS(last.sets[0])}</small>` : ''}</span>
+      <input data-f="aw" type="number" inputmode="decimal" step="any" min="0" value="${same(curW) ? disp(curW[0]) : ''}" placeholder="${same(curW) ? (cardio ? distUnit() : '') : 'mixed'}" aria-label="${wLbl} for all sets">
+      <input data-f="ar" type="number" inputmode="numeric" min="0" value="${same(curR) && curR[0] != null ? curR[0] : ''}" placeholder="${same(curR) ? (cardio ? 'min' : '') : 'mixed'}" aria-label="${rLbl} for all sets">
       <button class="chk" data-act="all-done" aria-label="Mark all sets done">${ICON.check}</button></div>`;
   const rows = !open ? '' : it.sets.map((s, i) => {
     const ls = last?.sets[i];
     return `<div class="set-row ${s.done ? 'done' : ''}" data-i="${i}">
-      <span class="n">${i + 1}</span><span class="last">${ls ? fmtSet(ls) : '—'}</span>
-      <input data-f="w" class="${s.w == null ? 'dflt' : ''}" type="number" inputmode="decimal" step="any" min="0" value="${disp(curW[i])}" aria-label="Weight set ${i + 1}">
-      <input data-f="r" class="${s.r == null ? 'dflt' : ''}" type="number" inputmode="numeric" min="0" value="${curR[i] ?? ''}" aria-label="${timed ? 'Seconds' : 'Reps'} set ${i + 1}">
+      <span class="n">${i + 1}</span><span class="last">${ls ? fmtS(ls) : '—'}</span>
+      <input data-f="w" class="${s.w == null ? 'dflt' : ''}" type="number" inputmode="decimal" step="any" min="0" value="${disp(curW[i])}" aria-label="${wLbl} set ${i + 1}">
+      <input data-f="r" class="${s.r == null ? 'dflt' : ''}" type="number" inputmode="numeric" min="0" value="${curR[i] ?? ''}" aria-label="${rLbl} set ${i + 1}">
       <button class="chk" data-act="set-done" aria-label="Mark set ${i + 1} done">${ICON.check}</button></div>`;
   }).join('');
-  const sugLine = bw ? (ex.rec.band ? `Suggested: ${bandRec()}` : 'Bodyweight. Log any added weight.')
+  const sugLine = cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}. Go a little longer or a little further.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
+    : bw ? (ex.rec.band ? `Suggested: ${bandRec()}` : 'Bodyweight. Log any added weight.')
     : sg.up && nDone < n ? `<span class="up-sug">↑ Ready to increase to <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
     : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). Goal: ${sg.why}.`
     : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>` : '';
@@ -359,10 +411,10 @@ function itemHTML(date, it, idx) {
   return `<div class="item ${n && nDone === n ? 'complete' : ''}" data-idx="${idx}">
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${levelBadge(ex.id)}${focusSel}
-        <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${last ? ` · Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtSet).join(', ')}</b>` : ' · First time'}</div>
+        <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${last ? ` · Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
         ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
-        ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">⚙ Machine setup</button>` : ''}</div></div>
-    <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${bw ? '+' : ''}${unit()}</span><span style="text-align:center">${timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
+        ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">⚙ ${cardio ? 'Machine setup' : 'Machine setup'}</button>` : ''}</div></div>
+    <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     <div class="item-foot">
       <button class="btn sm" data-act="add-set">${small(ICON.plus, 15)} Set</button>
       <button class="btn sm" data-act="rm-set">− Set</button>
@@ -385,7 +437,7 @@ function dayView(date) {
   if (!s || !s.items.length) {
     view.innerHTML = `${nav}<div class="empty">${ICON.cal}<p>No workout on this day yet.</p></div>
       <button class="opt" data-act="load-plan"><div><b>Load a plan</b><span>For example Glutes & Quads Day, Push Day, or one of yours</span></div></button>
-      <button class="opt" data-act="gen-for-day"><div><b>Create a plan for me</b><span>Pick muscle groups and 4, 6, 8 or 10 exercises</span></div></button>
+      <button class="opt" data-act="gen-for-day"><div><b>Create a plan for me</b><span>Pick muscle groups, 4 to 20 exercises and optional cardio</span></div></button>
       <button class="opt" data-act="pick-ex"><div><b>Build a custom workout</b><span>Pick exercises from the library</span></div></button>`;
     return;
   }
@@ -393,6 +445,7 @@ function dayView(date) {
   view.innerHTML = `${nav}
     ${s.done ? `<div class="done-banner"><span>✓ Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
     <input class="name-in" id="day-name" value="${esc(s.name)}" aria-label="Workout name">
+    ${timeHTML(s.items, 'day')}
     <p class="note" style="margin:-4px 0 10px">Weights and reps are pre-filled with the suggestion or last time's numbers. Change them if needed and tap ✓. Tap + to edit set by set.</p>
     ${routineHTML(date, s, 'warmup')}
     <div id="items" data-sort="day">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
@@ -441,15 +494,17 @@ function checkComplete() {
 
 // ---------- celebration ----------
 function celebrate(s) {
-  const sets = s.items.reduce((n, it) => n + it.sets.filter(x => x.done).length, 0);
-  const vol = s.items.reduce((n, it) => n + it.sets.filter(x => x.done).reduce((m, x) => m + (x.w || 0) * (x.r || 0), 0), 0);
-  const ups = s.items.filter(it => { const last = lastPerf(it.ex, curDate, EX[it.ex]?.focus ? it.focus || '' : undefined); const top = Math.max(0, ...it.sets.map(x => x.w || 0)); return last && top > Math.max(0, ...last.sets.map(x => x.w || 0)); }).length;
+  const sets = s.items.filter(it => !isCardio(it.ex)).reduce((n, it) => n + it.sets.filter(x => x.done).length, 0);
+  const lifts = s.items.filter(it => !isCardio(it.ex));
+  const vol = lifts.reduce((n, it) => n + it.sets.filter(x => x.done).reduce((m, x) => m + (x.w || 0) * (x.r || 0), 0), 0);
+  const cmin = s.items.filter(it => isCardio(it.ex)).reduce((n, it) => n + it.sets.filter(x => x.done).reduce((m, x) => m + (x.r || 0), 0), 0);
+  const ups = lifts.filter(it => { const last = lastPerf(it.ex, curDate, EX[it.ex]?.focus ? it.focus || '' : undefined); const top = Math.max(0, ...it.sets.map(x => x.w || 0)); return last && top > Math.max(0, ...last.sets.map(x => x.w || 0)); }).length;
   const EMO = ['🎉', '💪', '🔥', '🏆', '⭐', '🥳', '👏', '✨'];
   const wrap = document.createElement('div');
   wrap.className = 'celebrate';
   wrap.innerHTML = Array.from({ length: 34 }, () => `<span style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 0.9).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;font-size:${22 + Math.random() * 22 | 0}px">${EMO[Math.random() * EMO.length | 0]}</span>`).join('') +
     `<div class="cele-card"><div class="cele-big">🏆</div><b>Workout complete!</b>
-      <span>${sets} sets${vol ? ` · ${disp(vol)} ${unit()} lifted` : ''}${ups ? ` · 💪 heavier than last time on ${ups} exercise${ups > 1 ? 's' : ''}` : ''}</span>
+      <span>${sets} sets${vol ? ` · ${disp(vol)} ${unit()} lifted` : ''}${cmin ? ` · ${cmin} min cardio` : ''}${ups ? ` · 💪 heavier than last time on ${ups} exercise${ups > 1 ? 's' : ''}` : ''}</span>
       <button class="btn primary">Nice!</button></div>`;
   document.body.append(wrap);
   navigator.vibrate?.([40, 60, 40]);
@@ -541,7 +596,7 @@ function checkSheet(ctx) {
     const draw = () => {
       r = evaluate(ctx.get(), userLevel());
       const fixable = r.findings.filter(f => f.action).length;
-      body.innerHTML = `${scoreHTML(r, `${ctx.title} · ${r.sets || 0} sets · about ${r.minutes} min`)}
+      body.innerHTML = `${scoreHTML(r, `${ctx.title} · ${r.sets || 0} sets · about ${r.minutes}`)}
         <p class="note">Checks the order of the exercises, balance between muscles, overlap, lower-back load, length and your level. Suggestions only change the ${ctx.what} if you tap them.</p>
         ${findingsHTML(r.findings)}
         ${fixable > 1 ? '<button class="btn block" data-s="all">Apply all suggestions</button>' : ''}`;
@@ -658,7 +713,7 @@ function planLevel(t) {
 function planCard(t) {
   const ex = t.items.slice(0, 4).map(i => EX[i.ex] && withFocus(EX[i.ex], i.focus)).filter(Boolean);
   return `<a class="plan" href="#/plan/${t.id}"><div class="thumbs">${ex.map(e => `<div class="fig-box">${thumb(e)}</div>`).join('')}</div>
-    <div class="t"><b>${esc(t.name)}</b><span>${t.items.length} exercises · ${planLevel(t)}${t.desc ? ' · ' + esc(t.desc) : ''}</span></div>${ICON.next.replace('<svg', '<svg width="18" height="18" style="color:var(--dim);flex:none"')}</a>`;
+    <div class="t"><b>${esc(t.name)}</b><span>${t.items.length} exercises · ⏱ ${(tt => fmtRange(tt.lo, tt.hi))(workoutTime(t.items))} · ${planLevel(t)}${t.desc ? ' · ' + esc(t.desc) : ''}</span></div>${ICON.next.replace('<svg', '<svg width="18" height="18" style="color:var(--dim);flex:none"')}</a>`;
 }
 function plansView() {
   setTop('Plans');
@@ -697,10 +752,11 @@ function planView(id) {
   curPlanId = id;
   if (t.builtin) {
     const items = tplItems(t);
-    const sizes = [...new Set([4, 6, 8, 10, t.items.length])].sort((a, b) => a - b);
+    const sizes = [...new Set([...PLAN_SIZES, t.items.length])].sort((a, b) => a - b);
     setTop(t.name, { back: '#/plans' });
     view.innerHTML = `<p class="muted" style="margin-top:0">${esc(t.desc)}</p>
-      <div class="toolbar"><span class="small muted">Exercises</span><div class="seg">${sizes.map(n => `<button data-act="tpl-size" data-v="${n}" class="${items.length === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      <div class="toolbar"><span class="small muted">Exercises</span><div class="seg seg-wrap">${sizes.map(n => `<button data-act="tpl-size" data-v="${n}" class="${items.length === n ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      ${timeHTML(items)}
       <div data-sort="tpl">${items.map((it, i) => planItemRow(it, i, 'tpl')).join('')}</div>
       ${routinePreview(items)}
       <p class="note">Drag ${small(ICON.grip, 13)} to change the order, or tap ${small(ICON.swap, 13)} to swap an exercise for one that works the same muscles. Either one saves the plan as your own.</p>
@@ -712,6 +768,7 @@ function planView(id) {
   setTop('Edit plan', { back: '#/plans' });
   view.innerHTML = `
     <div class="field"><label for="plan-name">Plan name</label><input id="plan-name" data-plan="${t.id}" value="${esc(t.name)}"></div>
+    ${timeHTML(t.items)}
     <div id="plan-items" data-sort="plan">${t.items.map((it, i) => planItemRow(it, i, 'plan')).join('') || `<div class="empty small">No exercises yet.</div>`}</div>
     ${t.items.length ? `<button class="btn block check-btn" data-act="plan-check">${small(ICON.spark)} Check this plan</button>` : ''}
     ${routinePreview(t.items)}
@@ -722,18 +779,29 @@ function planView(id) {
 
 // ---------- plan generator ----------
 const ALL_EQ = Object.keys(EQUIP);
-const GEN = { groups: [], n: 6, equip: [...ALL_EQ], seed: 1, items: null, name: '', forDate: null };
+const GEN = { groups: [], n: 6, equip: [...ALL_EQ], seed: 1, items: null, name: '', forDate: null, cardio: '' };
+// optional cardio block: where it goes and for how long
+const CARDIO_OPTS = [['', 'None'], ['start-10', '10 min to start'], ['end-20', '20 min at the end'], ['end-30', '30 min at the end']];
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 const genName = () => `${GEN.groups.map(g => GROUPS.find(x => x.id === g).name).join(' & ')} (${GEN.n})`;
 function regen() {
-  GEN.items = GEN.groups.length ? generate({ groups: GEN.groups, n: GEN.n, equip: GEN.equip.length === ALL_EQ.length ? null : GEN.equip, seed: GEN.seed, maxLevel: userLevel() }) : null;
+  const equip = GEN.equip.length === ALL_EQ.length ? null : GEN.equip;
+  GEN.items = GEN.groups.length ? generate({ groups: GEN.groups, n: GEN.n, equip, seed: GEN.seed, maxLevel: userLevel() }) : null;
+  if (GEN.items && GEN.cardio) {
+    const [where, min] = GEN.cardio.split('-');
+    const c = cardioItem(Number(min), equip, GEN.seed);
+    if (c) where === 'start' ? GEN.items.unshift(c) : GEN.items.push(c);
+  }
 }
 function genOut() {
   if (!GEN.groups.length) return `<div class="empty small">Pick at least one muscle group above.</div>`;
   if (!GEN.items) regen();
   if (!GEN.items.length) return `<div class="empty small">No exercises match that equipment.</div>`;
-  return `<div class="group-title"><h2>Your plan</h2><span>${GEN.items.length} exercises</span></div>
-    ${GEN.items.length < GEN.n ? `<p class="note">Only ${GEN.items.length} different exercises match these groups and equipment.</p>` : ''}
+  const nLift = GEN.items.filter(i => !isCardio(i.ex)).length;
+  return `<div class="group-title"><h2>Your plan</h2><span>${nLift} exercises${nLift < GEN.items.length ? ' + cardio' : ''}</span></div>
+    ${timeHTML(GEN.items)}
+    ${GEN.cardio && nLift === GEN.items.length ? `<p class="note">No cardio machine in the equipment you picked. Add “Cardio” in step 3.</p>` : ''}
+    ${nLift < GEN.n ? `<p class="note">Only ${nLift} different exercises match these groups and equipment.</p>` : ''}
     <div data-sort="gen">${GEN.items.map((it, i) => planItemRow(it, i, 'gen')).join('')}</div>
     <div class="btn-row" style="display:grid;grid-template-columns:1fr 1fr"><button class="btn" data-act="gen-add">${small(ICON.plus)} Add exercise</button>
     <button class="btn" data-act="gen-shuffle">Shuffle</button></div>
@@ -750,7 +818,9 @@ function genView() {
       <div class="small muted" style="margin:10px 0 6px">or choose groups one by one</div>
       <div class="chips wrap">${GROUPS.map(g => chip('gen-group', g.id, g.name, GEN.groups.includes(g.id))).join('')}</div></section>
     <section class="sec"><h2>2 · Number of exercises</h2>
-      <div class="seg">${[4, 6, 8, 10].map(n => `<button data-act="gen-n" data-v="${n}" class="${GEN.n === n ? 'on' : ''}">${n}</button>`).join('')}</div></section>
+      <div class="seg seg-wrap">${PLAN_SIZES.map(n => `<button data-act="gen-n" data-v="${n}" class="${GEN.n === n ? 'on' : ''}">${n}</button>`).join('')}</div>
+      <div class="small muted" style="margin:12px 0 6px">Cardio</div>
+      <div class="chips wrap">${CARDIO_OPTS.map(([v, l]) => chip('gen-cardio', v, l, GEN.cardio === v)).join('')}</div></section>
     <section class="sec"><h2>3 · Equipment you have</h2>
       <div class="chips wrap">${chip('gen-eq', 'all', 'Everything', GEN.equip.length === ALL_EQ.length)}${Object.entries(EQUIP).map(([k, v]) => chip('gen-eq', k, v, GEN.equip.length !== ALL_EQ.length && GEN.equip.includes(k))).join('')}</div></section>
     <div id="gen-out">${genOut()}</div>`;
@@ -786,6 +856,7 @@ function statsView() {
   view.innerHTML = head + `
     <div class="tiles tiles3">${tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
 
+    ${S.cardio.sessions ? `<section class="sec"><h2>Cardio</h2><div class="tiles tiles3">${[['Sessions', S.cardio.sessions], ['Minutes', S.cardio.minutes], [distUnit(), S.cardio.dist ? disp(S.cardio.dist) : '—']].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div></section>` : ''}
     <section class="sec"><h2>Workouts per week</h2>
       <div class="week-bars">${S.perWeek.map((w, i) => `<div class="wb ${i === S.perWeek.length - 1 ? 'now' : ''}"><span style="height:${(w.n / maxWeek) * 100}%"></span><b>${w.n || ''}</b><i>${parseISO(w.week).getDate()}/${parseISO(w.week).getMonth() + 1}</i></div>`).join('')}</div>
       <div class="small muted" style="margin-top:6px">Last 12 weeks (week starting date).</div></section>
@@ -1053,6 +1124,15 @@ const ACT = {
     if (anim.playing) { anim.pause(); b.innerHTML = ICON.play; b.setAttribute('aria-label', 'Play'); }
     else { anim.play(); b.innerHTML = ICON.pause; b.setAttribute('aria-label', 'Pause'); $('#anim-seg').querySelectorAll('button').forEach(x => x.classList.remove('on')); }
   },
+  'view-mode'(b) {
+    VIEW_2D = b.dataset.v === '2d';
+    anim?.stop();
+    const [, , id, fid] = location.hash.split('/');
+    anim = heroAnim($('#anim'), withFocus(EX[id], fid || ''));
+    b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    const p = $('.play'); p.innerHTML = ICON.pause; p.setAttribute('aria-label', 'Pause');
+    $('#anim-seg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
+  },
   'anim-show'(b) {
     anim?.show(Number(b.dataset.k));
     const p = $('.play'); p.innerHTML = ICON.play; p.setAttribute('aria-label', 'Play');
@@ -1285,6 +1365,7 @@ const ACT = {
     genChanged();
   },
   'gen-n'(b) { GEN.n = Number(b.dataset.v); genChanged(); },
+  'gen-cardio'(b) { GEN.cardio = b.dataset.v; genChanged(); },
   'gen-eq'(b) {
     const k = b.dataset.v;
     if (k === 'all') GEN.equip = [...ALL_EQ];

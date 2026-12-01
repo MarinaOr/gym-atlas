@@ -52,7 +52,7 @@ for (const g of GROUPS) for (const m of g.muscles) MUSCLES[m].group = g.id;
 export const EQUIP = {
   barbell: 'Barbell', dumbbell: 'Dumbbells', kettlebell: 'Kettlebell', machine: 'Machine',
   cable: 'Cable', bodyweight: 'Bodyweight / floor', bench: 'Bench', band: 'Band',
-  bar: 'Pull-up / dip bar', box: 'Box / step',
+  bar: 'Pull-up / dip bar', box: 'Box / step', cardio: 'Cardio',
 };
 
 const STAND = { P: [110, 80], t: -90, A1: [114, 158], A2: [110, 158], W1: ['S', 3, 53] };
@@ -416,12 +416,7 @@ export const EXERCISES = [
     fig: {
       s: { P: [74, 132], t: -136, h: 12, A1: [106, 96], A2: [102, 98], ft1: -60, ft2: -60, W1: ['P', 10, -2] },
       e: { A1: [130, 78], A2: [126, 80] },
-      props: [
-        { k: 'line', a: [136, 116], b: [214, 54], w: 5 }, { k: 'line', a: [70, 142], b: [70, 164], w: 5 },
-        { k: 'line', a: [70, 160], b: [176, 160], w: 4 }, { k: 'line', a: [176, 160], b: [196, 70], w: 4 },
-        { k: 'pad', a: ['P', -4, -13, 'l'], b: ['N', 2, -13, 'l'], w: 8 },
-        { k: 'pad', a: ['A1', -6, -14], b: ['A1', 14, 6], w: 6, z: 'f' },
-      ],
+      props: legPressProps([-6, -14], [14, 6], [106, 96]),
     },
   },
   {
@@ -949,6 +944,93 @@ export const EXERCISES = [
     },
   },
   {
+    id: 'chin-up', name: 'Chin-Up', eq: ['bar', 'bodyweight'], level: 'Intermediate',
+    pri: ['lats', 'biceps'], sec: ['brachialis', 'traps_mid', 'delt_rear', 'forearms'], reps: '3 × 5–10',
+    rec: { bw: true, note: 'Usually a little easier than a pull-up because the biceps help more. Use a band or the assisted machine to make it easier.' },
+    steps: [
+      'Hang from the bar with hands shoulder-width apart, palms facing you.',
+      'Pull your shoulder blades down and back to start.',
+      'Pull your elbows down to your sides until your chin is over the bar.',
+      'Lower all the way to straight arms under control.',
+    ],
+    avoid: [
+      'Kicking or swinging to get up.',
+      'Stopping halfway down instead of reaching straight arms.',
+      'Shrugging your shoulders up to your ears at the top.',
+    ],
+    fig: {
+      vb: [0, -56, 240, 236],
+      s: { P: [114, 72], t: -88, h: -6, A1: [100, 140], A2: [102, 140], ft1: 100, ft2: 100, W1: [118, -24] },
+      e: { P: [112, 26], t: -84, h: -8, A1: [98, 94], A2: [100, 94] },
+      props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
+    },
+  },
+  {
+    id: 'negative-pull-up', name: 'Negative Pull-Up', eq: ['bar', 'bodyweight'], level: 'Beginner',
+    pri: ['lats'], sec: ['biceps', 'traps_mid', 'delt_rear', 'forearms'], reps: '3 × 3–6',
+    rec: { bw: true, note: 'The best way to build up to your first pull-up. Take 3–5 seconds to lower.' },
+    steps: [
+      'Use a box or bench to get your chin over the bar, hands slightly wider than shoulders.',
+      'Hold the top position for a moment with your shoulders down.',
+      'Lower yourself slowly, taking 3–5 seconds, until your arms are straight.',
+      'Step back up and repeat.',
+    ],
+    avoid: [
+      'Dropping fast at the bottom. Control the whole way.',
+      'Jumping up so hard that you swing.',
+      'Letting your shoulders shrug up as you hang.',
+    ],
+    fig: {
+      vb: [0, -56, 240, 236],
+      s: { P: [112, 28], t: -82, h: -10, A1: [96, 96], A2: [98, 96], ft1: 100, ft2: 100, W1: [118, -24] },
+      e: { P: [114, 72], t: -88, h: -6, A1: [100, 140], A2: [102, 140] },
+      props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
+    },
+  },
+  {
+    id: 'scapular-pull-up', name: 'Scapular Pull-Up', eq: ['bar', 'bodyweight'], level: 'Beginner',
+    pri: ['lats', 'traps_mid'], sec: ['traps_upper', 'forearms'], reps: '3 × 8–12',
+    rec: { bw: true, note: 'A small movement that teaches the start of every pull-up and strengthens the shoulder blades.' },
+    steps: [
+      'Hang from the bar with straight arms, hands slightly wider than shoulders.',
+      'Without bending your elbows, pull your shoulder blades down and back. Your body rises a few centimetres.',
+      'Hold for a second, chest up.',
+      'Slowly let your shoulders rise back up to a full hang.',
+    ],
+    avoid: [
+      'Bending the elbows. This is a shoulder-blade movement only.',
+      'Swinging the legs to create the lift.',
+    ],
+    fig: {
+      vb: [0, -56, 240, 236],
+      s: { P: [114, 78], t: -88, h: -8, A1: [100, 146], A2: [102, 146], ft1: 100, ft2: 100, W1: [118, -24], shr: 4 },
+      e: { P: [114, 72], t: -85, h: -4, A1: [100, 140], A2: [102, 140], shr: -2 },
+      props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
+    },
+  },
+  {
+    id: 'dead-hang', name: 'Dead Hang', eq: ['bar', 'bodyweight'], level: 'Beginner',
+    pri: ['forearms', 'lats'], sec: ['traps_mid', 'abs_upper'], reps: '3 × 20–45 s',
+    rec: { bw: true, note: 'Builds grip strength and stretches the lats and shoulders. Add seconds before adding weight.' },
+    steps: [
+      'Grab the bar with hands slightly wider than shoulders and let your body hang.',
+      'Keep a slight tension in the shoulders so they do not sag fully to your ears.',
+      'Keep your legs still and breathe slowly.',
+      'Hold for the time, then step down.',
+    ],
+    avoid: [
+      'Swinging or kicking.',
+      'Dropping off the bar. Step down onto a box or bench.',
+      'Hanging with completely loose shoulders if they hurt.',
+    ],
+    fig: {
+      vb: [0, -56, 240, 236],
+      s: { P: [114, 74], t: -89, h: -6, A1: [102, 142], A2: [104, 142], ft1: 100, ft2: 100, W1: [118, -24], shr: 0.6 },
+      e: { P: [114, 71], t: -88, h: -4, A1: [102, 139], A2: [104, 139], shr: 0.2 },
+      props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
+    },
+  },
+  {
     id: 'lat-pulldown', name: 'Lat Pulldown', eq: ['machine', 'cable'], level: 'Beginner',
     pri: ['lats'], sec: ['biceps', 'traps_mid', 'delt_rear'], reps: '3 × 8–12',
     rec: { std: [0.4, 0.7, 1.0], per: 'stack' },
@@ -1465,6 +1547,72 @@ export const EXERCISES = [
       vb: [0, -40, 240, 220],
       s: { P: [112, 72], t: -88, h: -4, A1: [114, 150], A2: [112, 150], ft1: 80, ft2: 80, W1: [114, -24] },
       e: { P: [108, 72], t: -94, A1: [188, 70], A2: [186, 72], ft1: -60, ft2: -60 },
+      props: [{ k: 'line', a: [114, -24], b: [114, -40], w: 3 }, { k: 'circ', at: [114, -24], r: 4.5, c: 'p2' }],
+    },
+  },
+  {
+    id: 'hanging-knee-raise', name: 'Hanging Knee Raise', eq: ['bar'], level: 'Intermediate',
+    pri: ['abs_lower', 'hip_flexors'], sec: ['abs_upper', 'obliques', 'forearms'], reps: '3 × 10–15',
+    rec: { bw: true, note: 'The easier version of the hanging leg raise. Straighten your legs more to make it harder.' },
+    steps: [
+      'Hang from a pull-up bar with straight arms and your shoulders pulled down.',
+      'Brace your core so your body stays still.',
+      'Bring your knees up toward your chest and curl your pelvis up at the top.',
+      'Lower slowly until your legs are straight again.',
+    ],
+    avoid: [
+      'Swinging and using momentum.',
+      'Stopping with the knees at hip height. Curl the pelvis to work the abs.',
+      'Dropping the legs fast.',
+    ],
+    fig: {
+      vb: [0, -40, 240, 220],
+      s: { P: [112, 72], t: -88, h: -4, A1: [114, 150], A2: [112, 150], ft1: 80, ft2: 80, W1: [114, -24] },
+      e: { P: [108, 68], t: -96, A1: [146, 104], A2: [144, 106], ft1: 30, ft2: 30 },
+      props: [{ k: 'line', a: [114, -24], b: [114, -40], w: 3 }, { k: 'circ', at: [114, -24], r: 4.5, c: 'p2' }],
+    },
+  },
+  {
+    id: 'hanging-oblique-raise', name: 'Hanging Oblique Knee Raise', eq: ['bar'], level: 'Intermediate',
+    pri: ['obliques', 'abs_lower'], sec: ['hip_flexors', 'abs_upper', 'forearms'], reps: '3 × 8–12 each side',
+    rec: { bw: true, note: 'Alternate sides, or do all reps on one side and then the other.' },
+    steps: [
+      'Hang from a pull-up bar with straight arms and your shoulders pulled down.',
+      'Bring your knees up and across toward one side, twisting your hips.',
+      'Squeeze the side of your waist at the top.',
+      'Lower slowly to the middle and repeat to the other side.',
+    ],
+    avoid: [
+      'Swinging the legs from side to side.',
+      'Twisting the shoulders instead of the hips.',
+    ],
+    fig: {
+      v: 'front',
+      vb: [0, -40, 240, 220],
+      s: { P: [120, 74], t: -90, A1: [114, 152], A2: [126, 152], W1: [100, -24], W2: [140, -24] },
+      e: { P: [116, 70], t: -82, A1: [150, 112], A2: [158, 118], kb1: -1, kb2: -1, ft1: 160, ft2: 160 },
+      props: [{ k: 'line', a: ['W1', -22, 0], b: ['W2', 22, 0], w: 3 }],
+    },
+  },
+  {
+    id: 'toes-to-bar', name: 'Toes-to-Bar', eq: ['bar'], level: 'Advanced',
+    pri: ['abs_lower', 'abs_upper'], sec: ['hip_flexors', 'lats', 'obliques', 'forearms'], reps: '3 × 5–10',
+    rec: { bw: true, note: 'Master the hanging leg raise first. Bend the knees a little if you cannot reach the bar yet.' },
+    steps: [
+      'Hang from the bar with straight arms, hands shoulder-width apart.',
+      'Press the bar slightly down with straight arms and lean your shoulders back a little.',
+      'Lift your legs and curl your hips until your toes touch the bar.',
+      'Lower your legs slowly in front of you, without swinging back.',
+    ],
+    avoid: [
+      'Big swings to throw the legs up.',
+      'Bending the knees a lot to make the reach shorter.',
+      'Letting the legs drop at the end of each rep.',
+    ],
+    fig: {
+      vb: [0, -56, 240, 236],
+      s: { P: [112, 72], t: -88, h: -4, A1: [114, 150], A2: [112, 150], ft1: 80, ft2: 80, W1: [114, -24] },
+      e: { P: [98, 54], t: -118, h: 6, A1: [124, -20], A2: [122, -18], ft1: -60, ft2: -60 },
       props: [{ k: 'line', a: [114, -24], b: [114, -40], w: 3 }, { k: 'circ', at: [114, -24], r: 4.5, c: 'p2' }],
     },
   },
@@ -2002,6 +2150,153 @@ export const EXERCISES = [
       props: [{ k: 'line', a: [16, 0], b: [16, 164], w: 6 }, { k: 'cable', from: [20, 8], to: 'W1' }, { k: 'handle', at: 'W1' }],
     },
   },
+  // ---------- cardio ----------
+  {
+    id: 'treadmill', name: 'Treadmill', eq: ['cardio'], level: 'Beginner',
+    pri: ['quad_vl', 'glute_max', 'calves_gastroc'], sec: ['hams_bf', 'hip_flexors', 'calves_soleus'], reps: '1 × 20–40 min',
+    rec: { bw: true, cardio: true, note: 'Walk briskly, walk uphill (incline 5–12%, great for the glutes) or run. Easy pace: you can talk in full sentences. Harder pace: only short sentences.' },
+    steps: [
+      'Stand on the side rails, start the belt slowly and step on.',
+      'Raise the speed (and incline, if you like) over the first 2–3 minutes.',
+      'Walk or run tall, landing under your hips, arms swinging naturally.',
+      'Slow down for the last 2–3 minutes before stopping.',
+    ],
+    avoid: [
+      'Holding on to the handrails while walking uphill. It takes the work away from your legs.',
+      'Long, reaching strides that land on the heel far in front of you.',
+      'Stepping off a moving belt.',
+    ],
+    fig: {
+      s: { P: [118, 82], t: -86, A1: [140, 156], A2: [100, 154], ft1: 0, ft2: 30, W1: ['S1', 14, 36], W2: ['S2', -10, 36] },
+      e: { A1: [100, 154], A2: [140, 156], ft1: 30, ft2: 0, W1: ['S1', -10, 36], W2: ['S2', 14, 36] },
+      props: [
+        { k: 'rect', x: 56, y: 156, w: 136, h: 8 },
+        { k: 'line', a: [186, 160], b: [192, 84], w: 5 }, { k: 'line', a: [192, 88], b: [162, 94], w: 3 },
+      ],
+    },
+  },
+  {
+    id: 'stationary-bike', name: 'Stationary Bike', eq: ['cardio'], level: 'Beginner',
+    pri: ['quad_vl', 'quad_rf'], sec: ['glute_max', 'hams_bf', 'calves_gastroc'], reps: '1 × 20–45 min',
+    rec: { bw: true, cardio: true, note: 'Gentle on the knees and back. Use a resistance where you can keep about 80–90 pedal turns per minute.' },
+    steps: [
+      'Set the seat so your knee stays slightly bent with the pedal at the bottom.',
+      'Hold the handlebar lightly and keep your back long.',
+      'Pedal smoothly in full circles, pushing down and pulling back.',
+      'Raise the resistance to make it harder, rather than pedalling frantically.',
+    ],
+    avoid: [
+      'A seat so low that your knees come up past your hips.',
+      'Rocking your hips from side to side (the seat is too high).',
+      'Leaning your whole weight on the handlebar.',
+    ],
+    fig: {
+      s: { P: [96, 84], t: -78, A1: [135, 132], A2: [109, 132], ft1: 0, ft2: 0, W1: [148, 68] },
+      e: { A1: [122, 145], A2: [122, 119], ft1: 10, ft2: -10 },
+      props: [
+        { k: 'pad', a: [84, 90], b: [106, 90], w: 6 }, { k: 'line', a: [98, 94], b: [104, 160], w: 5 },
+        { k: 'line', a: [70, 160], b: [172, 160], w: 5 }, { k: 'line', a: [154, 160], b: [148, 70], w: 5 },
+        { k: 'circ', at: [148, 68], r: 3 }, { k: 'circ', at: [154, 130], r: 14 }, { k: 'circ', at: [122, 132], r: 4 },
+      ],
+    },
+  },
+  {
+    id: 'elliptical', name: 'Elliptical Trainer', eq: ['cardio'], level: 'Beginner',
+    pri: ['quad_vl', 'glute_max'], sec: ['hams_bf', 'calves_gastroc', 'chest_mid', 'lats'], reps: '1 × 20–40 min',
+    rec: { bw: true, cardio: true, note: 'Low impact for the whole body. Push and pull the handles to use your arms too.' },
+    steps: [
+      'Step on the pedals while holding the fixed handles, then take the moving handles.',
+      'Stand tall with your weight over the middle of your feet.',
+      'Move in smooth ovals, pushing and pulling the handles in rhythm with your legs.',
+      'Raise the resistance or incline to make it harder.',
+    ],
+    avoid: [
+      'Leaning forward on the handles.',
+      'Standing on your toes the whole time. Keep your heels on the pedals.',
+      'Very low resistance at a very high speed.',
+    ],
+    fig: {
+      s: { P: [116, 72], t: -86, A1: [138, 146], A2: [98, 138], ft1: 0, ft2: 10, W1: [146, 58], W2: [132, 72] },
+      e: { A1: [98, 138], A2: [138, 146], ft1: 10, ft2: 0, W1: [132, 72], W2: [146, 58] },
+      props: [
+        { k: 'line', a: [66, 158], b: [180, 158], w: 6 }, { k: 'line', a: [174, 158], b: [166, 60], w: 5 },
+        { k: 'line', a: ['W1', 0, 0], b: [164, 104], w: 3 }, { k: 'line', a: ['W2', 0, 0], b: [164, 104], w: 3 },
+        { k: 'pad', a: ['A1', -8, 4], b: ['A1', 14, 4], w: 4 }, { k: 'pad', a: ['A2', -8, 4], b: ['A2', 14, 4], w: 4 },
+      ],
+    },
+  },
+  {
+    id: 'rowing-machine', name: 'Rowing Machine', eq: ['cardio'], level: 'Beginner',
+    pri: ['quad_vl', 'glute_max', 'lats'], sec: ['hams_bf', 'traps_mid', 'biceps', 'lower_back', 'delt_rear'], reps: '1 × 10–20 min',
+    rec: { bw: true, cardio: true, note: 'Works legs, back and arms together. Around 20–26 strokes per minute is a good steady pace.' },
+    steps: [
+      'Strap your feet in so the strap crosses the widest part of your foot.',
+      'Start at the front: shins vertical, arms straight, leaning slightly forward.',
+      'Push with your legs first, then lean back a little, then pull the handle to your lower ribs.',
+      'Return in reverse order: arms, then body, then bend the knees.',
+    ],
+    avoid: [
+      'Pulling with the arms before the legs have pushed.',
+      'Rounding your lower back at the front.',
+      'Bending the knees before the handle has passed them on the way back.',
+    ],
+    fig: {
+      s: { P: [86, 144], t: -68, A1: [126, 148], A2: [124, 150], ft1: -30, ft2: -30, W1: [152, 124] },
+      e: { P: [52, 144], t: -112, A1: [126, 148], A2: [124, 150], W1: ['S1', 26, 25] },
+      props: [
+        { k: 'line', a: [30, 156], b: [190, 156], w: 5 }, { k: 'pad', a: ['P', -10, 8], b: ['P', 10, 8], w: 6 },
+        { k: 'pad', a: [122, 134], b: [134, 156], w: 5 }, { k: 'circ', at: [176, 130], r: 14 },
+        { k: 'cable', from: [166, 128], to: 'W1' }, { k: 'line', a: [178, 144], b: [182, 164], w: 4 }, { k: 'line', a: [34, 156], b: [34, 164], w: 4 },
+      ],
+    },
+  },
+  {
+    id: 'stair-climber', name: 'Stair Climber', eq: ['cardio'], level: 'Intermediate',
+    pri: ['glute_max', 'quad_vl'], sec: ['hams_bf', 'calves_gastroc', 'calves_soleus'], reps: '1 × 10–20 min',
+    rec: { bw: true, cardio: true, note: 'Hard work for glutes and legs. Start slow; a speed where you do not need the handrails is the right one.' },
+    steps: [
+      'Hold the handrails lightly and start at a slow speed.',
+      'Place your whole foot on each step and push through the heel.',
+      'Stand tall with your hips under your shoulders.',
+      'Let go of the rails as soon as you feel steady.',
+    ],
+    avoid: [
+      'Leaning on the handrails and letting your arms carry you.',
+      'Only using your toes on the steps.',
+      'Hunching forward over the machine.',
+    ],
+    fig: {
+      vb: [0, -28, 240, 208],
+      s: { P: [110, 76], t: -84, A1: [128, 128], A2: [104, 150], ft1: 0, ft2: 0, W1: ['S1', 22, 38], W2: ['S2', 22, 38] },
+      e: { P: [120, 56], A1: [128, 128], A2: [152, 106] },
+      props: [
+        { k: 'rect', x: 96, y: 150, w: 30, h: 6 }, { k: 'rect', x: 120, y: 128, w: 30, h: 6 }, { k: 'rect', x: 144, y: 106, w: 30, h: 6 },
+        { k: 'line', a: [182, 164], b: [182, 46], w: 6 }, { k: 'line', a: [182, 76], b: [148, 74], w: 3 },
+      ],
+    },
+  },
+  {
+    id: 'jump-rope', name: 'Jump Rope', eq: ['cardio'], level: 'Intermediate',
+    pri: ['calves_gastroc', 'calves_soleus'], sec: ['quad_vl', 'delt_front', 'forearms'], reps: '1 × 5–10 min',
+    rec: { bw: true, cardio: true, note: 'Intense: break it into rounds, for example 30–60 seconds of jumping and 30 seconds of rest.' },
+    steps: [
+      'Hold the handles at hip height, elbows close to your sides.',
+      'Turn the rope with your wrists, not your whole arms.',
+      'Jump just high enough to clear the rope (2–3 cm), landing softly on the balls of your feet.',
+      'Keep a steady rhythm and breathe.',
+    ],
+    avoid: [
+      'Jumping high and landing on flat feet.',
+      'Swinging the rope with big arm circles.',
+      'Bending the knees a lot on every jump.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [120, 82], t: -90, A1: [112, 158], A2: [128, 158], W1: ['S1', -16, 46], W2: ['S2', 16, 46] },
+      e: { P: [120, 74], A1: [112, 150], A2: [128, 150] },
+      props: [{ k: 'cable', from: [120, 164], to: 'W1' }, { k: 'cable', from: [120, 164], to: 'W2' }],
+    },
+  },
 ];
 
 export const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
@@ -2010,12 +2305,17 @@ export const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 // Same exercise, different setup: each option changes the muscles worked,
 // the illustrated position (s/e override the base poses) and the setup cues.
 const QUADS = ['quad_vl', 'quad_rf', 'quad_vm'];
-const legPressProps = (a, b) => [
-  { k: 'line', a: [136, 116], b: [214, 54], w: 5 }, { k: 'line', a: [70, 142], b: [70, 164], w: 5 },
-  { k: 'line', a: [70, 160], b: [176, 160], w: 4 }, { k: 'line', a: [176, 160], b: [196, 70], w: 4 },
-  { k: 'pad', a: ['P', -4, -13, 'l'], b: ['N', 2, -13, 'l'], w: 8 },
-  { k: 'pad', a: ['A1', ...a], b: ['A1', ...b], w: 6, z: 'f' },
-];
+// Leg press machine. a, b: footplate corners relative to the foot; foot: the foot's start position.
+// The sled rail runs through the footplate, in the direction the plate travels.
+function legPressProps(a, b, foot) {
+  const c = [foot[0] + (a[0] + b[0]) / 2, foot[1] + (a[1] + b[1]) / 2], at = k => [Math.round(c[0] + 0.8 * k), Math.round(c[1] - 0.6 * k)];
+  return [
+    { k: 'line', a: at(-6), b: at(110), w: 5 }, { k: 'line', a: [70, 142], b: [70, 164], w: 5 },
+    { k: 'line', a: [70, 160], b: [176, 160], w: 4 }, { k: 'line', a: [176, 160], b: at(95), w: 4 },
+    { k: 'pad', a: ['P', -4, -13, 'l'], b: ['N', 2, -13, 'l'], w: 8 },
+    { k: 'pad', a: ['A1', ...a], b: ['A1', ...b], w: 6, z: 'f' },
+  ];
+}
 const crossoverProps = y => [
   { k: 'line', a: [12, 0], b: [12, 164], w: 5 }, { k: 'line', a: [228, 0], b: [228, 164], w: 5 },
   { k: 'cable', from: [16, y], to: 'W1' }, { k: 'cable', from: [224, y], to: 'W2' },
@@ -2049,10 +2349,10 @@ const FOCUS = {
     options: [
       { id: 'quads', label: 'Quads (feet low)', pri: QUADS, sec: ['glute_max', 'adductors'],
         cues: ['Place your feet low on the platform, hip-width apart.', 'Let your knees travel forward past your toes as you lower.', 'Keep your heels down the whole time.'],
-        s: { A1: [108, 100], A2: [104, 102] }, e: { A1: [132, 82], A2: [128, 84] }, props: legPressProps([-13, -28], [8, -1]) },
+        s: { A1: [108, 100], A2: [104, 102] }, e: { A1: [132, 82], A2: [128, 84] }, props: legPressProps([-13, -28], [8, -1], [108, 100]) },
       { id: 'glutes', label: 'Glutes & hamstrings (feet high)', pri: ['glute_max', 'hams_st'], sec: ['quad_vl', 'adductors', 'hams_bf'],
         cues: ['Place your feet high on the platform, a bit wider than shoulders, toes slightly out.', 'Push through your heels.', 'Lower until your hips are just about to lift off the seat. Most of the glute work happens in that deep hip bend.'],
-        s: { A1: [100, 92], A2: [96, 94] }, e: { A1: [124, 74], A2: [120, 76] }, props: legPressProps([3, -7], [24, 19]) },
+        s: { A1: [100, 92], A2: [96, 94] }, e: { A1: [124, 74], A2: [120, 76] }, props: legPressProps([3, -7], [24, 19], [100, 92]) },
     ],
   },
   'hack-squat': {
