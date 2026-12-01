@@ -17,11 +17,13 @@ OUT = os.path.join(ROOT, 'img', 'ex')
 SIZE = 960
 ENGINE = 'eevee'
 ONLY = None
+WHICH = ('s', 'e', 'b')   # start, end, and the wrong pose (when there is one)
 i = 0
 while i < len(ARGV):
     a = ARGV[i]
     if a == '--out': OUT = os.path.join(ROOT, ARGV[i + 1]); i += 2; continue
     if a == '--size': SIZE = int(ARGV[i + 1]); i += 2; continue
+    if a == '--which': WHICH = tuple(ARGV[i + 1].split(',')); i += 2; continue
     if a == '--engine': ENGINE = ARGV[i + 1]; i += 2; continue
     ONLY = a.split(','); i += 1
 os.makedirs(OUT, exist_ok=True)
@@ -646,7 +648,8 @@ for ex_id in ids:
     data = POSES[ex_id]
     highlight(data['highlight'])
     floor.hide_render = data['s'].get('nofloor', False)
-    for which in ('s', 'e'):
+    for which in WHICH:
+        if which not in data: continue
         pose = data[which]
         F = Frame(pose)
         pose_figure(F)

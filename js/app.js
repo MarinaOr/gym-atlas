@@ -6,7 +6,8 @@ import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import { routine, totalMin, MOVE } from './mobility.js';
 import { evaluate, evaluateWeek } from './plancheck.js';
 import './setup.js';
-import { RENDERS } from './renders.js';
+import { RENDERS, RENDERS_BAD } from './renders.js';
+import './faults.js';
 import { stats } from './stats.js';
 import { workoutTime, fmtRange, REST } from './timing.js';
 import {
@@ -33,7 +34,7 @@ function timeHTML(items, cls = '') {
 }
 
 // 3D render file name for an exercise or focus option ("hip-thrust@hams" -> "hip-thrust--hams"), or null if there is none
-const r3d = ex => { const k = ex.id.replace('@', '--'); return RENDERS.has(k) ? k : null; };
+const r3d = ex => { const k = (ex.use || ex.id).replace('@', '--'); return RENDERS.has(k) ? k : null; };
 const imgSrc = (k, w) => `img/ex/${k}-${w}.webp`;
 // Picture of an exercise: the 3D render when there is one, otherwise the drawing. flat = always the drawing.
 const thumb = (ex, which, flat) => {
@@ -127,13 +128,15 @@ function route() {
   scrollMem[lastHash] = window.scrollY;
   lastHash = location.hash;
   anim?.stop(); anim = null;
-  document.body.classList.remove('has-cta');
+  stopFollow();
+  document.body.classList.remove('has-cta', 'following');
   const [r, a, b] = (location.hash.slice(2) || 'ex').split('/');
-  const tab = { ex: 'ex', cal: 'cal', day: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', stats: 'stats', me: 'me' }[r] || 'ex';
+  const tab = { ex: 'ex', cal: 'cal', day: 'cal', routine: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', stats: 'stats', me: 'me' }[r] || 'ex';
   document.querySelectorAll('.nav a').forEach(n => n.classList.toggle('on', n.dataset.tab === tab));
   if (r === 'ex' && a) exerciseView(decodeURIComponent(a), b || '');
   else if (r === 'cal') calendarView();
   else if (r === 'day') dayView(a || today());
+  else if (r === 'routine') routineView(a || today(), b === 'stretch' ? 'stretch' : 'warmup');
   else if (r === 'plans') plansView();
   else if (r === 'plan') planView(a);
   else if (r === 'gen') genView();
@@ -284,6 +287,15 @@ function levelNotice(ex, fid) {
     <span>This exercise is rated <b>${ex.level}</b> and your profile is set to <b>${LEVEL_NAME[u]}</b>. If you do it, start with a very light weight and focus on technique${alts.length ? ', or begin with an easier option that works the same muscles:' : '.'}</span>
     ${alts.length ? `<div class="alt-links">${alts.map(o => `<a href="${exHref(o.ex, o.focus)}">${EX[o.ex].name}${o.focus ? ` (${esc(focusLabel(EX[o.ex], o.focus))})` : ''}</a>`).join('')}</div>` : ''}</div>`;
 }
+// Correct and wrong position next to each other: 3D when rendered, otherwise drawings.
+function dodontHTML(ex) {
+  const k = r3d(ex), bad3d = k && RENDERS_BAD.has(k), w = ex.fig.bad.from === 's' ? 's' : 'e';
+  const ok = bad3d ? `<img class="r3d" src="${imgSrc(k, w)}" alt="Correct position" loading="lazy">` : thumb(ex, w, true);
+  const no = bad3d ? `<img class="r3d" src="${imgSrc(k, 'b')}" alt="Wrong: ${esc(ex.fig.bad.txt)}" loading="lazy">` : thumb(ex, 'bad');
+  return `<div class="dodont">
+      <figure class="ok"><div class="fig-box">${ok}</div><figcaption><b>✓</b> Do this</figcaption></figure>
+      <figure class="no"><div class="fig-box">${no}</div><figcaption><b>✕</b> Avoid: ${esc(ex.fig.bad.txt)}</figcaption></figure></div>`;
+}
 function exerciseView(id, fid = '') {
   const ex = EX[id];
   if (!ex) { location.hash = '#/ex'; return; }
@@ -291,9 +303,7 @@ function exerciseView(id, fid = '') {
   const d = withFocus(ex, fid);
   setTop(ex.name, { back: true });
   const last = lastPerf(id, '9999-12-31', ex.focus ? fid : undefined);
-  const dodont = ex.fig.bad && !fid ? `<div class="dodont">
-      <figure class="ok"><div class="fig-box">${thumb(ex, ex.fig.bad.from === 's' ? 's' : 'e', true)}</div><figcaption><b>✓</b> Correct</figcaption></figure>
-      <figure class="no"><div class="fig-box">${thumb(ex, 'bad')}</div><figcaption><b>✕</b> ${ex.fig.bad.txt}</figcaption></figure></div>` : '';
+  const dodont = ex.fig.bad ? dodontHTML(ex) : '';
   view.innerHTML = `
     <div class="hero"><div class="fig-box" id="anim"></div>
       <div class="hero-ctl">
@@ -552,11 +562,154 @@ function routineHTML(date, s, kind) {
         <span>${kind === 'warmup' ? 'Before you start' : 'After your workout'} · about ${mins} min · ${nDone === ids.length ? '✓ done' : `${nDone}/${ids.length}`}</span></span>
       <span class="rt-chev">${open ? '−' : '+'}</span></button>
     ${open ? `<div class="routine-list">
+      <a class="btn primary block follow-link" href="#/routine/${date}/${kind}">${ICON.play} Follow along with timer</a>
       ${moves.map(m => row(m.id, thumb(m), m.name, m.dose, m.id)).join('')}
       ${ramp.map(r => row('ramp:' + r.ex.id, thumb(r.ex), `Ramp-up sets: ${r.ex.name}`, `${r.sets.map(x => `${x.reps} × ${fmtW(x.kg)}`).join(' · ')} · then your working sets`, '')).join('')}
       <p class="note" style="margin:4px 2px 0">Picked for the muscles in today's workout. Tap a move to see how to do it.</p>
     </div>` : ''}</section>`;
 }
+// ---------- follow-along warm-up / stretching page ----------
+// All moves on one page with their animation, steps and a timer. "Follow along" walks through them:
+// 5 s to get ready, then the move's time (with a "switch sides" cue halfway for one-sided moves).
+const fmtClock = sec => `${Math.floor(sec / 60)}:${String(Math.max(0, Math.round(sec)) % 60).padStart(2, '0')}`;
+const twoSided = m => /each (side|leg|way|arm)/i.test(m.dose);
+let FOLLOW = null;   // { date, kind, ids, i, phase: 'ready' | 'go' | 'done', left, total, paused, timer, wake }
+const routineAnims = [];
+function routineData(date, kind) {
+  const s = getSession(date);
+  if (!s) return null;
+  const moves = routine(s.items, kind);
+  const ramp = kind === 'warmup' ? rampUp(date, s) : [];
+  return { s, moves, ramp, done: s.routine?.[kind] || {} };
+}
+function routineView(date, kind) {
+  const R = routineData(date, kind);
+  const title = kind === 'warmup' ? 'Warm-up' : 'Stretching';
+  setTop(title, { back: `#/day/${date}` });
+  if (!R || !R.moves.length) { view.innerHTML = `<div class="empty"><p>No workout on this day, so there is no ${title.toLowerCase()} to show.</p><a class="btn" href="#/day/${date}">Back to the day</a></div>`; return; }
+  const { moves, ramp, done } = R;
+  const nDone = moves.filter(m => done[m.id]).length;
+  const mins = totalMin(moves) + ramp.length * 2;
+  view.innerHTML = `
+    <div class="rt-page-head ${kind}">
+      <div><b>${title} · about ${mins} min</b><span>${moves.length} moves${ramp.length ? ` + ramp-up sets` : ''} · ${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
+      <div class="rt-progress"><span style="width:${(nDone / moves.length) * 100}%"></span></div>
+      <button class="btn primary block" data-act="follow-start">${ICON.play} ${nDone && nDone < moves.length ? 'Continue' : 'Start'} follow-along</button>
+      <p class="note" style="margin:8px 0 0">${kind === 'warmup' ? 'Move smoothly and gradually increase the range.' : 'Stretch to mild tension, not pain, and breathe slowly.'} Each move has a timer; the screen stays on while you follow along.</p>
+    </div>
+    ${moves.map((m, i) => `<article class="rt-card ${done[m.id] ? 'done' : ''}" id="rt-${m.id}" data-id="${m.id}">
+      <div class="fig-box rt-anim" data-anim="${m.id}"></div>
+      <div class="rt-body">
+        <div class="rt-title"><span class="rt-n">${i + 1}</span><b>${m.name}</b><span class="tag">${m.dose}</span></div>
+        <ol class="steps">${m.steps.map(x => `<li>${x}</li>`).join('')}</ol>
+        <p class="small muted" style="margin:4px 0 8px">Targets: ${musclesOf(m.pri)}</p>
+        <div class="rt-actions"><button class="btn sm" data-act="follow-one" data-i="${i}">${small(ICON.play, 14)} ${fmtClock(m.sec)}</button>
+          <button class="chk ${done[m.id] ? 'on' : ''}" data-act="rt-done" data-id="${m.id}" aria-label="Mark ${esc(m.name)} done">${ICON.check}</button></div>
+      </div></article>`).join('')}
+    ${ramp.map(r => `<article class="rt-card ramp ${done['ramp:' + r.ex.id] ? 'done' : ''}">
+      <div class="fig-box rt-anim">${thumb(r.ex)}</div>
+      <div class="rt-body"><div class="rt-title"><span class="rt-n">↗</span><b>Ramp-up sets: ${r.ex.name}</b></div>
+        <p class="small" style="margin:4px 0">${r.sets.map(x => `${x.reps} reps × ${fmtW(x.kg)}`).join(' · ')}, then your working sets.</p>
+        <p class="small muted" style="margin:0 0 8px">Lighter sets of your first heavy exercise so the muscles and joints are ready.</p>
+        <div class="rt-actions"><span></span><button class="chk ${done['ramp:' + r.ex.id] ? 'on' : ''}" data-act="rt-done" data-id="ramp:${r.ex.id}" aria-label="Mark ramp-up sets done">${ICON.check}</button></div>
+      </div></article>`).join('')}
+    <a class="btn block" style="margin-top:6px" href="#/day/${date}">${kind === 'warmup' ? 'Go to the workout' : 'Back to the workout'}</a>
+    <div class="follow-bar" id="follow-bar" hidden></div>`;
+  // animations: 3D start/end images when rendered, otherwise the animated drawing
+  routineAnims.splice(0).forEach(a => a.stop());
+  view.querySelectorAll('[data-anim]').forEach(el => routineAnims.push(heroAnim(el, MOVE[el.dataset.anim])));
+  if (FOLLOW && FOLLOW.date === date && FOLLOW.kind === kind) drawFollow();
+}
+function setRoutineDone(date, kind, id, on) {
+  const s = getSession(date);
+  s.routine = s.routine || {};
+  const d = s.routine[kind] = s.routine[kind] || {};
+  d[id] = on; save();
+  const card = id.startsWith('ramp:') ? null : document.getElementById('rt-' + id);
+  if (card) { card.classList.toggle('done', on); card.querySelector('[data-act="rt-done"]')?.classList.toggle('on', on); }
+  const R = routineData(date, kind), bar = view.querySelector('.rt-progress span');
+  if (bar && R) bar.style.width = `${(R.moves.filter(m => R.done[m.id]).length / R.moves.length) * 100}%`;
+}
+let audioCtx = null;
+function beep(freq = 880, ms = 160) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.frequency.value = freq; g.gain.value = 0.08;
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + ms / 1000);
+  } catch { /* no sound available */ }
+}
+function startFollow(date, kind, from) {
+  const R = routineData(date, kind);
+  if (!R) return;
+  const ids = R.moves.map(m => m.id);
+  stopFollow();
+  const i = from ?? Math.max(0, ids.findIndex(id => !R.done[id]));
+  FOLLOW = { date, kind, ids, i, phase: 'ready', left: 5, total: 5, paused: false, single: from != null };
+  navigator.wakeLock?.request('screen').then(w => { if (FOLLOW) FOLLOW.wake = w; }).catch(() => {});
+  document.body.classList.add('following');
+  FOLLOW.timer = setInterval(tickFollow, 250);
+  FOLLOW.last = performance.now();
+  drawFollow(true);
+}
+function stopFollow() {
+  if (!FOLLOW) return;
+  clearInterval(FOLLOW.timer);
+  FOLLOW.wake?.release?.();
+  FOLLOW = null;
+  document.body.classList.remove('following');
+  document.querySelectorAll('.rt-card.current').forEach(c => c.classList.remove('current'));
+  const bar = document.getElementById('follow-bar');
+  if (bar) bar.hidden = true;
+}
+function tickFollow() {
+  const F = FOLLOW;
+  if (!F) return;
+  const now = performance.now(), dt = (now - F.last) / 1000;
+  F.last = now;
+  if (F.paused || F.phase === 'done') return;
+  const before = F.left;
+  F.left -= dt;
+  const m = MOVE[F.ids[F.i]];
+  if (F.phase === 'go' && twoSided(m) && before > F.total / 2 && F.left <= F.total / 2) { F.cue = 'Switch sides'; beep(660, 220); navigator.vibrate?.(120); }
+  if (F.phase === 'ready' && Math.ceil(before) !== Math.ceil(F.left) && F.left > 0 && F.left < 3.5) beep(520, 90);
+  if (F.left <= 0) {
+    if (F.phase === 'ready') { F.phase = 'go'; F.left = F.total = m.sec; F.cue = ''; beep(880, 200); navigator.vibrate?.(80); }
+    else {
+      setRoutineDone(F.date, F.kind, m.id, true);
+      beep(990, 260); navigator.vibrate?.([60, 60, 60]);
+      if (F.single || F.i >= F.ids.length - 1) { F.phase = 'done'; }
+      else { F.i++; F.phase = 'ready'; F.left = F.total = 5; F.cue = ''; }
+      drawFollow(true); return;
+    }
+    drawFollow(); return;
+  }
+  drawFollow();
+}
+function drawFollow(scroll) {
+  const F = FOLLOW, bar = document.getElementById('follow-bar');
+  if (!F || !bar) return;
+  const m = MOVE[F.ids[F.i]];
+  document.querySelectorAll('.rt-card.current').forEach(c => c.classList.remove('current'));
+  const card = document.getElementById('rt-' + m.id);
+  if (F.phase !== 'done') card?.classList.add('current');
+  if (scroll && card && F.phase !== 'done') card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  bar.hidden = false;
+  if (F.phase === 'done') {
+    const all = F.single ? '' : (F.kind === 'warmup' ? 'Warm-up done! 🔥 Time for the workout.' : 'Stretching done! 🧘 Great session.');
+    bar.innerHTML = `<div class="fb-main"><div class="fb-t"><b>${all || `${m.name} done ✓`}</b></div></div>
+      <div class="fb-btns">${all ? `<a class="btn primary" href="#/day/${F.date}">${F.kind === 'warmup' ? 'Go to workout' : 'Back to workout'}</a>` : ''}<button class="btn" data-act="follow-stop">Close</button></div>`;
+    return;
+  }
+  const pct = Math.max(0, Math.min(1, 1 - F.left / F.total));
+  const next = !F.single && F.ids[F.i + 1] ? MOVE[F.ids[F.i + 1]].name : '';
+  bar.innerHTML = `<div class="fb-main">
+      <div class="fb-clock ${F.phase}" style="--p:${pct}"><span>${F.phase === 'ready' ? Math.ceil(F.left) : fmtClock(Math.ceil(F.left))}</span></div>
+      <div class="fb-t"><small>${F.phase === 'ready' ? 'Get ready' : F.cue && F.left > F.total / 2 - 4 ? F.cue : F.cue ? 'Second side' : `${F.i + 1} of ${F.ids.length}`}</small><b>${m.name}</b><span>${m.dose}${next ? ` · next: ${next}` : ''}</span></div></div>
+    <div class="fb-btns"><button class="btn" data-act="follow-pause">${F.paused ? `${small(ICON.play, 14)} Resume` : `${small(ICON.pause, 14)} Pause`}</button>
+      <button class="btn" data-act="follow-skip">Skip ›</button><button class="btn ghost" data-act="follow-stop">Stop</button></div>`;
+}
+
 function moveSheet(id) {
   const m = MOVE[id];
   if (!m) return;
@@ -1208,6 +1361,20 @@ const ACT = {
     save(); keepScroll(() => dayView(curDate));
   },
   'move-info'(b) { moveSheet(b.dataset.id); },
+  'follow-start'() { const [, , date, kind] = location.hash.split('/'); startFollow(date, kind === 'stretch' ? 'stretch' : 'warmup'); },
+  'follow-one'(b) { const [, , date, kind] = location.hash.split('/'); startFollow(date, kind === 'stretch' ? 'stretch' : 'warmup', Number(b.dataset.i)); },
+  'follow-pause'() { if (FOLLOW) { FOLLOW.paused = !FOLLOW.paused; drawFollow(); } },
+  'follow-skip'() {
+    const F = FOLLOW; if (!F) return;
+    if (F.single || F.i >= F.ids.length - 1) { stopFollow(); return; }
+    F.i++; F.phase = 'ready'; F.left = F.total = 5; F.cue = ''; drawFollow(true);
+  },
+  'follow-stop'() { stopFollow(); },
+  'rt-done'(b) {
+    const [, , date, kind] = location.hash.split('/');
+    const R = routineData(date, kind === 'stretch' ? 'stretch' : 'warmup');
+    setRoutineDone(date, kind === 'stretch' ? 'stretch' : 'warmup', b.dataset.id, !R.done[b.dataset.id]);
+  },
   'plan-check'() { const c = planCheckCtx(); if (c) checkSheet(c); },
   'gen-check'() { checkSheet(genCheckCtx()); },
   'day-check'() { checkSheet(dayCheckCtx()); },

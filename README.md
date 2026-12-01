@@ -2,12 +2,13 @@
 
 An installable Android web app (PWA) for the gym:
 
-- **101 exercises** (including machines like pec deck, reverse pec deck, machine row, shoulder press, hip thrust and kickback machines, and bar work: pull-ups, chin-ups, negatives, scapular pull-ups, dead hang, hanging knee/leg/oblique raises and toes-to-bar, and cardio: treadmill, bike, elliptical, rowing machine, stair climber, jump rope) with 3D images of the start and end position (switch to the animated drawing on any exercise page), front/back muscle maps, step-by-step form cues and a "what to avoid" list (with a correct-vs-wrong picture for the big lifts).
+- **101 exercises** (including machines like pec deck, reverse pec deck, machine row, shoulder press, hip thrust and kickback machines, and bar work: pull-ups, chin-ups, negatives, scapular pull-ups, dead hang, hanging knee/leg/oblique raises and toes-to-bar, and cardio: treadmill, bike, elliptical, rowing machine, stair climber, jump rope) with 3D images of the start and end position (switch to the animated drawing on any exercise page), front/back muscle maps, step-by-step form cues and a "what to avoid" list with a correct-vs-wrong picture side by side for every exercise.
 - **Browse by muscle group → specific muscle** (e.g. Glutes → upper/side glute vs lower/main glute) or **by equipment** (barbell, dumbbells, machine, cable, floor, bench, band…).
 - **Focus options** for 12 exercises (e.g. Bulgarian split squat: glutes vs quads, cable crossover: upper/mid/lower chest, dips: chest vs triceps). Each option has its own illustrated position, muscle map and setup cues, and is remembered in plans, workouts and history.
 - **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex and experience, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
 - **Smart-scale import** (Profile): CSV exports from Zepp Life / Mi Fit, Renpho, Withings, Fitdays and similar apps (English or Spanish column names), or manual entries.
 - **Plans**: ready-made plans in 4 to 20-exercise versions, a generator (muscle groups + 4 to 20 exercises + your equipment + optional cardio at the start or end), and a swap button to replace any single exercise. Swapping in a ready-made plan saves your own copy.
+- **Follow-along warm-up and stretching**: one page each, with every move animated in 3D, its steps, and a timer that walks you through the moves (get-ready countdown, "switch sides" cue, sound and vibration, screen stays on).
 - **Warm-up & stretching**: every workout day gets a warm-up (light cardio, mobility and activation drills, ramp-up sets for the first heavy lifts) and a stretching cool-down, picked for the muscles that day trains. 27 drills and stretches, each with an animated figure and instructions.
 - **Workout calendar**: load a plan onto any day, generate one, or build a custom workout on the spot.
 - **Logging**: weight and reps are pre-filled with the suggestion or last time's numbers, the same for every set ("All sets" row), and you can change any set. Last time's values are shown set by set.
@@ -76,6 +77,8 @@ Leave out the ids to render everything (about 25 minutes). An exercise without i
 | `js/mobility.js` | Warm-up and stretching routines |
 | `js/setup.js` | Machine setup tips |
 | `js/stats.js` | Stats dashboard numbers |
+| `js/timing.js` | Workout time estimate |
+| `js/faults.js` | The common mistake shown for each exercise |
 | `js/scale.js` | Smart-scale CSV and screenshot import |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and install metadata |
 | `img/ex/`, `js/renders.js` | 3D images (start and end of every exercise and focus option) and the list of which exist |
