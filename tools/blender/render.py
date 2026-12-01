@@ -615,6 +615,8 @@ rim = light('Rim', 'AREA', (0, 0, 0), 700, 2.0, (0.9, 0.95, 1.0))
 POSE_BACK = False
 BACK_PARTS = {'midback', 'lats', 'lowback', 'traps'}
 FRONT_PARTS = {'chest', 'abs'}
+# back muscles, but the movement happens in front of the body: always film from the front
+FRONT_CAM = {'wu-pull-apart'}
 def place_camera(F, vb, parts=(), moved=None):
     cx, cy = vb[0] + vb[2] / 2, vb[1] + vb[3] / 2
     target = F.map((cx, cy))
@@ -666,7 +668,7 @@ for ex_id in ids:
         if os.environ.get('DEBUG_PROPS'):
             for o in PROPS: log('  prop', o.name, tuple(round(v, 2) for v in o.location), tuple(round(v, 2) for v in o.dimensions))
         POSE_BACK = 'reverse' in ex_id or 'rear' in data['name'].lower()
-        place_camera(F, data['s']['vb'], data['highlight'], moved)
+        place_camera(F, data['s']['vb'], () if ex_id in FRONT_CAM else data['highlight'], moved)
         scene.render.filepath = os.path.join(OUT, f"{ex_id.replace('@', '--')}-{which}.webp")
         bpy.ops.render.render(write_still=True)
         log('RENDERED', scene.render.filepath)

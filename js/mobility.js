@@ -43,6 +43,7 @@ export const MOVES = [
     steps: ['Hold a light band in front of your chest with straight arms.', 'Pull the band apart until it touches your chest, squeezing your shoulder blades.', 'Return slowly.'],
     fig: {
       v: 'front',
+      vb: [0, -16, 240, 196],
       s: { P: [115, 80], t: -90, A1: [108, 158], A2: [122, 158], W1: [111, 44], W2: [119, 44], sc: { ua: 0.75, fa: 0.6 } },
       e: { W1: ['S1', -52, 4], W2: ['S2', 52, 4], sc: {} },
       props: [{ k: 'band', a: 'W1', b: 'W2' }],
