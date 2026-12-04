@@ -492,3 +492,28 @@ body.following { padding-bottom: 150px; }
   .rt-card { display: grid; grid-template-columns: minmax(0, 44%) 1fr; align-items: start; }
   .rt-card .rt-anim { height: 100%; max-height: none; }
 }
+
+/* ---------- goals, evidence and week planner ---------- */
+.finding.tip .fi-ic { background: rgba(120, 160, 255, .16); color: #8fb0ff; }
+.fi-src { font-size: 11.5px; color: var(--dim); text-decoration: underline; text-underline-offset: 2px; justify-self: start; }
+a.fi-src { color: #8fb0ff; }
+.criteria { margin: 10px 0 4px; padding: 10px 12px; border-radius: 12px; background: var(--card2); }
+.criteria summary { font-weight: 650; font-size: 14px; cursor: pointer; }
+.criteria ul { margin: 8px 0; padding-left: 18px; display: grid; gap: 8px; font-size: 13px; }
+.criteria a { color: var(--accent); }
+.criteria a.fi-src { color: #8fb0ff; }
+.week-strip .past { opacity: .55; }
+.goal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.goal-grid .opt { margin: 0; align-items: flex-start; }
+.seg a { padding: 6px 14px; border-radius: 8px; font-weight: 600; font-size: 13.5px; color: var(--muted); text-decoration: none; }
+.seg a.on { background: var(--card2); color: var(--text); }
+.wk-goal { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--card2); }
+.wk-goal span { font-size: 13px; color: var(--muted); }
+.wk-day { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+.wk-day.rest { display: flex; justify-content: space-between; align-items: center; opacity: .7; }
+.wk-day.kept { opacity: .75; }
+.wk-h { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.wk-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.wk-list li { display: flex; justify-content: space-between; gap: 10px; }
+.wk-list a { color: var(--text); text-decoration: none; }
+.wk-list span { color: var(--muted); white-space: nowrap; }

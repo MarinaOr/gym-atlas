@@ -1,0 +1,112 @@
+// Training goals, the weekly targets that come from them, and the studies those targets are based on.
+// The week check (plancheck.js) and the weekly plan (weekplan.js) both read their numbers from here.
+
+// Studies and guidelines. `ev` is how strong the support is: 'strong' (meta-analysis or position stand),
+// 'moderate' (randomized trial or review), 'practice' (coaching practice with limited direct evidence).
+export const SOURCES = {
+  volume: { cite: 'Schoenfeld, Ogborn & Krieger 2017, J Sports Sci', ev: 'strong', url: 'https://doi.org/10.1080/02640414.2016.1210197',
+    finding: 'Meta-analysis: muscle growth rises with weekly sets; 10 or more sets per muscle per week gave the most growth.' },
+  volume2: { cite: 'Pelland et al. 2026, Sports Med (preprint 2024)', ev: 'strong', url: 'https://sportrxiv.org/index.php/server/preprint/view/460',
+    finding: 'Meta-regression of 67 studies: more weekly sets keep adding muscle, with diminishing returns; strength levels off sooner.' },
+  freq: { cite: 'Schoenfeld, Ogborn & Krieger 2016, Sports Med', ev: 'strong', url: 'https://doi.org/10.1007/s40279-016-0543-8',
+    finding: 'Meta-analysis: training a muscle at least twice a week gave more growth than once. Later work shows this is mostly because it makes more weekly sets possible.' },
+  acsm: { cite: 'ACSM position stand 2009, Med Sci Sports Exerc', ev: 'strong', url: 'https://doi.org/10.1249/MSS.0b013e3181915670',
+    finding: 'Beginners 2–3 days a week, more experienced 3–6; multi-joint lifts before single-joint ones; about 48 hours before training the same muscles hard again.' },
+  who: { cite: 'WHO guidelines 2020 (Bull et al.), Br J Sports Med', ev: 'strong', url: 'https://doi.org/10.1136/bjsports-2020-102955',
+    finding: 'Adults: 150–300 min of moderate (or 75–150 min of vigorous) aerobic activity a week, plus muscle-strengthening for all major muscle groups on 2 or more days.' },
+  weightloss: { cite: 'ACSM position stand 2009 (Donnelly et al.), Med Sci Sports Exerc', ev: 'strong', url: 'https://pubmed.ncbi.nlm.nih.gov/19127177/',
+    finding: '150–250 min a week of moderate activity gives modest weight loss; more than 250 min a week gives clinically meaningful loss and helps keep it off. Diet matters most.' },
+  aerobicfat: { cite: 'Willis et al. 2012, J Appl Physiol', ev: 'moderate', url: 'https://pubmed.ncbi.nlm.nih.gov/23019316/',
+    finding: '8-month trial: cardio lost more fat and body weight than weights; weights (alone or with cardio) kept and built lean mass.' },
+  maintain: { cite: 'Spiering et al. 2021, J Strength Cond Res', ev: 'moderate', url: 'https://pubmed.ncbi.nlm.nih.gov/33629972/',
+    finding: 'Muscle size and strength can be kept with far less work, as long as the sets stay hard: about 1–2 sessions and a few sets per muscle a week.' },
+  cut: { cite: 'Helms, Aragon & Fitschen 2014, J Int Soc Sports Nutr', ev: 'moderate', url: 'https://doi.org/10.1186/1550-2783-11-20',
+    finding: 'To keep muscle while losing fat: keep training hard, lose about 0.5–1% of bodyweight a week, and eat plenty of protein.' },
+  concurrent: { cite: 'Schumann et al. 2022, Sports Med', ev: 'strong', url: 'https://doi.org/10.1007/s40279-021-01587-7',
+    finding: 'Meta-analysis of 43 studies: adding cardio did not reduce muscle growth or maximal strength (it can blunt explosive power).' },
+  sex: { cite: 'Roberts, Nuckols & Krieger 2020, J Strength Cond Res', ev: 'strong', url: 'https://pubmed.ncbi.nlm.nih.gov/32218059/',
+    finding: 'Meta-analysis: men and women on the same program gain muscle at the same relative rate; women gain upper-body strength slightly faster.' },
+  spot: { cite: 'Vispute et al. 2011, J Strength Cond Res', ev: 'moderate', url: 'https://doi.org/10.1519/JSC.0b013e3181fb4a46',
+    finding: '6 weeks of ab exercises did not reduce belly fat: training a muscle does not burn the fat on top of it.' },
+  loads: { cite: 'Schoenfeld et al. 2017, J Strength Cond Res', ev: 'strong', url: 'https://doi.org/10.1519/JSC.0000000000002200',
+    finding: 'Muscle grows similarly with light or heavy weights when sets are taken close to failure; heavy weights build more maximal strength.' },
+  balance: { cite: 'Coaching practice', ev: 'practice',
+    finding: 'Matching pushing with pulling and quads with hamstrings is standard practice to keep joints balanced; direct trial evidence is limited.' },
+};
+
+// Weekly targets per goal. sets: [low, high] hard sets per main muscle group per week;
+// freq: days each main group should be trained; cardio: weekly minutes [enough, ideal] (0 = optional);
+// cardioMust: whether falling short counts against the score.
+export const GOALS = {
+  muscle: {
+    label: 'Gain muscle', short: 'Build muscle size',
+    desc: 'More muscle size. The most important thing is enough hard sets for every muscle, spread over the week.',
+    sets: [10, 20], freq: 2, minDays: 2, cardio: [150, 150], cardioMust: false,
+    reps: { compound: '6–10', iso: '10–15' }, setsPer: { compound: 3, iso: 3 }, sessionCardio: 0,
+    src: ['volume', 'volume2', 'freq', 'loads', 'concurrent'],
+  },
+  define: {
+    label: 'Definition', short: 'Lose fat, keep muscle',
+    desc: 'A leaner, more defined look: losing fat while keeping (or slowly building) muscle. Keep lifting hard, add cardio, and eat in a small calorie deficit.',
+    sets: [10, 20], freq: 2, minDays: 2, cardio: [150, 200], cardioMust: true,
+    reps: { compound: '8–12', iso: '12–15' }, setsPer: { compound: 3, iso: 3 }, sessionCardio: 1,
+    src: ['cut', 'volume', 'who', 'concurrent', 'spot'],
+  },
+  lose: {
+    label: 'Lose weight', short: 'Lower body weight',
+    desc: 'Lower body weight. Diet does most of the work; cardio adds to the calories you burn, and strength training makes sure the weight you lose is fat, not muscle.',
+    sets: [4, 15], freq: 1, minDays: 2, cardio: [150, 250], cardioMust: true,
+    reps: { compound: '8–12', iso: '12–15' }, setsPer: { compound: 3, iso: 2 }, sessionCardio: 1,
+    src: ['weightloss', 'aerobicfat', 'maintain', 'who'],
+  },
+  health: {
+    label: 'General fitness', short: 'Stay fit and healthy',
+    desc: 'Health and fitness: the WHO guideline amount of strength training and cardio.',
+    sets: [4, 15], freq: 2, minDays: 2, cardio: [150, 300], cardioMust: true,
+    reps: { compound: '8–12', iso: '10–15' }, setsPer: { compound: 3, iso: 2 }, sessionCardio: 1,
+    src: ['who', 'acsm', 'maintain'],
+  },
+};
+export const GOAL_IDS = ['muscle', 'define', 'lose', 'health'];
+
+export const EMPHASIS = {
+  balanced: { label: 'Balanced', groups: [] },
+  lower: { label: 'Glutes & legs', groups: ['glutes', 'quads', 'hamstrings'] },
+  upper: { label: 'Upper body', groups: ['chest', 'back', 'shoulders'] },
+};
+// "Default for my sex": the most common preference, not a physiological need (see SOURCES.sex).
+export const emphasisFor = p => (p.emphasis && p.emphasis !== 'auto' ? p.emphasis : p.sex === 'f' ? 'lower' : p.sex === 'm' ? 'upper' : 'balanced');
+
+export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+export const SESSION_MINUTES = [30, 45, 60, 75, 90];
+
+// Everything the week check and the week plan need from the profile.
+export function targetsFor(p) {
+  const goal = GOALS[p.goal] ? p.goal : 'health';
+  const g = GOALS[goal];
+  const lvl = { beginner: 0, intermediate: 1, advanced: 2 }[p.level] ?? 0;
+  const emphasis = emphasisFor(p);
+  return {
+    goal, ...g, level: lvl, emphasis, focusGroups: EMPHASIS[emphasis].groups,
+    // a priority area gets the upper part of the range
+    focusSets: Math.min(g.sets[1], g.sets[0] + 4),
+    days: (p.days?.length ? p.days : [0, 2, 4]).slice().sort((a, b) => a - b),
+    minutes: Number(p.minutes) || 60,
+    otherCardio: Math.max(0, Number(p.otherCardio) || 0),
+  };
+}
+
+// The criteria list shown under "How this is judged".
+export function criteria(T) {
+  const G = GOALS[T.goal];
+  const out = [
+    [`${T.days.length} training day${T.days.length === 1 ? '' : 's'} a week (your plan), at least ${G.minDays}`, T.goal === 'health' ? 'who' : 'acsm'],
+    [`${G.sets[0]}–${G.sets[1]} hard sets a week for each main muscle group${T.focusGroups.length ? `, ${T.focusSets}+ for your priority area (${EMPHASIS[T.emphasis].label.toLowerCase()})` : ''}`, T.goal === 'lose' || T.goal === 'health' ? 'maintain' : 'volume'],
+    [G.freq >= 2 ? 'Each main muscle group on at least 2 days' : 'Each main muscle group at least once a week', G.freq >= 2 ? 'freq' : 'maintain'],
+    ['About 48 hours before the same muscles are trained hard again', 'acsm'],
+    [G.cardioMust ? `${G.cardio[0]}+ min of cardio a week${G.cardio[1] > G.cardio[0] ? `, ideally ${G.cardio[1]}` : ''} (including the ${T.otherCardio} min of other activity in your profile)` : `Cardio is optional for muscle gain; ${G.cardio[0]} min a week is the health guideline`, T.goal === 'lose' ? 'weightloss' : G.cardioMust ? 'who' : 'concurrent'],
+    ['Pushing balanced with pulling, quads with hamstrings', 'balance'],
+    ['The same targets for men and women; the priority area is a preference', 'sex'],
+  ];
+  return out.map(([t, s]) => ({ t, src: SOURCES[s] }));
+}

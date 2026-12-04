@@ -19,7 +19,7 @@ export const isCardio = id => !!EX[id]?.rec.cardio;
 export const CARDIO = EXERCISES.filter(e => e.rec.cardio).map(e => e.id);
 
 // Every strength exercise in every focus option (cardio is added separately).
-function options(equip, cardio = false) {
+export function options(equip, cardio = false) {
   const out = [];
   for (const ex of EXERCISES) {
     if (!usable(ex, equip) || !!ex.rec.cardio !== cardio) continue;

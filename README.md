@@ -8,6 +8,9 @@ An installable Android web app (PWA) for the gym:
 - **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex and experience, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
 - **Smart-scale import** (Profile): CSV exports from Zepp Life / Mi Fit, Renpho, Withings, Fitdays and similar apps (English or Spanish column names), or manual entries.
 - **Plans**: ready-made plans in 4 to 20-exercise versions, a generator (muscle groups + 4 to 20 exercises + your equipment + optional cardio at the start or end), and a swap button to replace any single exercise. Swapping in a ready-made plan saves your own copy.
+- **Goals** (Profile): gain muscle, definition (lose fat, keep muscle), lose weight or general fitness, plus your training days, time per workout, priority area (glutes & legs or upper body; by default from your sex) and cardio you do outside the app.
+- **Plan my week**: builds a full week of workouts for your goal: a split that trains each muscle about twice a week with rest days between, as many exercises as fit in your time, as much pulling as pushing, and cardio after the workouts (or on rest days) when the goal calls for it. Days that already have a workout are kept, and it can repeat the week for 2 or 4 weeks.
+- **Week check**: scores the week against your goal's targets, with the study or guideline behind every rule (see "Where the week check comes from"). Its suggestions only change days from today on that aren't finished; past workouts are never changed.
 - **Follow-along warm-up and stretching**: one page each, with every move animated in 3D, its steps, and a timer that walks you through the moves (get-ready countdown, "switch sides" cue, sound and vibration, screen stays on).
 - **Warm-up & stretching**: every workout day gets a warm-up (light cardio, mobility and activation drills, ramp-up sets for the first heavy lifts) and a stretching cool-down, picked for the muscles that day trains. 27 drills and stretches, each with an animated figure and instructions.
 - **Workout calendar**: load a plan onto any day, generate one, or build a custom workout on the spot.
@@ -63,6 +66,20 @@ node tools/list-renders.mjs
 
 Leave out the ids to render everything (about 25 minutes). An exercise without images falls back to the drawing.
 
+## Where the week check comes from
+
+| Rule | Gain muscle | Definition | Lose weight | General fitness | Based on |
+| --- | --- | --- | --- | --- | --- |
+| Hard sets per main muscle group per week | 10–20 | 10–20 | 4–15 | 4–15 | Schoenfeld, Ogborn & Krieger 2017 (J Sports Sci); Pelland et al. 2026 (Sports Med); Spiering et al. 2021 (J Strength Cond Res) for keeping muscle with less work |
+| Priority area | +4 sets | +4 sets | +4 sets | +4 sets | A preference: Roberts, Nuckols & Krieger 2020 found men and women respond the same to the same program |
+| Each main group trained on | 2+ days | 2+ days | 1+ day | 2+ days | Schoenfeld, Ogborn & Krieger 2016 (Sports Med); WHO 2020 |
+| Strength days per week | 2+ | 2+ | 2+ | 2+ | WHO 2020; ACSM 2009 (2–3 days for beginners, 3–4 intermediate, 4–6 advanced) |
+| Rest before training the same muscles hard again | 48 h | 48 h | 48 h | 48 h | ACSM 2009 |
+| Cardio per week | optional (150 for health) | 150+, ideally 200 | 150+, ideally 250+ | 150–300 | WHO 2020; ACSM 2009 weight-loss stand (Donnelly et al.); Willis et al. 2012; Schumann et al. 2022 (cardio doesn't hold back muscle growth) |
+| Pushing vs pulling, quads vs hamstrings | balanced | balanced | balanced | balanced | Coaching practice (limited direct evidence) |
+
+Sets are counted the way the volume studies count them: fully for the main muscles of an exercise and half for the muscles that help. The score starts at 100; each warning takes off 14 and each suggestion 6. Tips about diet (Helms, Aragon & Fitschen 2014; Vispute et al. 2011 on spot reduction) don't change the score. Every rule in the app links to its source.
+
 ## Files
 
 | Path | What it is |
@@ -74,6 +91,8 @@ Leave out the ids to render everything (about 25 minutes). An exercise without i
 | `js/bodymap.js` | Front/back muscle maps |
 | `js/store.js` | Local storage, history, weight suggestions, difficulty ratings |
 | `js/plangen.js`, `js/plancheck.js` | Plan generator and plan/week checks |
+| `js/goals.js` | Goals, their weekly targets, and the studies behind them |
+| `js/weekplan.js` | Plan my week |
 | `js/mobility.js` | Warm-up and stretching routines |
 | `js/setup.js` | Machine setup tips |
 | `js/stats.js` | Stats dashboard numbers |

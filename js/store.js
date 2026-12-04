@@ -3,7 +3,7 @@ import { EX, GROUPS, MUSCLES, TEMPLATES } from './data.js';
 
 const KEY = 'gymatlas.v1';
 const DEFAULT = () => ({
-  profile: { bw: 70, sex: 'x', level: 'beginner', unit: 'kg', set: false, useBody: true },
+  profile: { bw: 70, sex: 'x', level: 'beginner', unit: 'kg', set: false, useBody: true, goal: '', emphasis: 'auto', days: [0, 2, 4], minutes: 60, otherCardio: 0 },
   templates: [],
   sessions: {},
   body: [],

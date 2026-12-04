@@ -10,6 +10,8 @@ import { RENDERS, RENDERS_BAD } from './renders.js';
 import './faults.js';
 import { stats } from './stats.js';
 import { workoutTime, fmtRange, REST } from './timing.js';
+import { GOALS, GOAL_IDS, EMPHASIS, emphasisFor, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria } from './goals.js';
+import { buildWeek } from './weekplan.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, recWeight, bandRec, PER_LABEL,
@@ -131,7 +133,7 @@ function route() {
   stopFollow();
   document.body.classList.remove('has-cta', 'following');
   const [r, a, b] = (location.hash.slice(2) || 'ex').split('/');
-  const tab = { ex: 'ex', cal: 'cal', day: 'cal', routine: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', stats: 'stats', me: 'me' }[r] || 'ex';
+  const tab = { ex: 'ex', cal: 'cal', day: 'cal', routine: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', week: 'plans', stats: 'stats', me: 'me' }[r] || 'ex';
   document.querySelectorAll('.nav a').forEach(n => n.classList.toggle('on', n.dataset.tab === tab));
   if (r === 'ex' && a) exerciseView(decodeURIComponent(a), b || '');
   else if (r === 'cal') calendarView();
@@ -140,6 +142,7 @@ function route() {
   else if (r === 'plans') plansView();
   else if (r === 'plan') planView(a);
   else if (r === 'gen') genView();
+  else if (r === 'week') weekPlanView(a);
   else if (r === 'stats') statsView();
   else if (r === 'me') profileView();
   else libraryView();
@@ -361,7 +364,8 @@ function calendarView() {
       <h2>${first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</h2>
       <button class="icon-btn" data-act="cal-move" data-v="1" aria-label="Next month">${ICON.next}</button></div>
     <div class="cal">${grid}</div>
-    <button class="btn block check-btn" style="margin-top:10px" data-act="week-check">${small(ICON.spark)} Check this week</button>
+    <div class="btn-row" style="display:grid;grid-template-columns:1fr 1fr;margin-top:10px"><button class="btn check-btn" style="margin:0" data-act="week-check">${small(ICON.spark)} Check this week</button>
+      <a class="btn" href="#/week/${weekStart(m === today().slice(0, 7) ? today() : m + '-01')}">Plan my week</a></div>
     <p class="note" style="margin-top:8px">Tap a day to plan or log a workout. <span style="color:var(--accent)">○</span> planned · <span style="color:var(--ok)">●</span> done</p>
     <div class="group-title"><h2>Coming up</h2></div>
     <div class="up-list">${up.length ? up.map(row).join('') : `<div class="empty small">Nothing planned. Tap a day above to load a plan.</div>`}</div>
@@ -731,10 +735,11 @@ function routinePreview(items) {
 
 // ---------- plan & week checks ----------
 const SCORE_CLS = s => (s >= 85 ? 'great' : s >= 70 ? 'ok' : s >= 50 ? 'meh' : 'bad');
+const srcHTML = src => (!src ? '' : src.url ? `<a class="fi-src" href="${src.url}" target="_blank" rel="noopener" title="${esc(src.finding)}">Source: ${esc(src.cite)}</a>` : `<span class="fi-src">${esc(src.cite)}</span>`);
 function findingsHTML(findings) {
   return findings.map((f, i) => `<div class="finding ${f.type}">
-      <span class="fi-ic">${f.type === 'good' ? '✓' : f.type === 'warn' ? '!' : 'i'}</span>
-      <div class="fi-t"><b>${esc(f.title)}</b>${f.text ? `<span>${esc(f.text)}</span>` : ''}
+      <span class="fi-ic">${f.type === 'good' ? '✓' : f.type === 'warn' ? '!' : f.type === 'tip' ? '★' : 'i'}</span>
+      <div class="fi-t"><b>${esc(f.title)}</b>${f.text ? `<span>${esc(f.text)}</span>` : ''}${srcHTML(f.src)}
         ${f.action ? `<button class="btn sm ${f.type === 'warn' ? 'primary' : ''}" data-s="apply" data-i="${i}">${esc(f.action.label)}</button>` : ''}</div></div>`).join('');
 }
 function scoreHTML(r, sub) {
@@ -748,9 +753,10 @@ function checkSheet(ctx) {
     let r;
     const draw = () => {
       r = evaluate(ctx.get(), userLevel());
+      if (ctx.readOnly) r.findings = r.findings.map(f => ({ ...f, action: null }));
       const fixable = r.findings.filter(f => f.action).length;
       body.innerHTML = `${scoreHTML(r, `${ctx.title} · ${r.sets || 0} sets · about ${r.minutes}`)}
-        <p class="note">Checks the order of the exercises, balance between muscles, overlap, lower-back load, length and your level. Suggestions only change the ${ctx.what} if you tap them.</p>
+        <p class="note">Checks the order of the exercises, balance between muscles, overlap, lower-back load, length and your level. ${ctx.readOnly ? `This workout is ${ctx.readOnly}, so nothing here changes it: use the tips for your next one.` : `Suggestions only change the ${ctx.what} if you tap them.`}</p>
         ${findingsHTML(r.findings)}
         ${fixable > 1 ? '<button class="btn block" data-s="all">Apply all suggestions</button>' : ''}`;
     };
@@ -792,6 +798,7 @@ function dayCheckCtx() {
   const s = getSession(curDate);
   return {
     what: 'workout', title: s.name,
+    readOnly: s.done ? 'finished' : curDate < today() ? 'in the past' : '',
     get: () => s.items.map((it, i) => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps, _src: i })),
     set(items) {
       const orig = s.items;
@@ -807,10 +814,14 @@ const DAY_SHORT = d => parseISO(d).toLocaleDateString(undefined, { weekday: 'sho
 function weekDays(start) {
   return [0, 1, 2, 3, 4, 5, 6].map(n => {
     const date = addDays(start, n), s = getSession(date);
-    return { date, label: s?.name || '', items: (s?.items || []).map(it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps })) };
+    return { date, label: s?.name || '', done: !!s?.done, items: (s?.items || []).map(it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps })) };
   });
 }
+// Suggestions only ever change days from today on that aren't finished.
+const lockedDay = d => d < today() || !!db.sessions[d]?.done;
 function runWeekAction(a) {
+  if (a.type === 'plan') return;
+  if ((a.type === 'move' && (lockedDay(a.from) || a.to < today())) || (a.type === 'add' && lockedDay(a.date))) return toast('Past and finished workouts are not changed');
   if (a.type === 'move') {
     if (db.sessions[a.to]?.items?.length) return toast('That day already has a workout');
     db.sessions[a.to] = db.sessions[a.from];
@@ -818,39 +829,135 @@ function runWeekAction(a) {
     toast(`Moved to ${fmtDate(a.to)}`);
   } else if (a.type === 'add') {
     const s = ensureSession(a.date, 'Workout');
-    s.items.push(newItem(a.ex, 3, undefined, a.focus || ''));
+    s.items.push(newItem(a.ex, a.sets || 3, a.reps, a.focus || ''));
     s.done = false;
     toast(`Added ${EX[a.ex].name} to ${fmtDate(a.date)}`);
   }
   save();
 }
 function weekSheet(start) {
-  sheet(`${sheetHead('Check the week')}<div class="sheet-body" data-s="body"></div>`, el => {
+  sheet(`${sheetHead('Check the week')}<div class="sheet-body" data-s="body"></div>`, (el, close) => {
     const body = el.querySelector('[data-s="body"]');
     let r;
     const draw = () => {
       const days = weekDays(start);
-      r = evaluateWeek(days, userLevel(), DAY_SHORT);
+      const T = targetsFor(db.profile);
+      r = evaluateWeek(days, { T, maxLevel: userLevel(), dayLabel: DAY_SHORT, today: today() });
       const end = addDays(start, 6);
       body.innerHTML = `<div class="week-nav"><button class="icon-btn" data-s="prev" aria-label="Previous week">${ICON.back}</button>
           <b>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(end, { day: 'numeric', month: 'short' })}</b>
           <button class="icon-btn" data-s="next" aria-label="Next week">${ICON.next}</button></div>
-        <div class="week-strip">${days.map(d => `<div class="${d.items.length ? 'on' : ''}"><span>${DAY_SHORT(d.date)}</span><b>${d.items.length ? esc(d.label) : 'Rest'}</b></div>`).join('')}</div>
-        ${scoreHTML(r, `${r.sessions} workout${r.sessions === 1 ? '' : 's'} planned`)}
-        <p class="note">Looks at the whole week: rest and recovery between sessions, how much each muscle group is trained, balance, and each day's own check.</p>
-        ${findingsHTML(r.findings)}`;
+        <div class="week-strip">${days.map(d => `<div class="${d.items.length ? 'on' : ''} ${d.date < today() || d.done ? 'past' : ''}"><span>${DAY_SHORT(d.date)}</span><b>${d.items.length ? esc(d.label) : 'Rest'}</b></div>`).join('')}</div>
+        ${scoreHTML(r, `Goal: ${GOALS[T.goal].label}${db.profile.goal ? '' : ' (not set)'} · ${r.sessions} workout${r.sessions === 1 ? '' : 's'}`)}
+        ${db.profile.goal ? '' : `<p class="note"><a href="#/me" data-s="close" style="color:var(--accent)">Set your goal and training days in the profile</a> to judge the week against them. Until then it uses general-fitness targets.</p>`}
+        ${criteriaHTML(T)}
+        ${findingsHTML(r.findings)}
+        <p class="note">Suggestions only change days from today on that aren't finished. Past workouts stay as they are.</p>
+        <a class="btn block" href="#/week/${start}" data-s="close">${small(ICON.spark)} Plan this week for my goal</a>`;
     };
     body.addEventListener('click', e => {
       if (e.target.closest('[data-s="prev"]')) { start = addDays(start, -7); return draw(); }
       if (e.target.closest('[data-s="next"]')) { start = addDays(start, 7); return draw(); }
       const one = e.target.closest('[data-s="apply"]');
       if (!one) return;
-      runWeekAction(r.findings[Number(one.dataset.i)].action.action);
+      const act = r.findings[Number(one.dataset.i)].action.action;
+      if (act.type === 'plan') { close(); location.hash = `#/week/${start}`; return; }
+      runWeekAction(act);
       draw();
       if (location.hash.startsWith('#/cal')) keepScroll(calendarView);
     });
     draw();
   });
+}
+
+function criteriaHTML(T) {
+  return `<details class="criteria"><summary>How this is judged</summary>
+    <p class="small">Goal: <b>${GOALS[T.goal].label}</b>, ${['beginner', 'intermediate', 'advanced'][T.level]}${T.focusGroups.length ? `, priority: ${EMPHASIS[T.emphasis].label.toLowerCase()}` : ''}. <a href="#/me" data-s="close">Change</a></p>
+    <ul>${criteria(T).map(c => `<li>${esc(c.t)}<br>${srcHTML(c.src)}${c.src.finding ? `<span class="small muted"> ${esc(c.src.finding)}</span>` : ''}</li>`).join('')}</ul>
+    <p class="small muted">Sets are counted like the volume studies count them: fully for the main muscles of an exercise, half for the helpers. The score starts at 100; each warning takes off 14 and each suggestion 6. Tips (★) don't change it.</p></details>`;
+}
+
+// ---------- week planner ----------
+const WK = { seed: 1, equip: null, restCardio: true, weeks: 1, plan: null, key: '' };
+const DAY_LONG = d => fmtDate(d, { weekday: 'long', day: 'numeric', month: 'short' });
+function weekPlans(start) {
+  const T = targetsFor(db.profile);
+  const equip = !WK.equip || WK.equip.length === ALL_EQ.length ? null : WK.equip;
+  const key = JSON.stringify([start, WK.seed, equip, WK.restCardio, db.profile]);
+  if (WK.key !== key) {
+    const base = { T, equip, seed: WK.seed, maxLevel: userLevel(), addDays, restCardio: WK.restCardio };
+    const items = d => { const x = getSession(d); return x && x.items.length ? x.items.map(it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps })) : null; };
+    WK.plan = buildWeek({ ...base, start, today: today(), existing: items });
+    // the same week with nothing planned yet: used for the weeks after this one
+    WK.template = buildWeek({ ...base, start, today: start, existing: () => null });
+    WK.key = key;
+  }
+  return { T, plan: WK.plan, template: WK.template };
+}
+function weekPlanView(startArg) {
+  const t = today(), thisWeek = weekStart(t);
+  const start = startArg && startArg >= thisWeek ? weekStart(startArg) : thisWeek;
+  setTop('Plan my week', { back: '#/plans' });
+  if (!WK.equip) WK.equip = [...GEN.equip];
+  const p = db.profile;
+  const { T, plan } = weekPlans(start);
+  const G = GOALS[T.goal];
+  const byDate = Object.fromEntries(plan.map(d => [d.date, d]));
+  const fresh = plan.filter(d => d.items);
+  // the week as it will look: what is already there plus the new workouts
+  const days = weekDays(start).map(d => (byDate[d.date]?.items && !d.items.length ? { ...d, label: byDate[d.date].name, items: byDate[d.date].items.map(x => ({ ...x })) } : d));
+  const r = evaluateWeek(days, { T, maxLevel: userLevel(), dayLabel: DAY_SHORT, today: t });
+  const dayCard = d => {
+    const x = byDate[d.date], cur = getSession(d.date);
+    if (x?.items) {
+      const tm = workoutTime(x.items);
+      return `<div class="wk-day new"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge ${x.cardioDay ? '' : 'ok'}">${esc(x.name)}</span></div>
+        <div class="small muted">⏱ ${fmtRange(tm.lo, tm.hi)}${x.cardioDay ? ' · light, counts as active rest' : ''}</div>
+        <ul class="wk-list">${x.items.map(it => `<li><a href="${exHref(it.ex, it.focus)}">${esc(EX[it.ex].name)}</a><span>${isCardio(it.ex) ? esc(it.reps) : `${it.sets} × ${esc(it.reps)}`}</span></li>`).join('')}</ul></div>`;
+    }
+    if (cur && cur.items.length) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">${cur.done ? 'Done' : 'Already planned'}</span></div><div class="small muted">${esc(cur.name)} · kept as it is</div></div>`;
+    if (x?.keep) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">Past</span></div><div class="small muted">${esc(x.name)} day · already over</div></div>`;
+    return `<div class="wk-day rest"><b>${DAY_LONG(d.date)}</b><span class="small muted">Rest</span></div>`;
+  };
+  const lowTime = r.findings.some(f => /Below your goal's volume|Not trained/.test(f.title));
+  view.innerHTML = `
+    <section class="sec" style="margin-top:0"><h2>For your goal</h2>
+      ${p.goal ? '' : `<p class="note" style="color:#ffb84a">No goal set yet, so this uses general fitness. <a href="#/me" style="color:var(--accent)">Set your goal</a>.</p>`}
+      <div class="wk-goal"><b>${G.label}</b><span>${T.days.map(i => DAY_NAMES[i]).join(', ')} · ${T.minutes} min per workout · ${['Beginner', 'Intermediate', 'Advanced'][T.level]}${T.focusGroups.length ? ` · priority: ${EMPHASIS[T.emphasis].label.toLowerCase()}` : ''}</span></div>
+      <p class="note">${G.desc} Targets: ${G.sets[0]}–${G.sets[1]} sets a week per muscle group${G.cardioMust ? `, ${G.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
+      <div class="seg" style="margin-top:6px"><a class="${start === thisWeek ? 'on' : ''}" href="#/week/${thisWeek}">This week</a><a class="${start !== thisWeek ? 'on' : ''}" href="#/week/${addDays(thisWeek, 7)}">Next week</a></div>
+      <div class="small muted" style="margin:12px 0 6px">Equipment</div>
+      <div class="chips wrap">${chip('wk-eq', 'all', 'Everything', WK.equip.length === ALL_EQ.length)}${Object.entries(EQUIP).map(([k, v]) => chip('wk-eq', k, v, WK.equip.length !== ALL_EQ.length && WK.equip.includes(k))).join('')}</div>
+      ${G.cardioMust ? `<label class="switch"><input type="checkbox" data-wk="restCardio" ${WK.restCardio ? 'checked' : ''}><span>Cardio on rest days when the workouts can't hold enough</span></label>` : ''}
+    </section>
+    <div class="group-title"><h2>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(addDays(start, 6), { day: 'numeric', month: 'short' })}</h2><span>${fresh.length} new</span></div>
+    ${days.map(dayCard).join('')}
+    ${scoreHTML(r, 'Week check with these workouts')}
+    ${lowTime ? `<p class="note">${plan.some(d => d.keep) ? "Part of this week is already over or planned, so the new workouts can't reach every target. Next week's plan starts fresh." : `${T.days.length} × ${T.minutes} min doesn't fit all the sets your goal asks for (2–3 min rests included). More time per workout or one more day closes the gap.`}</p>` : ''}
+    ${findingsHTML(r.findings.filter(f => f.type !== 'good').map(f => ({ ...f, action: null })))}
+    ${criteriaHTML(T)}
+    ${fresh.length ? `<div class="field" style="margin-top:14px"><label>Add to the calendar for</label><div class="seg">${[1, 2, 4].map(n => `<button data-act="wk-weeks" data-v="${n}" class="${WK.weeks === n ? 'on' : ''}">${n === 1 ? 'This week' : n + ' weeks'}</button>`).join('')}</div>
+      <span class="note">Repeating the same workouts lets you add weight week by week. Days that already have a workout are never changed.</span></div>
+    <div class="btn-row" style="display:grid;grid-template-columns:1fr 2fr"><button class="btn" data-act="wk-shuffle">Shuffle</button><button class="btn primary" data-act="wk-apply" data-start="${start}">${small(ICON.cal)} Add to calendar</button></div>`
+      : `<div class="empty small">Every training day of this week is already planned or over. Try next week.</div>`}`;
+}
+function applyWeekPlan(start) {
+  const { plan, template } = weekPlans(start);
+  let n = 0;
+  const put = (date, d) => {
+    if (date < today() || getSession(date)?.items.length) return;
+    const x = ensureSession(date, d.name);
+    x.name = d.name; x.done = false;
+    x.items = d.items.map(it => newItem(it.ex, it.sets, it.reps, it.focus || ''));
+    n++;
+  };
+  for (const d of plan) if (d.items) put(d.date, d);
+  for (let w = 1; w < WK.weeks; w++) for (const d of template) if (d.items) put(addDays(d.date, 7 * w), d);
+  save();
+  WK.key = '';
+  toast(`Added ${n} workout${n === 1 ? '' : 's'} to the calendar`, ['Check the week', '#/cal']);
+  calMonth = start.slice(0, 7);
+  location.hash = '#/cal';
 }
 
 // ---------- plans ----------
@@ -876,6 +983,7 @@ function plansView() {
       <a class="btn primary" href="#/gen">${small(ICON.spark)} Create a plan for me</a>
       <button class="btn" data-act="new-plan">${small(ICON.plus)} Empty plan</button>
     </div>
+    <a class="opt" href="#/week" style="margin-top:10px"><div><b>Plan my week</b><span>A full week of workouts for your goal, training days and time, checked against the research</span></div></a>
     <div class="group-title"><h2>My plans</h2><span>${mine.length}</span></div>
     ${mine.length ? mine.map(planCard).join('') : `<div class="sec small muted" style="margin-top:0">Plans you create, generate or customize appear here.</div>`}
     <div class="group-title"><h2>Ready-made plans</h2></div>
@@ -1075,8 +1183,26 @@ function bodySection() {
 function profileView() {
   const p = db.profile;
   setTop('Profile & settings');
+  const T = targetsFor(p);
   view.innerHTML = `
-    <section class="sec" style="margin-top:0"><h2>About you</h2>
+    <section class="sec" style="margin-top:0"><h2>Your goal</h2>
+      <p class="note" style="margin-top:-4px">The week check and "Plan my week" are built around this.</p>
+      <div class="goal-grid">${GOAL_IDS.map(id => `<button class="opt ${p.goal === id ? 'on' : ''}" data-act="p-goal" data-v="${id}"><div><b>${GOALS[id].label}</b><span>${GOALS[id].short}</span></div></button>`).join('')}</div>
+      ${p.goal ? `<p class="note">${GOALS[p.goal].desc}</p>` : ''}
+      <div class="field"><label>Training days</label><div class="chips wrap">${DAY_NAMES.map((d, i) => chip('p-day', i, d, T.days.includes(i))).join('')}</div>
+        <span class="note">${T.days.length} day${T.days.length === 1 ? '' : 's'} a week. Days with a rest day between them recover best.</span></div>
+      <div class="field"><label>Time per workout</label><div class="seg seg-wrap">${SESSION_MINUTES.map(m => `<button data-act="p-min" data-v="${m}" class="${T.minutes === m ? 'on' : ''}">${m} min</button>`).join('')}</div>
+        <span class="note">Including warm-up, rests and stretching.</span></div>
+      <div class="two">
+        <div class="field"><label for="emph">Priority area</label><select id="emph" data-p="emphasis">
+          <option value="auto" ${!p.emphasis || p.emphasis === 'auto' ? 'selected' : ''}>For my sex: ${EMPHASIS[emphasisFor({ ...p, emphasis: 'auto' })].label}</option>
+          ${Object.entries(EMPHASIS).map(([k, v]) => `<option value="${k}" ${p.emphasis === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
+        <div class="field"><label for="oc">Other cardio (min/week)</label><input id="oc" data-p="otherCardio" type="number" inputmode="numeric" min="0" value="${p.otherCardio || 0}"></div>
+      </div>
+      <p class="note">Other cardio: walking, running, cycling or sports outside the app, counted toward your cardio target. Men and women get the same weekly targets, because studies show they gain muscle at the same rate on the same program; the priority area only moves more sets to the muscles you care most about (by default glutes & legs for women, upper body for men).</p>
+      <a class="btn primary block" href="#/week" style="margin-top:6px">${small(ICON.spark)} Plan my week</a>
+    </section>
+    <section class="sec"><h2>About you</h2>
       <p class="note" style="margin-top:-4px">Used to estimate starting weights. After your first workout, suggestions come from your own log.</p>
       <div class="two">
         <div class="field"><label for="bw">Bodyweight (${p.unit})${latestBody() ? ' · from scale' : ''}</label><input id="bw" data-p="bw" type="number" inputmode="decimal" value="${disp(p.bw)}"></div>
@@ -1544,6 +1670,29 @@ const ACT = {
     }
     genChanged();
   },
+  'wk-eq'(b) {
+    const k = b.dataset.v;
+    if (k === 'all') WK.equip = [...ALL_EQ];
+    else {
+      if (WK.equip.length === ALL_EQ.length) WK.equip = [];
+      const i = WK.equip.indexOf(k);
+      i < 0 ? WK.equip.push(k) : WK.equip.splice(i, 1);
+      if (!WK.equip.length) WK.equip = [...ALL_EQ];
+    }
+    keepScroll(() => weekPlanView(location.hash.split('/')[2]));
+  },
+  'wk-shuffle'() { WK.seed++; keepScroll(() => weekPlanView(location.hash.split('/')[2])); },
+  'wk-weeks'(b) { WK.weeks = Number(b.dataset.v); keepScroll(() => weekPlanView(location.hash.split('/')[2])); },
+  'wk-apply'(b) { applyWeekPlan(b.dataset.start); },
+  'p-goal'(b) { db.profile.goal = b.dataset.v; db.profile.set = true; save(); keepScroll(profileView); toast(`Goal: ${GOALS[b.dataset.v].label}`); },
+  'p-day'(b) {
+    const d = Number(b.dataset.v), days = [...targetsFor(db.profile).days];
+    const i = days.indexOf(d);
+    if (i >= 0) { if (days.length === 1) return toast('Keep at least one training day'); days.splice(i, 1); }
+    else { if (days.length >= 6) return toast('Keep at least one rest day'); days.push(d); }
+    db.profile.days = days.sort((a, b) => a - b); save(); keepScroll(profileView);
+  },
+  'p-min'(b) { db.profile.minutes = Number(b.dataset.v); save(); keepScroll(profileView); },
   'gen-shuffle'() { GEN.seed++; GEN.items = null; keepScroll(() => { $('#gen-out').innerHTML = genOut(); }); },
   'gen-rm'(b) { GEN.items.splice(Number(b.closest('.pi').dataset.i), 1); keepScroll(() => { $('#gen-out').innerHTML = genOut(); }); },
   'gen-save'() {
@@ -1705,6 +1854,7 @@ document.addEventListener('click', e => {
 });
 view.addEventListener('change', e => {
   const t = e.target;
+  if (t.dataset.wk === 'restCardio') { WK.restCardio = t.checked; keepScroll(() => weekPlanView(location.hash.split('/')[2])); return; }
   if (t.dataset.f === 'aw' || t.dataset.f === 'ar') {
     const idx = curItem(t), it = getSession(curDate).items[idx];
     if (t.value === '') return;
@@ -1739,7 +1889,7 @@ view.addEventListener('change', e => {
     else p[t.dataset.p] = t.value;
     p.set = true; save();
     toast('Profile saved');
-    if (t.dataset.p === 'useBody') keepScroll(profileView);
+    if (['useBody', 'sex', 'emphasis'].includes(t.dataset.p)) keepScroll(profileView);
   } else if (t.id === 'scale-shot' && t.files[0]) {
     readScreenshot(t.files[0]);
     t.value = '';
