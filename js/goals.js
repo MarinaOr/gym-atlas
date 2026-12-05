@@ -78,7 +78,7 @@ export const EMPHASIS = {
 export const emphasisFor = p => (p.emphasis && p.emphasis !== 'auto' ? p.emphasis : p.sex === 'f' ? 'lower' : p.sex === 'm' ? 'upper' : 'balanced');
 
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-export const SESSION_MINUTES = [30, 45, 60, 75, 90];
+export const SESSION_MINUTES = [30, 45, 60, 75, 90, 105, 120];
 
 // Everything the week check and the week plan need from the profile.
 export function targetsFor(p) {

@@ -517,3 +517,6 @@ a.fi-src { color: #8fb0ff; }
 .wk-list li { display: flex; justify-content: space-between; gap: 10px; }
 .wk-list a { color: var(--text); text-decoration: none; }
 .wk-list span { color: var(--muted); white-space: nowrap; }
+.wk-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.wk-day .pi { margin-top: 6px; }
+button.link { color: var(--accent); font: inherit; text-decoration: underline; padding: 0; background: none; }

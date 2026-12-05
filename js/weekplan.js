@@ -89,7 +89,7 @@ function dayWorkout(type, { G, T, pool, quota, week, cap, bal, usedWeek, usedTyp
   const day = {}, items = [];
   const cardio = cardioMin ? cardioItem(cardioMin, equip, seed) : null;
   const fits = list => workoutTime(cardio ? [...list, cardio] : list).hi <= T.minutes + 4;
-  for (let k = 0; k < 9; k++) {
+  for (let k = 0; k < 12; k++) {
     let best = null, bs = 0.8;
     for (const o of pool) {
       if (items.some(x => x.ex === o.ex) || usedType.has(o.ex)) continue;
