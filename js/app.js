@@ -1729,7 +1729,12 @@ function schedule(t, d) {
 // ---------- actions ----------
 const curItem = b => Number(b.closest('.item')?.dataset.idx);
 const ACT = {
-  back(b) { if (b.dataset.to) location.hash = b.dataset.to; else if (window.history.length > 1) window.history.back(); else location.hash = '#/today'; },
+  // the arrow at the top: one step back when that is where it leads, otherwise straight to the parent screen
+  back(b) {
+    const to = b.dataset.to;
+    if (NAV.depth > 0 && (!to || NAV.stack[NAV.depth - 1] === to)) window.history.back();
+    else navReplace(to || '#/today');
+  },
   'lib-group'(b) { LS.group = b.dataset.v; LS.sub = 'all'; renderChips(); renderList(); },
   'lib-sub'(b) { LS.sub = b.dataset.v; renderChips(); renderList(); },
   'lib-equip'(b) {
@@ -1760,7 +1765,9 @@ const ACT = {
   },
   focus(b) {
     const { id, v } = b.dataset;
-    window.history.replaceState(null, '', exHref(id, v));
+    NAV.stack[NAV.depth] = exHref(id, v);
+    window.history.replaceState({ d: NAV.depth }, '', exHref(id, v));
+    navSave();
     lastHash = location.hash;
     anim?.stop();
     keepScroll(() => exerciseView(id, v));
@@ -2352,7 +2359,59 @@ view.addEventListener('input', e => {
 view.addEventListener('focusin', e => { if (e.target.matches('.set-row input')) setTimeout(() => e.target.select(), 0); });
 
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pendingInstall = e; });
-window.addEventListener('hashchange', route);
+// ---------- back button ----------
+// Android's back button walks the browser history, and every screen (tabs included) adds an entry. Keep at
+// most BACK_MAX steps: the screens are remembered in NAV.stack, each history entry knows its place (state.d),
+// and opening a screen past the limit drops the oldest one. One more back press after that leaves the app
+// (an installed app closes); the count starts again the next time it opens.
+const BACK_MAX = 3;
+const NAV = (() => {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('gymatlas.nav'));
+    if (saved && Number.isInteger(window.history.state?.d) && saved.stack[window.history.state.d] !== undefined) return { stack: saved.stack, depth: window.history.state.d, pending: null };
+  } catch { /* start fresh */ }
+  return { stack: [location.hash || '#/today'], depth: 0, pending: null };
+})();
+const navSave = () => { try { sessionStorage.setItem('gymatlas.nav', JSON.stringify({ stack: NAV.stack })); } catch { /* private mode */ } };
+window.history.replaceState({ d: NAV.depth }, '', NAV.stack[NAV.depth]);
+navSave();
+// Show another screen in place of this one, without adding a back step.
+function navReplace(hash) {
+  NAV.stack[NAV.depth] = hash;
+  window.history.replaceState({ d: NAV.depth }, '', hash);
+  navSave();
+  route();
+}
+window.addEventListener('popstate', () => {
+  document.querySelectorAll('.sheet-ov').forEach(x => x.remove());   // an open sheet closes with its screen
+  const st = window.history.state;
+  if (NAV.pending) {
+    // we stepped back one entry to make room: it now shows the new screen
+    const h = NAV.pending; NAV.pending = null;
+    window.history.replaceState({ d: NAV.depth }, '', h);
+  } else if (Number.isInteger(st?.d)) {
+    // back (or forward) to an entry we know: show the screen remembered for that step
+    NAV.depth = Math.min(st.d, NAV.stack.length - 1);
+    const h = NAV.stack[NAV.depth];
+    if (h && h !== location.hash) window.history.replaceState({ d: NAV.depth }, '', h);
+  } else {
+    // a new screen was opened
+    const h = location.hash || '#/today';
+    if (NAV.depth < BACK_MAX) {
+      NAV.depth++;
+      NAV.stack = [...NAV.stack.slice(0, NAV.depth), h];
+      window.history.replaceState({ d: NAV.depth }, '', h);
+    } else {
+      NAV.stack = [...NAV.stack.slice(1, NAV.depth + 1), h];
+      NAV.pending = h;
+      navSave();
+      window.history.back();
+      return;
+    }
+  }
+  navSave();
+  route();
+});
 route();
 
 if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.search.includes('sw'))) {

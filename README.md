@@ -27,6 +27,7 @@ An installable Android web app (PWA) for the gym:
 - **Machine setup tips** for 39 machine and cable exercises (seat, pads, handles, pulley height).
 - **Your own difficulty rating** per exercise (tap Difficulty on the exercise page or during a workout). Each rating shows the weight it suggests, from your last weights or, without a log, from the estimate. A new rating moves the next suggestion once; after that your log takes over.
 - **Stats tab**: workouts per week, streak, sets/reps/volume, trained muscle areas on a body map, progression per exercise, personal records and training days, for 4 weeks / 3 months / a year / all time.
+- **Back button**: at most 3 steps back through the screens you opened (tabs included); one more press closes the app, and the count starts again next time.
 - Works offline. All data stays on the phone (export/import a backup from Profile).
 
 No build step and no dependencies. It's plain HTML/CSS/JS.
