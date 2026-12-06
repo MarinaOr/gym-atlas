@@ -11,9 +11,9 @@ import { RENDERS, RENDERS_BAD } from './renders.js';
 import './faults.js';
 import { stats } from './stats.js';
 import { workoutTime, fmtRange, REST } from './timing.js';
-import { GOALS, GOAL_IDS, EMPHASIS, emphasisFor, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria } from './goals.js';
-import { buildWeek } from './weekplan.js';
-import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, planKcal, doneKcal, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
+import { GOALS, GOAL_IDS, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
+import { buildWeek, shapeFor, orderFor } from './weekplan.js';
+import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, recWeight, bandRec, PER_LABEL,
@@ -34,7 +34,7 @@ const PLAN_SIZES = [4, 6, 8, 10, 12, 15, 20];
 function timeHTML(items, cls = '') {
   if (!items.length) return '';
   const t = workoutTime(items);
-  return `<div class="time-est ${cls}">⏱ <b>About ${fmtRange(t.lo, t.hi)}</b><span>Exercises ${fmtRange(...t.exercises)}${t.warm ? ` · warm-up ${t.warm} min` : ''}${t.stretch ? ` · stretching ${t.stretch} min` : ''} · resting ${REST[0]}–${REST[1]} min between sets</span></div>`;
+  return `<div class="time-est ${cls}"><b>${small(ICON.clock, 15)} About ${fmtRange(t.lo, t.hi)}</b><span>Exercises ${fmtRange(...t.exercises)}${t.warm ? ` · warm-up ${t.warm} min` : ''}${t.stretch ? ` · stretching ${t.stretch} min` : ''} · resting ${REST[0]}–${REST[1]} min between sets</span></div>`;
 }
 
 // 3D render file name for an exercise or focus option ("hip-thrust@hams" -> "hip-thrust--hams"), or null if there is none
@@ -105,24 +105,50 @@ const tooHard = exId => levelOf(exId) > userLevel();
 const levelBadge = exId => (tooHard(exId) ? `<span class="lvl-badge" title="Harder than your level">${EX[exId].level}</span>` : '');
 
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+// One icon family: 24 px grid, 2 px rounded strokes (same style as the bottom bar).
 const ICON = {
   back: I('<path d="m15 18-6-6 6-6"/>'),
   next: I('<path d="m9 18 6-6-6-6"/>'),
-  play: I('<path d="M7 4v16l13-8z" fill="currentColor"/>'),
+  play: I('<path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z" fill="currentColor"/>'),
+  pause: I('<rect x="6" y="4" width="4" height="16" rx="1" fill="currentColor"/><rect x="14" y="4" width="4" height="16" rx="1" fill="currentColor"/>'),
   grow: I('<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>'),
-  pause: I('<path d="M7 4h3v16H7zM14 4h3v16h-3z" fill="currentColor"/>'),
   check: I('<path d="M5 12.5 10 17 19 7"/>', 'stroke-width="3"'),
   plus: I('<path d="M12 5v14M5 12h14"/>'),
-  trash: I('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>'),
+  minus: I('<path d="M5 12h14"/>'),
+  trash: I('<path d="M4 7h16M10 11v6M14 11v6M9 7V4.5h6V7M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7"/>'),
   up: I('<path d="m6 15 6-6 6 6"/>'),
   down: I('<path d="m6 9 6 6 6-6"/>'),
   close: I('<path d="M6 6l12 12M18 6 6 18"/>'),
-  cal: I('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
-  swap: I('<path d="M4 8h14l-4-4M20 16H6l4 4"/>'),
+  cal: I('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
+  swap: I('<path d="M4 8h13l-4-4M20 16H7l4 4"/>'),
   grip: I('<path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01"/>', 'stroke-width="3.2"'),
-  flame: I('<path d="M12 3c1 3 4 4.5 4 8.5a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-7.5z"/>'),
+  flame: I('<path d="M12 21a6 6 0 0 0 6-6c0-4-3-6.5-4-10-2.5 1.5-4 4-4 6.5-1-.5-1.6-1.6-1.8-2.6C6.8 10.3 6 12.3 6 15a6 6 0 0 0 6 6z"/><path d="M12 21a2.5 2.5 0 0 1-2.5-2.5c0-1.7 1.3-2.6 2.5-4 1.2 1.4 2.5 2.3 2.5 4A2.5 2.5 0 0 1 12 21z"/>'),
   leaf: I('<path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14zM5 19l7-7"/>'),
-  spark: I('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>'),
+  spark: I('<path d="M11 3.5 12.6 8.4 17.5 10l-4.9 1.6L11 16.5l-1.6-4.9L4.5 10l4.9-1.6zM18.5 15l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'),
+  clock: I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+  home: I('<path d="M3.5 10.5 12 3.5l8.5 7"/><path d="M5.5 9v10.5a1 1 0 0 0 1 1H10v-6h4v6h3.5a1 1 0 0 0 1-1V9"/>'),
+  dumbbell: I('<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11"/>'),
+  clipboard: I('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 10h6M9 14h6M9 18h3"/>'),
+  trend: I('<path d="M3 20h18"/><path d="m4 15 5-5 4 3 7-7"/><path d="M15 6h5v5"/>'),
+  user: I('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
+  edit: I('<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14.5 7.5 3 3"/>'),
+  sliders: I('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>'),
+  info: I('<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'),
+  alert: I('<path d="M10.3 4.3 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/>'),
+  okc: I('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.8 2.8L16 10"/>'),
+  bulb: I('<path d="M9 18h6M10 21h4M8.5 14.5A6 6 0 1 1 15.5 14.5c-.8.7-1.5 1.6-1.5 2.5v1h-4v-1c0-.9-.7-1.8-1.5-2.5z"/>'),
+  sun: I('<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>'),
+  moon: I('<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>'),
+  monitor: I('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'),
+  target: I('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'),
+  more: I('<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>'),
+  pulse: I('<path d="M3 12h4l2.5-6 5 12 2.5-6h4"/>'),
+  copy: I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'),
+  save: I('<path d="M6 3.5h12a1 1 0 0 1 1 1V21l-7-4.5L5 21V4.5a1 1 0 0 1 1-1z"/>'),
+  list: I('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>', 'stroke-width="2.2"'),
+  shield: I('<path d="M12 3 5 6v5.5c0 4.3 3 7.9 7 9.5 4-1.6 7-5.2 7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>'),
+  repeat: I('<path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 11V9.5A3.5 3.5 0 0 1 7 6h13.5M7 21.5 3.5 18 7 14.5"/><path d="M20.5 13v1.5A3.5 3.5 0 0 1 17 18H3.5"/>'),
+  x: I('<path d="M18 6 6 18M6 6l12 12"/>'),
 };
 const small = (icon, s = 16) => icon.replace('<svg', `<svg width="${s}" height="${s}"`);
 
@@ -132,10 +158,22 @@ const scrollMem = {};
 let lastHash = location.hash;
 
 // ---------- shell ----------
-function setTop(title, { back, actions = '' } = {}) {
+// Main tabs show the profile button on the right; inner pages show a back button on the left.
+function setTop(title, { back, actions = '', profile = !back } = {}) {
   const b = back ? `<button class="icon-btn" data-act="back" data-to="${back === true ? '' : back}" aria-label="Back">${ICON.back}</button>` : '';
-  topbar.innerHTML = `${b}<h1>${esc(title)}</h1>${actions}`;
+  const me = profile ? `<a class="icon-btn me-btn" href="#/me" aria-label="Profile and settings">${ICON.user}</a>` : '';
+  topbar.innerHTML = `${b}<h1>${esc(title)}</h1>${actions}${me}`;
 }
+// Theme: the profile choice (system, light or dark); "system" follows the phone and updates live.
+const darkQuery = matchMedia('(prefers-color-scheme: light)');
+function applyTheme() {
+  const t = db.profile.theme || 'system';
+  const dark = t === 'dark' || (t !== 'light' && !darkQuery.matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  $('meta[name=theme-color]')?.setAttribute('content', dark ? '#0f0e10' : '#f6f4f3');
+}
+darkQuery.addEventListener?.('change', applyTheme);
+applyTheme();
 function toast(msg, link) {
   document.querySelector('.toast')?.remove();
   const t = document.createElement('div');
@@ -164,8 +202,9 @@ function route() {
   anim?.stop(); anim = null;
   stopFollow();
   document.body.classList.remove('has-cta', 'following');
-  const [r, a, b] = (location.hash.slice(2) || 'ex').split('/');
-  const tab = { ex: 'ex', cal: 'cal', day: 'cal', routine: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', week: 'plans', stats: 'stats', me: 'me' }[r] || 'ex';
+  const [r, a, b] = (location.hash.slice(2) || 'today').split('/');
+  const tab = r === 'day' || r === 'routine' ? ((a || today()) === today() ? 'today' : 'cal')
+    : { today: 'today', ex: 'ex', cal: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', week: 'plans', stats: 'stats', me: '' }[r] ?? 'today';
   document.querySelectorAll('.nav a').forEach(n => n.classList.toggle('on', n.dataset.tab === tab));
   if (r === 'ex' && a) exerciseView(decodeURIComponent(a), b || '');
   else if (r === 'cal') calendarView();
@@ -177,8 +216,82 @@ function route() {
   else if (r === 'week') weekPlanView(a);
   else if (r === 'stats') statsView();
   else if (r === 'me') profileView();
-  else libraryView();
+  else if (r === 'ex') libraryView();
+  else todayView();
   window.scrollTo(0, scrollMem[location.hash] || 0);
+}
+
+// ---------- today (home) ----------
+// The first screen answers "what do I do today?": today's workout with one big button, the week at a
+// glance, and the few actions people use most. Everything else is one tap away in the tabs.
+const setsOf = s => s.items.reduce((n, it) => n + it.sets.length, 0);
+const setsDone = s => s.items.reduce((n, it) => n + it.sets.filter(x => x.done).length, 0);
+function todayView() {
+  setTop('Today');
+  const t = today(), s = getSession(t), p = db.profile, T = targetsFor(p);
+  const start = weekStart(t), days = weekDays(start);
+  const acts = activitiesOn(t);
+  const wd = (parseISO(t).getDay() + 6) % 7;
+  // today's workout card
+  let main;
+  if (s?.items.length) {
+    const n = setsOf(s), d = setsDone(s), tm = workoutTime(s.items);
+    const label = s.done ? 'View workout' : d ? 'Continue workout' : 'Start workout';
+    main = `<section class="hero-card ${s.done ? 'is-done' : ''}">
+      <div class="hc-top"><span class="eyebrow">${s.done ? 'Done today' : "Today's workout"}</span>${s.done ? `<span class="badge ok">${small(ICON.check, 13)} Complete</span>` : ''}</div>
+      <h2>${esc(s.name)}</h2>
+      <div class="stat-row">
+        <span>${small(ICON.dumbbell, 15)} ${s.items.length} exercise${s.items.length === 1 ? '' : 's'}</span>
+        <span>${small(ICON.clock, 15)} ${fmtRange(tm.lo, tm.hi)}</span>
+        <span>${small(ICON.flame, 15)} ${d && !s.done ? `≈ ${Math.round(doneKcal(s))} of ${fmtKcal(planKcal(s.items))}` : `≈ ${fmtKcal(s.done ? doneKcal(s) : planKcal(s.items))}`}</span></div>
+      <div class="progress lg" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${d}" aria-label="Sets done"><span style="width:${n ? (d / n) * 100 : 0}%"></span></div>
+      <div class="small muted">${d} of ${n} sets done</div>
+      <a class="btn ${s.done ? '' : 'primary'} block lg" href="#/day/${t}">${s.done ? '' : small(ICON.play, 16)} ${label}</a></section>`;
+  } else {
+    const rest = !T.days.includes(wd);
+    main = `<section class="hero-card empty-card">
+      <span class="eyebrow">${rest ? 'Rest day' : 'Nothing planned yet'}</span>
+      <h2>${acts.length ? 'Active day' : rest ? 'Recover today' : 'Ready when you are'}</h2>
+      <p class="muted small">${acts.length ? `${acts.map(a => esc(activityName(a))).join(', ')} logged.` : rest ? 'Muscles grow while they recover. A walk or some stretching is a good idea.' : "Today is one of your training days. Plan the week or pick a workout for today."}</p>
+      <div class="btn-row two-btns">${rest ? `<a class="btn" href="#/day/${t}">${small(ICON.plus)} Workout anyway</a>` : `<button class="btn primary" data-act="load-plan" data-date="${t}">${small(ICON.clipboard)} Pick a workout</button>`}
+        <a class="btn ${rest ? 'primary' : ''}" href="#/week/${start}">${small(ICON.spark)} Plan my week</a></div></section>`;
+  }
+  // next workout after today
+  const next = Object.entries(db.sessions).filter(([d, x]) => d > t && x.items?.length && !x.done).sort(([a], [b]) => (a < b ? -1 : 1))[0];
+  const nextHTML = next ? `<a class="row-link" href="#/day/${next[0]}"><span class="ic">${ICON.cal}</span><span class="t"><small>Next workout</small><b>${esc(next[1].name)}</b></span><span class="muted small">${DAY_LONG(next[0])}</span>${small(ICON.next, 18)}</a>` : '';
+  // the week at a glance
+  const r = evaluateWeek(days, { T, maxLevel: userLevel(), dayLabel: DAY_SHORT, today: t });
+  const kc = weekKcal(start);
+  const nDone = days.filter(d => d.done || (d.date < t && d.items.length) || (d.date <= t && d.act.any)).length;
+  const nPlan = days.filter(d => getSession(d.date)?.items.length || d.act.any).length;
+  const dot = d => {
+    const x = getSession(d.date), has = x?.items.length, isT = d.date === t;
+    const st = d.done ? 'done' : d.missed ? 'missed' : has ? 'planned' : d.act.any ? (d.date <= t ? 'done' : 'planned') : 'rest';
+    const lbl = `${DAY_SHORT(d.date)}: ${st === 'missed' ? 'not done' : st}`;
+    return `<a class="wk-dot ${st} ${isT ? 'today' : ''}" href="#/day/${d.date}" aria-label="${esc(lbl)}"><small>${DAY_SHORT(d.date).slice(0, 2)}</small><span>${st === 'done' ? small(ICON.check, 14) : parseISO(d.date).getDate()}</span></a>`;
+  };
+  const weekHTML = `<section class="sec">
+      <div class="sec-h"><h2>This week</h2><button class="link-btn" data-act="week-check">Week check ${small(ICON.next, 14)}</button></div>
+      <div class="wk-dots">${days.map(dot).join('')}</div>
+      <div class="mini-stats">
+        <div><b>${nDone}<small>/${Math.max(nPlan, T.days.length)}</small></b><span>active days</span></div>
+        <div><b>${Math.round(kc.done / 10) * 10}</b><span>kcal burned</span></div>
+        <button class="score-mini ${SCORE_CLS(r.score)}" data-act="week-check"><b>${r.score}</b><span>${esc(r.label)}</span></button>
+      </div></section>`;
+  const goal = p.goal ? `${GOALS[T.goal].label}${areaSummary(T) ? ` · ${areaSummary(T)}` : ''}` : 'Set your goal';
+  const tile = (href, icon, title, sub, act = '') => `<${act ? 'button' : 'a'} class="qa" ${act ? `data-act="${act}" data-date="${t}"` : `href="${href}"`}><span class="ic">${icon}</span><b>${title}</b><span>${sub}</span></${act ? 'button' : 'a'}>`;
+  view.innerHTML = `
+    <div class="greet"><span class="muted">${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
+      <a class="goal-chip" href="#/me">${small(ICON.target, 14)} ${esc(goal)}</a></div>
+    ${main}
+    ${nextHTML}
+    ${weekHTML}
+    <div class="qa-grid">
+      ${tile(`#/week/${start}`, ICON.spark, 'Plan my week', 'Workouts for your goal')}
+      ${tile('', ICON.pulse, 'Log an activity', 'Class, ride, hike…', 'act-add')}
+      ${tile('#/gen', ICON.clipboard, 'Create a plan', 'Pick muscles and time')}
+      ${tile('#/ex', ICON.dumbbell, 'Exercises', 'Form guides & muscles')}
+    </div>`;
 }
 
 // ---------- library ----------
@@ -328,8 +441,25 @@ function dodontHTML(ex) {
   const ok = bad3d ? `<img class="r3d" src="${imgSrc(k, w)}" alt="Correct position" loading="lazy">` : thumb(ex, w, true);
   const no = bad3d ? `<img class="r3d" src="${imgSrc(k, 'b')}" alt="Wrong: ${esc(ex.fig.bad.txt)}" loading="lazy">` : thumb(ex, 'bad');
   return `<div class="dodont">
-      <figure class="ok"><div class="fig-box">${ok}</div><figcaption><b>✓</b> Do this</figcaption></figure>
-      <figure class="no"><div class="fig-box">${no}</div><figcaption><b>✕</b> Avoid: ${esc(ex.fig.bad.txt)}</figcaption></figure></div>`;
+      <figure class="ok"><div class="fig-box">${ok}</div><figcaption><b>${small(ICON.check, 14)}</b> Do this</figcaption></figure>
+      <figure class="no"><div class="fig-box">${no}</div><figcaption><b>${small(ICON.x, 14)}</b> Avoid: ${esc(ex.fig.bad.txt)}</figcaption></figure></div>`;
+}
+// kcal for this exercise at the user's weight: per rep (or per minute of a hold or of cardio), for the
+// target sets and reps, and for what was logged last time.
+function energyHTML(ex, fid, last) {
+  const def = { ex: ex.id, focus: fid, ...defaultsFor(ex.id) };
+  const row = (l, v) => `<div class="rec-row"><span class="muted">${l}</span><b>${v}</b></div>`;
+  let h;
+  if (ex.rec.cardio) {
+    h = row('Per 10 minutes', `≈ ${Math.round(exerciseKcal({ ...def, sets: 1, reps: '10 min' }))} kcal`) + row(`${esc(def.reps)}`, `≈ ${Math.round(exerciseKcal(def))} kcal`);
+  } else {
+    const timed = isTimed(def.reps), per = kcalPerRep(def);
+    h = row(timed ? 'Per 10 seconds held' : 'Per rep', `≈ ${(timed ? per / 3.5 * 10 : per).toFixed(2)} kcal`)
+      + row(`Target: ${def.sets} × ${esc(def.reps)}, with rests`, `≈ ${Math.round(exerciseKcal(def))} kcal`)
+      + (timed ? '' : row(`${def.sets} × 15 instead`, `≈ ${Math.round(exerciseKcal({ ...def, reps: '15' }))} kcal`));
+  }
+  if (last) h += row(`Last time: ${last.sets.map(setFmt(ex)).join(', ')}`, `≈ ${Math.round(exerciseKcal({ ex: ex.id, focus: last.focus || fid, reps: def.reps, sets: last.sets.map(x => ({ r: x.r })) }))} kcal`);
+  return `${h}<p class="note">${ex.rec.cardio ? 'From the machine\'s MET' : `Counted at ${workMet(def)} MET while the set is going and 2.5 MET for the rests`}, at ${fmtW(bodyKg())}. ${ex.rec.cardio ? 'More minutes add more.' : 'More reps or sets add more.'} <button class="link" data-act="kcal-info">How?</button></p>`;
 }
 function exerciseView(id, fid = '') {
   const ex = EX[id];
@@ -349,14 +479,15 @@ function exerciseView(id, fid = '') {
       </div>${r3d(d) ? `<div class="seg view-seg"><button class="${VIEW_2D ? '' : 'on'}" data-act="view-mode" data-v="3d">3D</button><button class="${VIEW_2D ? 'on' : ''}" data-act="view-mode" data-v="2d">Drawing</button></div><button class="play grow" data-act="hero-grow" aria-label="Make the picture bigger">${ICON.grow}</button>` : ''}</div>
     ${r3d(d) ? camRow() : ''}
     <div class="ex-head"><h1>${ex.name}</h1>
-      <div>${fid ? `<span class="tag lvl">${esc(focusLabel(ex, fid))} focus</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">Difficulty: ${ex.level}${db.levels?.[ex.id] ? ' (yours)' : ''} ✎</button><span class="tag">${ex.reps}</span></div></div>
+      <div>${fid ? `<span class="tag lvl">${esc(focusLabel(ex, fid))} focus</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Difficulty: ${ex.level}${db.levels?.[ex.id] ? ' (yours)' : ''}</button><span class="tag">${ex.reps}</span></div></div>
     ${levelNotice(ex, fid)}
     ${ex.focus ? focusSection(ex, fid) : ''}
     <section class="sec"><h2>Muscles worked</h2>${bodyMap(d.pri, d.sec)}
       <div class="legend"><div class="small muted">Main target</div>${legendRows(d.pri, 'is-pri')}
       ${d.sec.length ? `<div class="small muted" style="margin-top:6px">Also works</div>${legendRows(d.sec, 'is-sec')}` : ''}</div></section>
     <section class="sec"><h2>Recommended weight</h2>${recHTML(ex, last)}</section>
-    ${ex.setup ? `<section class="sec"><h2>⚙ How to set up the machine</h2><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}
+    <section class="sec"><h2>${small(ICON.flame, 17)} Energy</h2>${energyHTML(ex, fid, last)}</section>
+    ${ex.setup ? `<section class="sec"><h2>${small(ICON.sliders, 17)} How to set up the machine</h2><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}
     <section class="sec"><h2>How to do it</h2><ol class="steps">${ex.steps.map(s => `<li>${s}</li>`).join('')}</ol></section>
     <section class="sec"><h2>What to avoid</h2>${dodont}<ul class="avoid">${ex.avoid.map(s => `<li>${s}</li>`).join('')}</ul></section>
     <section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>
@@ -468,14 +599,14 @@ function itemHTML(date, it, idx) {
   return `<div class="item ${n && nDone === n ? 'complete' : ''}" data-idx="${idx}">
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${levelBadge(ex.id)}${focusSel}
-        <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${last ? ` · Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
+        <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b> · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
         ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
-        ${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}">Difficulty: ${ex.level} ✎</button>`}
-        ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">⚙ ${cardio ? 'Machine setup' : 'Machine setup'}</button>` : ''}</div></div>
+        <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Difficulty ${ex.level}, change">${small(ICON.edit, 13)} ${ex.level}</button>`}
+        ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">${small(ICON.sliders, 13)} Machine setup</button>` : ''}</div></div></div>
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     <div class="item-foot">
       <button class="btn sm" data-act="add-set">${small(ICON.plus, 15)} Set</button>
-      <button class="btn sm" data-act="rm-set">− Set</button>
+      <button class="btn sm" data-act="rm-set">${small(ICON.minus, 15)} Set</button>
       ${last ? `<button class="btn sm" data-act="fill-last">Use last</button>` : ''}
       <span style="flex:1"></span>
       <button class="btn sm ghost danger" data-act="rm-item" aria-label="Remove exercise">${small(ICON.trash, 15)}</button>
@@ -487,49 +618,59 @@ function dayView(date) {
   curDate = date;
   const t = today();
   const rel = date === t ? 'Today' : date === addDays(t, 1) ? 'Tomorrow' : date === addDays(t, -1) ? 'Yesterday' : '';
-  setTop(fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long' }), { back: '#/cal' });
   const s = getSession(date);
+  const has = s && s.items.length;
+  setTop(rel ? `${rel}'s workout` : 'Workout', { back: date === t ? '#/today' : '#/cal', actions: has ? `<button class="icon-btn" data-act="day-more" aria-label="More actions">${ICON.more}</button>` : '' });
   const nav = `<div class="day-head"><a class="icon-btn" href="#/day/${addDays(date, -1)}" aria-label="Previous day">${ICON.back}</a>
-    <div class="t"><b>${rel || fmtDate(date, { weekday: 'long' })}</b><span class="small muted">${fmtDate(date, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
+    <div class="t"><b>${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</b>${rel ? `<span class="small muted">${rel}</span>` : ''}</div>
     <a class="icon-btn" href="#/day/${addDays(date, 1)}" aria-label="Next day">${ICON.next}</a></div>`;
-  if (!s || !s.items.length) {
+  if (!has) {
     view.innerHTML = `${nav}<div class="empty">${ICON.cal}<p>${activitiesOn(date).length ? 'No workout from a plan on this day.' : 'No workout on this day yet.'}</p></div>${activitiesHTML(date)}
-      <button class="opt" data-act="load-plan"><div><b>Load a plan</b><span>For example Glutes & Quads Day, Push Day, or one of yours</span></div></button>
-      <button class="opt" data-act="gen-for-day"><div><b>Create a plan for me</b><span>Pick muscle groups, 4 to 20 exercises and optional cardio</span></div></button>
-      <button class="opt" data-act="pick-ex"><div><b>Build a custom workout</b><span>Pick exercises from the library</span></div></button>`;
+      <button class="opt" data-act="load-plan"><span class="ic">${ICON.clipboard}</span><div><b>Load a plan</b><span>For example Glutes & Quads Day, Push Day, or one of yours</span></div></button>
+      <button class="opt" data-act="gen-for-day"><span class="ic">${ICON.spark}</span><div><b>Create a plan for me</b><span>Pick muscle groups, 4 to 20 exercises and optional cardio</span></div></button>
+      <button class="opt" data-act="pick-ex"><span class="ic">${ICON.dumbbell}</span><div><b>Build a custom workout</b><span>Pick exercises from the library</span></div></button>`;
     return;
   }
-  const allDone = s.items.length && s.items.every(it => it.sets.every(x => x.done));
+  const allDone = s.items.every(it => it.sets.every(x => x.done));
   view.innerHTML = `${nav}
-    ${s.done ? `<div class="done-banner"><span>✓ Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
+    ${s.done ? `<div class="done-banner"><span>${small(ICON.okc, 18)} Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
     <input class="name-in" id="day-name" value="${esc(s.name)}" aria-label="Workout name">
-    ${timeHTML(s.items, 'day')}
-    <div id="day-kcal">${kcalLine(date)}</div>
-    <p class="note" style="margin:-4px 0 10px">Weights and reps are pre-filled with the suggestion or last time's numbers. Change them if needed and tap ✓. Tap + to edit set by set.</p>
+    <div id="day-sum">${daySummary(date)}</div>
+    ${db.profile.tipDay ? '' : `<div class="tip-card"><span class="ic">${ICON.bulb}</span><p>Weights and reps are filled in with the suggestion or last time's numbers. Change them if needed and tap ${small(ICON.check, 13)} when a set is done. Tap + to edit set by set.</p><button class="icon-btn" data-act="tip-ok" aria-label="Got it, hide this tip">${ICON.x}</button></div>`}
     ${routineHTML(date, s, 'warmup')}
     <div id="items" data-sort="day">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
+    <button class="btn block add-ex" data-act="pick-ex">${small(ICON.plus)} Add exercises</button>
     ${routineHTML(date, s, 'stretch')}
-    <button class="btn block check-btn" data-act="day-check">${small(ICON.spark)} Check this workout</button>
-    <div class="day-actions">
-      <button class="btn" data-act="pick-ex">${small(ICON.plus)} Add exercises</button>
-      <button class="btn" data-act="load-plan">Load a plan</button>
-      <button class="btn" data-act="save-plan">Save as plan</button>
-      <button class="btn" data-act="copy-day">Copy to another day</button>
-      <button class="btn danger" data-act="clear-day">Clear day</button>
-    </div>
-    ${!s.done ? `<button class="btn ${allDone ? 'primary' : ''} block" style="margin-top:10px" data-act="toggle-done">${small(ICON.check)} Finish workout</button>` : ''}
+    <button class="btn block check-btn" data-act="day-check">${small(ICON.shield)} Check this workout</button>
+    ${!s.done ? `<button class="btn ${allDone ? 'primary' : ''} block lg" style="margin-top:10px" data-act="toggle-done">${small(ICON.check)} Finish workout</button>` : ''}
     ${activitiesHTML(date)}`;
+}
+// Time, energy and sets for the day at a glance; "Details" explains both estimates.
+function daySummary(date) {
+  const s = getSession(date);
+  if (!s?.items.length) return '';
+  const t = workoutTime(s.items), n = setsOf(s), d = setsDone(s);
+  const done = doneKcal(s), all = planKcal(s.items);
+  return `<div class="day-sum">
+      <div class="ds"><span>${small(ICON.clock, 15)} Time</span><b>${fmtRange(t.lo, t.hi)}</b></div>
+      <div class="ds"><span>${small(ICON.flame, 15)} Energy</span><b>${done ? `≈ ${Math.round(done)}<small> / ${Math.round(all)} kcal</small>` : `≈ ${fmtKcal(all)}`}</b></div>
+      <div class="ds"><span>${small(ICON.check, 15)} Sets</span><b>${d}<small> / ${n}</small></b></div>
+      <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${d}" aria-label="Sets done"><span style="width:${n ? (d / n) * 100 : 0}%"></span></div>
+      <button class="link-btn ds-more" data-act="kcal-info">How these are estimated ${small(ICON.info, 14)}</button></div>`;
+}
+// kcal of one exercise in a workout: the sets ticked off, out of the whole exercise
+function itemKcalHTML(it) {
+  const all = exerciseKcal(it), done = exerciseKcal(it, undefined, true);
+  return `${small(ICON.flame, 12)} ${done && done < all - 0.5 ? `≈ ${Math.round(done)} of ${Math.round(all)} kcal` : `≈ ${Math.round(all)} kcal`}`;
 }
 
 // ---------- activities outside the plans ----------
-// "Burned so far" for what is ticked off, otherwise the estimate for the whole workout
-function kcalLine(date) {
-  const s = getSession(date);
-  if (!s?.items.length) return '';
-  const done = doneKcal(s), all = planKcal(s.items);
-  return `<div class="kcal-line">🔥 ${done ? `<b>≈ ${fmtKcal(done)}</b> burned${!s.done && all > done * 1.05 ? ` of about ${fmtKcal(all)}` : ''}` : `<b>≈ ${fmtKcal(all)}</b> for this workout`}<button class="link" data-act="kcal-info">How?</button></div>`;
+function refreshKcal() {
+  const el = $('#day-sum'), s = curDate && getSession(curDate);
+  if (!el || !s) return;
+  el.innerHTML = daySummary(curDate);
+  view.querySelectorAll('.item[data-idx]').forEach(x => { const it = s.items[Number(x.dataset.idx)], k = x.querySelector('.ikc'); if (it && k) k.innerHTML = itemKcalHTML(it); });
 }
-const refreshKcal = () => { const el = $('#day-kcal'); if (el && curDate) el.innerHTML = kcalLine(curDate); };
 function effectText(a) {
   const e = activityEffect(a);
   const bits = [e.cardio && `${e.cardio} min toward your cardio target`, e.strong ? `a strength day (${(AREAS[a.areas] || AREAS.full).name.toLowerCase()})` : e.strengthMin && 'a little strength work'].filter(Boolean);
@@ -612,18 +753,23 @@ function activitySheet(date, old) {
   });
 }
 function kcalInfo() {
-  sheet(`${sheetHead('How kcal are estimated')}<div class="sheet-body"><p>kcal = MET × your weight × hours. A MET says how many times more energy an activity takes than resting; the values come from the <a href="https://pacompendium.com/" target="_blank" rel="noopener" style="color:var(--accent)">2024 Compendium of Physical Activities</a>.</p>
-    <ul class="cues"><li>Weight used: <b>${fmtW(bodyKg())}</b>${latestBody() ? ', from your latest scale measurement' : ', from your profile'}.</li>
-    <li>Workouts count the sets you ticked off, with their rests. Warm-up and stretching are left out.</li>
-    <li>On the treadmill, a logged distance sets the pace; without it, brisk walking is assumed.</li>
-    <li>It includes what your body would burn at rest in that time.</li></ul>
-    <p class="note">It is a rough estimate, the same for everyone of your weight. Fitness, body composition and how long you really rest all change it, so use it to compare sessions and weeks rather than as an exact number.</p></div>`);
+  const s = curDate && location.hash.startsWith('#/day/') ? getSession(curDate) : null;
+  const t = s?.items.length ? workoutTime(s.items) : null;
+  sheet(`${sheetHead('How time and kcal are estimated')}<div class="sheet-body">
+    ${t ? `<h3 class="cues-h">${small(ICON.clock, 16)} Time: about ${fmtRange(t.lo, t.hi)}</h3><p class="small">Exercises ${fmtRange(...t.exercises)}${t.warm ? ` · warm-up ${t.warm} min` : ''}${t.stretch ? ` · stretching ${t.stretch} min` : ''}, with ${REST[0]}–${REST[1]} min of rest between sets and about a minute to set up each exercise.</p>` : ''}
+    <h3 class="cues-h">${small(ICON.flame, 16)} kcal</h3>
+    <p class="small">kcal = MET × your weight × hours. A MET says how many times more energy something takes than sitting still; the values come from the <a href="https://pacompendium.com/" target="_blank" rel="noopener" style="color:var(--accent)">2024 Compendium of Physical Activities</a>.</p>
+    <ul class="cues"><li><b>Per exercise, from the reps.</b> Each set counts its reps (the ones you log, or the middle of the target) at about 3.5 s each, or the seconds of a hold. That time is counted at 8 MET for squats, hinges, lunges and hip thrusts, 6 MET for presses, rows and pull-ups, and 5 MET for single-joint and core moves. The rests and set-up count at 2.5 MET. A typical workout comes out at about 3.5 MET overall, the Compendium's value for weight training.</li>
+    <li>So more reps or more sets means more kcal, and harder movements burn more per rep. The weight on the bar is not used.</li>
+    <li>Cardio uses the machine's MET; on the treadmill a logged distance sets the pace.</li>
+    <li>Weight used: <b>${fmtW(bodyKg())}</b>${latestBody() ? ', from your latest scale measurement' : ', from your profile'}. Warm-up and stretching are left out. The numbers include what your body burns at rest.</li></ul>
+    <p class="note">The split per exercise is this app's own estimate. It is the same for everyone of your weight; fitness, body composition and how long you really rest all change it, so use it to compare exercises, sessions and weeks rather than as an exact number.</p></div>`);
 }
 // The week's kcal: total, one bar per day, and what the number means for the goal
 function weekKcalHTML(start, T) {
   const w = weekKcal(start), max = Math.max(1, ...w.days.map(d => d.done + d.planned));
   if (!w.done && !w.planned) return '';
-  return `<div class="kcal-week"><div class="kcal-h"><span>🔥 <b>≈ ${fmtKcal(w.done)}</b> burned${w.planned ? `<span class="muted"> · about ${fmtKcal(w.planned)} still planned</span>` : ''}</span><button class="link" data-act="kcal-info">How?</button></div>
+  return `<div class="kcal-week"><div class="kcal-h"><span>${small(ICON.flame, 15)} <b>≈ ${fmtKcal(w.done)}</b> burned${w.planned ? `<span class="muted"> · about ${fmtKcal(w.planned)} still planned</span>` : ''}</span><button class="link" data-act="kcal-info">How?</button></div>
     <div class="week-bars dow">${w.days.map(d => `<div class="wb"><span class="${d.done ? '' : 'ghost'}" style="height:${((d.done + d.planned) / max) * 100}%"></span><b>${d.done + d.planned ? Math.round((d.done + d.planned) / 10) * 10 : ''}</b><i>${DAY_SHORT(d.date)}</i></div>`).join('')}</div>
     ${T.goal === 'lose' || T.goal === 'define' ? `<p class="note">For scale: the ACSM links about 1,200–2,000 kcal of exercise a week with not gaining weight, and about 2,000 or more with losing it. Food still matters most. <a class="fi-src" href="https://www.unm.edu/~lkravitz/Article%20folder/RegainUNM.html" target="_blank" rel="noopener">Source: Kravitz, review of ACSM 2009</a></p>` : ''}</div>`;
 }
@@ -706,20 +852,23 @@ function routineHTML(date, s, kind) {
   const ramp = kind === 'warmup' ? rampUp(date, s) : [];
   const ids = [...moves.map(m => m.id), ...ramp.map(r => 'ramp:' + r.ex.id)];
   const nDone = ids.filter(id => done[id]).length;
-  const open = ROUTINE_OPEN[kind + '|' + date] ?? nDone < ids.length;
+  // folded by default so the workout itself stays near the top; the play button starts it in one tap
+  const open = ROUTINE_OPEN[kind + '|' + date] ?? false;
+  const complete = nDone === ids.length;
   const mins = totalMin(moves) + ramp.length * 2;
   const row = (id, fig, title, sub, info) => `<div class="rt ${done[id] ? 'done' : ''}">
       <button class="fig-box rt-fig" ${info ? `data-act="move-info" data-id="${info}"` : 'tabindex="-1"'}>${fig}</button>
       <button class="rt-t" ${info ? `data-act="move-info" data-id="${info}"` : 'tabindex="-1"'}><b>${title}</b><span>${sub}</span></button>
       <button class="chk" data-act="routine-check" data-kind="${kind}" data-id="${id}" aria-label="Mark ${esc(title)} done">${ICON.check}</button></div>`;
-  return `<section class="routine ${kind} ${nDone === ids.length ? 'complete' : ''}">
-    <button class="routine-head" data-act="routine-toggle" data-kind="${kind}" aria-expanded="${open}">
-      <span class="rt-ic">${kind === 'warmup' ? ICON.flame : ICON.leaf}</span>
-      <span class="rt-h"><b>${kind === 'warmup' ? 'Warm-up' : 'Stretching'}</b>
-        <span>${kind === 'warmup' ? 'Before you start' : 'After your workout'} · about ${mins} min · ${nDone === ids.length ? '✓ done' : `${nDone}/${ids.length}`}</span></span>
-      <span class="rt-chev">${open ? '−' : '+'}</span></button>
+  return `<section class="routine ${kind} ${complete ? 'complete' : ''}">
+    <div class="routine-head">
+      <button class="rt-toggle" data-act="routine-toggle" data-kind="${kind}" aria-expanded="${open}">
+        <span class="rt-ic">${complete ? ICON.check : kind === 'warmup' ? ICON.flame : ICON.leaf}</span>
+        <span class="rt-h"><b>${kind === 'warmup' ? 'Warm-up' : 'Stretching'}</b>
+          <span>${kind === 'warmup' ? 'Before you start' : 'After your workout'} · ${mins} min · ${complete ? 'done' : `${nDone} of ${ids.length}`}</span></span>
+        <span class="rt-chev">${open ? ICON.up : ICON.down}</span></button>
+      ${complete ? '' : `<a class="rt-play" href="#/routine/${date}/${kind}" aria-label="Follow the ${kind === 'warmup' ? 'warm-up' : 'stretching'} with a timer">${ICON.play}</a>`}</div>
     ${open ? `<div class="routine-list">
-      <a class="btn primary block follow-link" href="#/routine/${date}/${kind}">${ICON.play} Follow along with timer</a>
       ${moves.map(m => row(m.id, thumb(m), m.name, m.dose, m.id)).join('')}
       ${ramp.map(r => row('ramp:' + r.ex.id, thumb(r.ex), `Ramp-up sets: ${r.ex.name}`, `${r.sets.map(x => `${x.reps} × ${fmtW(x.kg)}`).join(' · ')} · then your working sets`, '')).join('')}
       <p class="note" style="margin:4px 2px 0">Picked for the muscles in today's workout. Tap a move to see how to do it.</p>
@@ -891,7 +1040,7 @@ const SCORE_CLS = s => (s >= 85 ? 'great' : s >= 70 ? 'ok' : s >= 50 ? 'meh' : '
 const srcHTML = src => (!src ? '' : src.url ? `<a class="fi-src" href="${src.url}" target="_blank" rel="noopener" title="${esc(src.finding)}">Source: ${esc(src.cite)}</a>` : `<span class="fi-src">${esc(src.cite)}</span>`);
 function findingsHTML(findings) {
   return findings.map((f, i) => `<div class="finding ${f.type}">
-      <span class="fi-ic">${f.type === 'good' ? '✓' : f.type === 'warn' ? '!' : f.type === 'tip' ? '★' : 'i'}</span>
+      <span class="fi-ic">${small(f.type === 'good' ? ICON.check : f.type === 'warn' ? ICON.alert : f.type === 'tip' ? ICON.bulb : ICON.info, 14)}</span>
       <div class="fi-t"><b>${esc(f.title)}</b>${f.text ? `<span>${esc(f.text)}</span>` : ''}${srcHTML(f.src)}
         ${f.action ? `<button class="btn sm ${f.type === 'warn' ? 'primary' : ''}" data-s="apply" data-i="${i}">${esc(f.action.label)}</button>` : ''}</div></div>`).join('');
 }
@@ -1026,7 +1175,7 @@ function weekSheet(start) {
 
 function criteriaHTML(T) {
   return `<details class="criteria"><summary>How this is judged</summary>
-    <p class="small">Goal: <b>${GOALS[T.goal].label}</b>, ${['beginner', 'intermediate', 'advanced'][T.level]}${T.focusGroups.length ? `, priority: ${EMPHASIS[T.emphasis].label.toLowerCase()}` : ''}. <a href="#/me" data-s="close">Change</a></p>
+    <p class="small">Goal: <b>${GOALS[T.goal].label}</b>, ${['beginner', 'intermediate', 'advanced'][T.level]}${areaSummary(T) ? `, ${areaSummary(T)}` : ''}. <a href="#/me" data-s="close">Change</a></p>
     <ul>${criteria(T).map(c => `<li>${esc(c.t)}<br>${srcHTML(c.src)}${c.src.finding ? `<span class="small muted"> ${esc(c.src.finding)}</span>` : ''}</li>`).join('')}</ul>
     <p class="small muted">Sets are counted like the volume studies count them: fully for the main muscles of an exercise, half for the helpers. Activities you log also count: vigorous minutes (6 MET or more) count double toward cardio, as the WHO does; 20 minutes of strength work makes a strength day; and the strength part adds a small number of sets to the areas it trained. That last part is this app's own cautious estimate, because class sets are usually lighter than plan sets. The score starts at 100; each warning takes off 14 and each suggestion 6. Tips (★) don't change it.</p></details>`;
 }
@@ -1075,7 +1224,7 @@ function weekPlanView(startArg) {
     if (x?.items) {
       const tm = workoutTime(x.items);
       return `<div class="wk-day new" data-wkd="${d.date}"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge ${x.cardioDay ? '' : 'ok'}">${esc(x.name)}</span></div>
-        <div class="small muted">⏱ ${fmtRange(tm.lo, tm.hi)}${x.cardioDay ? ' · light, counts as active rest' : ''} · ${x.items.length} exercise${x.items.length === 1 ? '' : 's'} · ≈ ${fmtKcal(planKcal(x.items))}</div>${acts}
+        <div class="small muted">${small(ICON.clock, 13)} ${fmtRange(tm.lo, tm.hi)}${x.cardioDay ? ' · light, counts as active rest' : ''} · ${x.items.length} exercise${x.items.length === 1 ? '' : 's'} · ≈ ${fmtKcal(planKcal(x.items))}</div>${acts}
         <div data-sort="wk|${d.date}">${x.items.map((it, i) => planItemRow(it, i, 'wk')).join('') || '<div class="empty small">No exercises. Add some or skip this day.</div>'}</div>
         <div class="wk-act"><button class="btn sm" data-act="wk-add">${small(ICON.plus)} Add exercise</button>
           ${x.items.length ? `<button class="btn sm" data-act="wk-check">${small(ICON.spark)} Check</button>` : ''}
@@ -1095,9 +1244,9 @@ function weekPlanView(startArg) {
   const custom = WK.days && WK.days.join() !== targetsFor(p).days.join();
   view.innerHTML = `
     <section class="sec" style="margin-top:0"><h2>For your goal</h2>
-      ${p.goal ? '' : `<p class="note" style="color:#ffb84a">No goal set yet, so this uses general fitness. <a href="#/me" style="color:var(--accent)">Set your goal</a>.</p>`}
-      <div class="wk-goal"><b>${G.label}</b><span>${T.minutes} min per workout · ${['Beginner', 'Intermediate', 'Advanced'][T.level]}${T.focusGroups.length ? ` · priority: ${EMPHASIS[T.emphasis].label.toLowerCase()}` : ''}</span></div>
-      <p class="note">${G.desc} Targets: ${G.sets[0]}–${G.sets[1]} sets a week per muscle group${G.cardioMust ? `, ${G.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
+      ${p.goal ? '' : `<p class="note" style="color:var(--warn)">No goal set yet, so this uses general fitness. <a href="#/me" style="color:var(--accent)">Set your goal</a>.</p>`}
+      <div class="wk-goal"><b>${G.label}</b><span>${T.minutes} min per workout · ${['Beginner', 'Intermediate', 'Advanced'][T.level]}${areaSummary(T) ? ` · ${areaSummary(T)}` : ''}</span></div>
+      <p class="note">${G.desc} Targets: ${G.sets[0]}–${G.sets[1]} sets a week per muscle group${T.grow.length ? `, ${T.groups[BODY_AREAS.find(a => a.id === T.grow[0]).groups[0]].lo}+ for the areas you want to grow (they also go first in each workout)` : ''}${T.keep.length ? `, 4–8 for the areas you maintain` : ''}${G.cardioMust ? `, ${G.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
       <div class="seg" style="margin-top:6px"><a class="${start === thisWeek ? 'on' : ''}" href="#/week/${thisWeek}">This week</a><a class="${start !== thisWeek ? 'on' : ''}" href="#/week/${addDays(thisWeek, 7)}">Next week</a></div>
       <div class="small muted" style="margin:12px 0 6px">Days to train</div>
       <div class="chips wrap">${[0, 1, 2, 3, 4, 5, 6].map(dayChip).join('')}</div>
@@ -1107,7 +1256,7 @@ function weekPlanView(startArg) {
       ${G.cardioMust ? `<label class="switch"><input type="checkbox" data-wk="restCardio" ${WK.restCardio ? 'checked' : ''}><span>Cardio on rest days when the workouts can't hold enough</span></label>` : ''}
     </section>
     <div class="group-title"><h2>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(addDays(start, 6), { day: 'numeric', month: 'short' })}</h2><span>${fresh.length} new${WK.edited ? ' · edited' : ''}</span></div>
-    ${fresh.length ? `<p class="note" style="margin-top:-4px">Review the suggestion: swap (⇄) or remove exercises, change sets and reps, hold an exercise for 2 seconds to move it, or skip a day. The week check below updates as you go.</p>` : ''}
+    ${fresh.length ? `<p class="note" style="margin-top:-4px">Review the suggestion: swap or remove exercises, change sets and reps, hold an exercise for 2 seconds to move it, or skip a day. The week check below updates as you go.</p>` : ''}
     ${days.map(dayCard).join('')}
     ${scoreHTML(r, 'Week check with these workouts')}
     ${lowTime ? `<p class="note">${plan.some(d => d.keep) ? "Part of this week is already over or planned, so the new workouts can't reach every target. Next week's plan starts fresh." : `${T.days.length} × ${T.minutes} min doesn't fit all the sets your goal asks for (2–3 min rests included). More time per workout or one more day closes the gap.`}</p>` : ''}
@@ -1164,17 +1313,17 @@ function planLevel(t) {
 function planCard(t) {
   const ex = t.items.slice(0, 4).map(i => EX[i.ex] && withFocus(EX[i.ex], i.focus)).filter(Boolean);
   return `<a class="plan" href="#/plan/${t.id}"><div class="thumbs">${ex.map(e => `<div class="fig-box">${thumb(e)}</div>`).join('')}</div>
-    <div class="t"><b>${esc(t.name)}</b><span>${t.items.length} exercises · ⏱ ${(tt => fmtRange(tt.lo, tt.hi))(workoutTime(t.items))} · ${planLevel(t)}${t.desc ? ' · ' + esc(t.desc) : ''}</span></div>${ICON.next.replace('<svg', '<svg width="18" height="18" style="color:var(--dim);flex:none"')}</a>`;
+    <div class="t"><b>${esc(t.name)}</b><span>${t.items.length} exercises · ${(tt => fmtRange(tt.lo, tt.hi))(workoutTime(t.items))} · ≈ ${fmtKcal(planKcal(t.items))} · ${planLevel(t)}${t.desc ? ' · ' + esc(t.desc) : ''}</span></div>${ICON.next.replace('<svg', '<svg width="18" height="18" style="color:var(--dim);flex:none"')}</a>`;
 }
 function plansView() {
   setTop('Plans');
   const mine = db.templates;
   view.innerHTML = `
+    <a class="feature" href="#/week"><span class="ic">${ICON.cal}</span><div><span class="eyebrow">Recommended</span><b>Plan my week</b><span>A full week of workouts for your goal, days and time, checked against the research</span></div>${small(ICON.next, 20)}</a>
     <div class="plan-actions">
-      <a class="btn primary" href="#/gen">${small(ICON.spark)} Create a plan for me</a>
-      <button class="btn" data-act="new-plan">${small(ICON.plus)} Empty plan</button>
+      <a class="feature sm" href="#/gen"><span class="ic">${ICON.spark}</span><div><b>Create a plan</b><span>Pick muscles, size and equipment</span></div></a>
+      <button class="feature sm" data-act="new-plan"><span class="ic">${ICON.plus}</span><div><b>Empty plan</b><span>Build it yourself</span></div></button>
     </div>
-    <a class="opt" href="#/week" style="margin-top:10px"><div><b>Plan my week</b><span>A full week of workouts for your goal, training days and time, checked against the research</span></div></a>
     <div class="group-title"><h2>My plans</h2><span>${mine.length}</span></div>
     ${mine.length ? mine.map(planCard).join('') : `<div class="sec small muted" style="margin-top:0">Plans you create, generate or customize appear here.</div>`}
     <div class="group-title"><h2>Ready-made plans</h2></div>
@@ -1190,8 +1339,8 @@ function planItemRow(it, i, ctx) {
   return `<div class="pi" data-i="${i}"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
     <div class="t"><b>${ex.name}</b>${levelBadge(ex.id)}${fl && !edit ? `<span class="ftag">${esc(fl)} focus</span>` : ''}
       ${edit ? `${focusSel}<div class="ctl"><label>Sets</label><input data-pf="sets" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}">
-        <label>Reps</label><input class="reps" data-pf="reps" value="${esc(it.reps)}"></div>`
-        : `<span class="small muted">${it.sets} × ${esc(it.reps)} · ${musclesOf(d.pri)}</span>`}
+        <label>Reps</label><input class="reps" data-pf="reps" value="${esc(it.reps)}"><span class="pkc">${small(ICON.flame, 12)} ≈ ${Math.round(exerciseKcal(it))} kcal</span></div>`
+        : `<span class="small muted">${it.sets} × ${esc(it.reps)} · ≈ ${Math.round(exerciseKcal(it))} kcal · ${musclesOf(d.pri)}</span>`}
     </div>
     <div class="pi-act">
       <button class="icon-btn" data-act="swap" data-ctx="${ctx}" data-i="${i}" aria-label="Swap for another exercise" title="Swap">${ICON.swap}</button>
@@ -1236,9 +1385,16 @@ const GEN = { groups: [], n: 6, equip: [...ALL_EQ], seed: 1, items: null, name: 
 const CARDIO_OPTS = [['', 'None'], ['start-10', '10 min to start'], ['end-20', '20 min at the end'], ['end-30', '30 min at the end']];
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 const genName = () => `${GEN.groups.map(g => GROUPS.find(x => x.id === g).name).join(' & ')} (${GEN.n})`;
+// Goal-based sets and reps only once the user has set a goal or area goals in the profile.
+const genGoals = () => (db.profile.goal || db.profile.areas ? targetsFor(db.profile) : null);
 function regen() {
   const equip = GEN.equip.length === ALL_EQ.length ? null : GEN.equip;
-  GEN.items = GEN.groups.length ? generate({ groups: GEN.groups, n: GEN.n, equip, seed: GEN.seed, maxLevel: userLevel() }) : null;
+  const T = genGoals();
+  // areas to grow get about twice as many exercises as the other groups
+  const groups = T ? GEN.groups.flatMap(g => (T.groups[g]?.level === 'grow' && GEN.groups.length > 1 ? [g, g] : [g])) : GEN.groups;
+  GEN.items = GEN.groups.length ? generate({ groups, n: GEN.n, equip, seed: GEN.seed, maxLevel: userLevel() }) : null;
+  // sets and reps for the goal and area goals, areas to grow first
+  if (T && GEN.items) GEN.items = orderFor(GEN.items.map(it => shapeFor(it, T)), T);
   if (GEN.items && GEN.cardio) {
     const [where, min] = GEN.cardio.split('-');
     const c = cardioItem(Number(min), equip, GEN.seed);
@@ -1252,6 +1408,7 @@ function genOut() {
   const nLift = GEN.items.filter(i => !isCardio(i.ex)).length;
   return `<div class="group-title"><h2>Your plan</h2><span>${nLift} exercises${nLift < GEN.items.length ? ' + cardio' : ''}</span></div>
     ${timeHTML(GEN.items)}
+    ${(T => T ? `<p class="note">Sets and reps for your goal (${GOALS[T.goal].label.toLowerCase()}${areaSummary(T) ? `; ${areaSummary(T)}` : ''}). <a href="#/me" style="color:var(--accent)">Change</a></p>` : '')(genGoals())}
     ${GEN.cardio && nLift === GEN.items.length ? `<p class="note">No cardio machine in the equipment you picked. Add “Cardio” in step 3.</p>` : ''}
     ${nLift < GEN.n ? `<p class="note">Only ${nLift} different exercises match these groups and equipment.</p>` : ''}
     <div data-sort="gen">${GEN.items.map((it, i) => planItemRow(it, i, 'gen')).join('')}</div>
@@ -1284,7 +1441,7 @@ let STATS_DAYS = 28;
 const bars = (rows, max, cls = '') => rows.map(r => `<div class="bar-row ${cls}"><span class="bar-l">${r.label}</span>
   <span class="bar-t"><span style="width:${max ? Math.max(2, (r.v / max) * 100) : 0}%"></span></span><span class="bar-v">${r.text ?? r.v}</span></div>`).join('');
 function statsView() {
-  setTop('Stats');
+  setTop('Progress');
   const S = stats(STATS_DAYS);
   const periods = [[28, '4 weeks'], [91, '3 months'], [365, 'Year'], [0, 'All time']];
   const head = `<div class="chips wrap" style="margin-bottom:10px">${periods.map(([d, l]) => `<button class="chip ${(STATS_DAYS || 0) === d ? 'on' : ''}" data-act="stats-period" data-v="${d}">${l}</button>`).join('')}</div>`;
@@ -1305,7 +1462,7 @@ function statsView() {
   }
   const big = n => (n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
   const tiles = [
-    ['Workouts', S.workouts], ['Per week', S.perWeekAvg.toFixed(1)], ['Week streak', `${S.streak}🔥`],
+    ['Workouts', S.workouts], ['Per week', S.perWeekAvg.toFixed(1)], ['Week streak', `${S.streak} ${small(ICON.flame, 17)}`],
     ['Sets', S.sets], ['Reps', big(S.reps)], [`${unit()} lifted`, big(unit() === 'lb' ? S.volume * 2.20462 : S.volume)],
   ];
   const maxWeek = Math.max(1, ...S.perWeek.map(w => w.n));
@@ -1383,9 +1540,25 @@ function bodySection() {
     ${importBtns}
     <button class="btn sm ghost danger" style="margin-top:8px" data-act="body-clear">Delete scale data</button></section>`;
 }
+// Goal per area: grow, maintain or follow the main goal. Plan my week, the plan generator and the week check use it.
+function areaGoalsHTML(p, T) {
+  const cur = areasFor(p);
+  const same = preset => BODY_AREAS.every(a => (cur[a.id] || 'goal') === (preset[a.id] || 'goal'));
+  const sexNote = p.sex === 'f' ? 'glutes & legs' : p.sex === 'm' ? 'upper body' : '';
+  return `<div class="field"><label>Goal per area</label>
+    <span class="note" style="margin:0 0 8px">On top of your main goal: grow an area (more weekly sets, muscle-building reps, trained first), or maintain one you don't want bigger (fewer sets, kept heavy). Everything else follows the main goal.</span>
+    <div class="chips wrap">${AREA_PRESETS.map(([l, pr], i) => chip('p-area-preset', i, l, same(pr))).join('')}</div>
+    <div class="areas">${BODY_AREAS.map(a => {
+      const lv = cur[a.id] || 'goal';
+      return `<div class="area-row ${lv}"><div class="area-t"><b>${a.name}</b><span>${lv === 'goal' ? GOALS[T.goal].label : AREA_LEVELS[lv].label}: ${areaTargetText(T, a.id)}</span></div>
+        <div class="seg">${Object.entries(AREA_LEVELS).map(([k, v]) => `<button data-act="p-area" data-a="${a.id}" data-v="${k}" class="${lv === k ? 'on' : ''}">${v.label}</button>`).join('')}</div></div>`;
+    }).join('')}</div>
+    ${!p.areas && sexNote ? `<span class="note">Starting point: ${sexNote}, the most common choice for your sex. Change any area to make it your own.</span>` : ''}
+    <span class="note">Men and women get the same weekly targets, because they gain muscle at the same rate on the same program; which areas you grow is your choice. Training an area doesn't burn the fat on top of it: definition comes from losing fat overall.</span></div>`;
+}
 function profileView() {
   const p = db.profile;
-  setTop('Profile & settings');
+  setTop('Profile & settings', { back: true });
   const T = targetsFor(p);
   view.innerHTML = `
     <section class="sec" style="margin-top:0"><h2>Your goal</h2>
@@ -1396,13 +1569,9 @@ function profileView() {
         <span class="note">${T.days.length} day${T.days.length === 1 ? '' : 's'} a week. Days with a rest day between them recover best.</span></div>
       <div class="field"><label>Time per workout</label><div class="seg seg-wrap">${SESSION_MINUTES.map(m => `<button data-act="p-min" data-v="${m}" class="${T.minutes === m ? 'on' : ''}">${m} min</button>`).join('')}</div>
         <span class="note">Including warm-up, rests and stretching.</span></div>
-      <div class="two">
-        <div class="field"><label for="emph">Priority area</label><select id="emph" data-p="emphasis">
-          <option value="auto" ${!p.emphasis || p.emphasis === 'auto' ? 'selected' : ''}>For my sex: ${EMPHASIS[emphasisFor({ ...p, emphasis: 'auto' })].label}</option>
-          ${Object.entries(EMPHASIS).map(([k, v]) => `<option value="${k}" ${p.emphasis === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
-        <div class="field"><label for="oc">Other cardio (min/week)</label><input id="oc" data-p="otherCardio" type="number" inputmode="numeric" min="0" value="${p.otherCardio || 0}"></div>
-      </div>
-      <p class="note">Other cardio: regular activity you don't log in the app, such as walking to work. Leave out what you add under “Other activities” on a day, or it counts twice. Men and women get the same weekly targets, because studies show they gain muscle at the same rate on the same program; the priority area only moves more sets to the muscles you care most about (by default glutes & legs for women, upper body for men).</p>
+      ${areaGoalsHTML(p, T)}
+      <div class="field"><label for="oc">Other cardio (min/week)</label><input id="oc" data-p="otherCardio" type="number" inputmode="numeric" min="0" value="${p.otherCardio || 0}">
+        <span class="note">Regular activity you don't log in the app, such as walking to work. Leave out what you add under “Other activities” on a day, or it counts twice.</span></div>
       <a class="btn primary block" href="#/week" style="margin-top:6px">${small(ICON.spark)} Plan my week</a>
     </section>
     <section class="sec"><h2>About you</h2>
@@ -1421,6 +1590,9 @@ function profileView() {
       <div class="field"><label>Units</label><div class="seg"><button data-act="unit" data-v="kg" class="${p.unit === 'kg' ? 'on' : ''}">kg</button><button data-act="unit" data-v="lb" class="${p.unit === 'lb' ? 'on' : ''}">lb</button></div></div>
     </section>
     ${bodySection()}
+    <section class="sec"><h2>Appearance</h2>
+      <div class="seg theme-seg" role="radiogroup" aria-label="Theme">${[['system', ICON.monitor, 'System'], ['light', ICON.sun, 'Light'], ['dark', ICON.moon, 'Dark']].map(([v, ic, l]) => `<button role="radio" aria-checked="${(p.theme || 'system') === v}" class="${(p.theme || 'system') === v ? 'on' : ''}" data-act="theme" data-v="${v}">${small(ic, 16)} ${l}</button>`).join('')}</div>
+      <p class="note">System follows your phone's light or dark mode. Exercise pictures keep their dark background in both.</p></section>
     <section class="sec"><h2>Your data</h2>
       <p class="note" style="margin-top:-4px">Everything is stored only on this phone. Export a backup now and then so you don't lose your log if you clear the browser or switch phones.</p>
       <div class="btn-row"><button class="btn" data-act="export">Export backup</button>
@@ -1577,7 +1749,7 @@ function choosePlan(date) {
       const m = e.target.closest('[data-mode]');
       if (m) { mode = m.dataset.mode; el.querySelectorAll('[data-mode]').forEach(b => b.classList.toggle('on', b === m)); return; }
       const o = e.target.closest('.opt');
-      if (o) { applyTemplate(date, getTemplate(o.dataset.id), mode === 'replace'); close(); dayView(date); window.scrollTo(0, 0); }
+      if (o) { applyTemplate(date, getTemplate(o.dataset.id), mode === 'replace'); close(); if (location.hash === '#/day/' + date) { dayView(date); window.scrollTo(0, 0); } else location.hash = '#/day/' + date; }
     });
   });
 }
@@ -1591,7 +1763,12 @@ function schedule(t, d) {
 // ---------- actions ----------
 const curItem = b => Number(b.closest('.item')?.dataset.idx);
 const ACT = {
-  back(b) { if (b.dataset.to) location.hash = b.dataset.to; else if (window.history.length > 1) window.history.back(); else location.hash = '#/ex'; },
+  // the arrow at the top: one step back when that is where it leads, otherwise straight to the parent screen
+  back(b) {
+    const to = b.dataset.to;
+    if (NAV.depth > 0 && (!to || NAV.stack[NAV.depth - 1] === to)) window.history.back();
+    else navReplace(to || '#/today');
+  },
   'lib-group'(b) { LS.group = b.dataset.v; LS.sub = 'all'; renderChips(); renderList(); },
   'lib-sub'(b) { LS.sub = b.dataset.v; renderChips(); renderList(); },
   'lib-equip'(b) {
@@ -1636,7 +1813,9 @@ const ACT = {
   },
   focus(b) {
     const { id, v } = b.dataset;
-    window.history.replaceState(null, '', exHref(id, v));
+    NAV.stack[NAV.depth] = exHref(id, v);
+    window.history.replaceState({ d: NAV.depth }, '', exHref(id, v));
+    navSave();
     lastHash = location.hash;
     anim?.stop();
     keepScroll(() => exerciseView(id, v));
@@ -1657,7 +1836,7 @@ const ACT = {
     calMonth = iso(new Date(y, mo - 1 + Number(b.dataset.v), 1)).slice(0, 7);
     calendarView();
   },
-  'load-plan'() { choosePlan(curDate); },
+  'load-plan'(b) { choosePlan(b?.dataset.date || curDate); },
   'gen-for-day'() { GEN.forDate = curDate; location.hash = '#/gen'; },
   'pick-ex'() {
     const already = (getSession(curDate)?.items || []).map(i => i.ex);
@@ -1721,6 +1900,14 @@ const ACT = {
   'plan-check'() { const c = planCheckCtx(); if (c) checkSheet(c); },
   'gen-check'() { checkSheet(genCheckCtx()); },
   'day-check'() { checkSheet(dayCheckCtx()); },
+  'tip-ok'(b) { db.profile.tipDay = true; save(); b.closest('.tip-card')?.remove(); },
+  'day-more'() {
+    sheet(`${sheetHead('Workout')}<div class="sheet-body menu">
+      ${[['load-plan', ICON.clipboard, 'Load a plan', 'Replace this workout or add to it'], ['save-plan', ICON.save, 'Save as plan', 'Reuse it on other days'],
+        ['copy-day', ICON.copy, 'Copy to another day', 'Weights start from last time'], ['day-check', ICON.shield, 'Check this workout', 'Order, balance, time and more'],
+        ['clear-day', ICON.trash, 'Clear day', 'Remove every exercise']].map(([act, ic, t, sub]) => `<button class="opt ${act === 'clear-day' ? 'danger' : ''}" data-menu="${act}"><span class="ic">${ic}</span><div><b>${t}</b><span>${sub}</span></div></button>`).join('')}</div>`,
+      (el, close) => el.addEventListener('click', e => { const m = e.target.closest('[data-menu]'); if (m) { close(); ACT[m.dataset.menu]?.(m); } }));
+  },
   'week-check'() {
     const m = calMonth || today().slice(0, 7);
     weekSheet(weekStart(m === today().slice(0, 7) ? today() : m + '-01'));
@@ -1733,7 +1920,7 @@ const ACT = {
   },
   'setup-info'(b) {
     const ex = EX[b.dataset.id];
-    sheet(`${sheetHead('⚙ Set up: ' + esc(ex.name))}<div class="sheet-body"><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn block" style="margin-top:12px" href="${exHref(ex.id)}" data-s="close">Open exercise</a></div>`);
+    sheet(`${sheetHead('Machine setup: ' + esc(ex.name))}<div class="sheet-body"><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn block" style="margin-top:12px" href="${exHref(ex.id)}" data-s="close">Open exercise</a></div>`);
   },
   'copy-day'() {
     const src = getSession(curDate);
@@ -1978,6 +2165,13 @@ const ACT = {
     else { if (days.length >= 6) return toast('Keep at least one rest day'); days.push(d); }
     db.profile.days = days.sort((a, b) => a - b); save(); keepScroll(profileView);
   },
+  'p-area'(b) {
+    const areas = { ...areasFor(db.profile) };
+    if (b.dataset.v === 'goal') delete areas[b.dataset.a]; else areas[b.dataset.a] = b.dataset.v;
+    db.profile.areas = areas; db.profile.set = true; save(); keepScroll(profileView);
+  },
+  'p-area-preset'(b) { db.profile.areas = { ...AREA_PRESETS[Number(b.dataset.v)][1] }; db.profile.set = true; save(); keepScroll(profileView); },
+  theme(b) { db.profile.theme = b.dataset.v; save(); applyTheme(); keepScroll(profileView); },
   'p-min'(b) { db.profile.minutes = Number(b.dataset.v); save(); keepScroll(profileView); },
   'gen-shuffle'() { GEN.seed++; GEN.items = null; keepScroll(() => { $('#gen-out').innerHTML = genOut(); }); },
   'gen-rm'(b) { GEN.items.splice(Number(b.closest('.pi').dataset.i), 1); keepScroll(() => { $('#gen-out').innerHTML = genOut(); }); },
@@ -2176,6 +2370,8 @@ view.addEventListener('change', e => {
     if (t.dataset.pf === 'sets') it.sets = Math.max(1, Math.min(12, Number(t.value) || 3));
     else if (t.dataset.pf === 'focus') { it.focus = t.value; save(); keepScroll(() => planView(tpl.id)); return; }
     else it.reps = t.value.trim() || it.reps;
+    const k = t.closest('.pi')?.querySelector('.pkc');
+    if (k) k.innerHTML = `${small(ICON.flame, 12)} ≈ ${Math.round(exerciseKcal(it))} kcal`;
     save();
   } else if (t.dataset.p) {
     const p = db.profile;
@@ -2212,7 +2408,59 @@ view.addEventListener('input', e => {
 view.addEventListener('focusin', e => { if (e.target.matches('.set-row input')) setTimeout(() => e.target.select(), 0); });
 
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pendingInstall = e; });
-window.addEventListener('hashchange', route);
+// ---------- back button ----------
+// Android's back button walks the browser history, and every screen (tabs included) adds an entry. Keep at
+// most BACK_MAX steps: the screens are remembered in NAV.stack, each history entry knows its place (state.d),
+// and opening a screen past the limit drops the oldest one. One more back press after that leaves the app
+// (an installed app closes); the count starts again the next time it opens.
+const BACK_MAX = 3;
+const NAV = (() => {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('gymatlas.nav'));
+    if (saved && Number.isInteger(window.history.state?.d) && saved.stack[window.history.state.d] !== undefined) return { stack: saved.stack, depth: window.history.state.d, pending: null };
+  } catch { /* start fresh */ }
+  return { stack: [location.hash || '#/today'], depth: 0, pending: null };
+})();
+const navSave = () => { try { sessionStorage.setItem('gymatlas.nav', JSON.stringify({ stack: NAV.stack })); } catch { /* private mode */ } };
+window.history.replaceState({ d: NAV.depth }, '', NAV.stack[NAV.depth]);
+navSave();
+// Show another screen in place of this one, without adding a back step.
+function navReplace(hash) {
+  NAV.stack[NAV.depth] = hash;
+  window.history.replaceState({ d: NAV.depth }, '', hash);
+  navSave();
+  route();
+}
+window.addEventListener('popstate', () => {
+  document.querySelectorAll('.sheet-ov').forEach(x => x.remove());   // an open sheet closes with its screen
+  const st = window.history.state;
+  if (NAV.pending) {
+    // we stepped back one entry to make room: it now shows the new screen
+    const h = NAV.pending; NAV.pending = null;
+    window.history.replaceState({ d: NAV.depth }, '', h);
+  } else if (Number.isInteger(st?.d)) {
+    // back (or forward) to an entry we know: show the screen remembered for that step
+    NAV.depth = Math.min(st.d, NAV.stack.length - 1);
+    const h = NAV.stack[NAV.depth];
+    if (h && h !== location.hash) window.history.replaceState({ d: NAV.depth }, '', h);
+  } else {
+    // a new screen was opened
+    const h = location.hash || '#/today';
+    if (NAV.depth < BACK_MAX) {
+      NAV.depth++;
+      NAV.stack = [...NAV.stack.slice(0, NAV.depth), h];
+      window.history.replaceState({ d: NAV.depth }, '', h);
+    } else {
+      NAV.stack = [...NAV.stack.slice(1, NAV.depth + 1), h];
+      NAV.pending = h;
+      navSave();
+      window.history.back();
+      return;
+    }
+  }
+  navSave();
+  route();
+});
 route();
 
 if ('serviceWorker' in navigator && (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || location.search.includes('sw'))) {

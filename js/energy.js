@@ -1,10 +1,11 @@
 // Activities done outside the workout plans (classes, hikes, bike rides, pilates...) and calorie estimates.
-// kcal = MET x body weight (kg) x hours. MET values: 2024 Adult Compendium of Physical Activities
+// kcal = MET x body weight (kg) x hours; strength exercises are estimated per exercise from their sets and reps. MET values: 2024 Adult Compendium of Physical Activities
 // (pacompendium.com); the 5-digit codes are noted next to each value. The result includes what the body
 // would burn at rest, and it is a rough estimate: real values differ from person to person.
 import { EX } from './data.js';
 import { db, today, latestBody, unit, addDays } from './store.js';
-import { exerciseTime } from './timing.js';
+import { exerciseTime, setWorkMin, SEC_PER_REP, SETUP, REST } from './timing.js';
+import { kind, groupCredit } from './plancheck.js';
 
 // met: [easy, moderate, hard]. strength: the part of the time that is strength work by default.
 // areas: what that strength work trains by default. rate: sets credited per strength minute (see activityEffect).
@@ -67,21 +68,48 @@ export function dayEffect(date) {
 }
 
 // ---- workouts from the app
-const LIFT_MET = 3.5;   // 02054: multiple exercises, 8-15 reps; covers the rests between sets
+// Strength work is estimated per exercise, from its sets and reps: the time under load (reps × about 3.5 s,
+// or the seconds of a hold) at a higher MET for bigger movements, plus the rests and set-up at a light MET.
+// The split is this app's own; it is scaled so a typical workout averages about 3.5 MET, the Compendium's
+// value for weight training with 8–15 reps (02054), and harder, heavier sessions come out higher.
+const REST_MET = 2.5;   // between sets: breathing still raised, moving around, loading the bar
+export function workMet(it) {
+  const k = kind(it);
+  if (k.core || k.calves) return 5;
+  if (!k.compound) return 5;                                   // single-joint moves: curls, raises, leg extensions
+  const lower = Object.entries(groupCredit(it.ex, it.focus)).some(([g, w]) => w === 1 && ['glutes', 'quads', 'hamstrings'].includes(g));
+  return lower ? 8 : 6;                                        // squats, hinges, lunges, hip thrusts / presses, rows, pull-ups
+}
+// kcal for one rep (or one second of a hold) while the set is going on
+export const kcalPerRep = (it, kg = bodyKg()) => workMet(it) * kg * SEC_PER_REP / 3600;
 const CARDIO_MET = { treadmill: 4.8, 'stationary-bike': 6.8, elliptical: 5, 'rowing-machine': 5, 'stair-climber': 9.3, 'jump-rope': 11 }; // 17358, 01200, 02048, 02071, 02065, 02068
 // treadmill with a logged distance: the MET follows the speed (km/h)
 const paceMet = v => (v >= 11.2 ? 11 : v >= 9.6 ? 9.3 : v >= 8 ? 8.5 : v >= 7.2 ? 7.5 : v >= 6.4 ? 5.8 : v >= 5.6 ? 4.8 : 3);
 const km = w => (unit() === 'lb' ? w * 2.20462 * 1.609 : w);   // distances are stored like weights
 const mid = ([a, b]) => (a + b) / 2;
 
-// Planned items ({ex, sets: number or array, reps}), without warm-up and stretching
-export function planKcal(items, kg = bodyKg()) {
-  return items.reduce((s, it) => {
-    const ex = EX[it.ex];
-    if (!ex) return s;
-    return s + (ex.rec.cardio ? CARDIO_MET[it.ex] || 5 : LIFT_MET) * kg * (mid(exerciseTime(it)) / 60);
-  }, 0);
+// One exercise. it.sets is a number (plans) or the logged sets [{ r, done }] (workouts); logged reps count
+// when they are there. onlyDone: only the sets ticked off.
+export function exerciseKcal(it, kg = bodyKg(), onlyDone = false) {
+  const ex = EX[it.ex];
+  if (!ex) return 0;
+  const list = Array.isArray(it.sets) ? it.sets : Array.from({ length: Number(it.sets) || 0 }, () => ({}));
+  const sets = onlyDone ? list.filter(x => x.done) : list;
+  if (!sets.length) return 0;
+  if (ex.rec.cardio) {
+    return sets.reduce((m, x) => {
+      const min = Number(x.r) || mid(exerciseTime({ ...it, sets: 1 }));
+      const met = it.ex === 'treadmill' && x.w ? paceMet(km(x.w) / (min / 60)) : CARDIO_MET[it.ex] || 5;
+      return m + met * kg * (min / 60);
+    }, 0);
+  }
+  const work = sets.reduce((m, x) => m + setWorkMin(ex, it.reps, x.r), 0);
+  const rest = (sets.length - 1) * mid(REST) + mid(SETUP);
+  return kg / 60 * (workMet(it) * work + REST_MET * rest);
 }
+
+// Planned items ({ex, sets: number or array, reps}), without warm-up and stretching
+export const planKcal = (items, kg = bodyKg()) => items.reduce((s, it) => s + exerciseKcal({ ...it, sets: Array.isArray(it.sets) ? it.sets.map(x => ({ r: x.r })) : it.sets }, kg), 0);
 // A day's workout as the week check and the planner count it, as plan items ({ex, focus, sets, reps}).
 // Today and later: the whole plan. Past or finished: only what was done, meaning the sets ticked off, or
 // everything if the workout was finished without ticking any. A past workout that wasn't done gives [].
@@ -104,16 +132,7 @@ export function doneKcal(s, kg = bodyKg()) {
   if (!s?.items?.length) return 0;
   const ticked = s.items.some(it => it.sets.some(x => x.done));
   if (!ticked) return s.done ? planKcal(s.items, kg) : 0;
-  return s.items.reduce((sum, it) => {
-    const ex = EX[it.ex], sets = it.sets.filter(x => x.done);
-    if (!ex || !sets.length) return sum;
-    if (!ex.rec.cardio) return sum + planKcal([{ ...it, sets }], kg);
-    return sum + sets.reduce((m, x) => {
-      const min = Number(x.r) || mid(exerciseTime({ ...it, sets: 1 }));
-      const met = it.ex === 'treadmill' && x.w ? paceMet(km(x.w) / (min / 60)) : CARDIO_MET[it.ex] || 5;
-      return m + met * kg * (min / 60);
-    }, 0);
-  }, 0);
+  return s.items.reduce((sum, it) => sum + exerciseKcal(it, kg, true), 0);
 }
 // One day: burned so far, and what the plan would still add (today and later)
 export function dayKcal(date) {

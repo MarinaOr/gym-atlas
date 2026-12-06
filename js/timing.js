@@ -5,8 +5,8 @@ import { parseReps, isTimed } from './store.js';
 import { routine, totalMin } from './mobility.js';
 
 export const REST = [2, 3];       // minutes between sets (low, high)
-const SEC_PER_REP = 3.5;          // a controlled rep, up and down
-const SETUP = [1, 1.5];           // minutes to load and adjust each exercise
+export const SEC_PER_REP = 3.5;   // a controlled rep, up and down
+export const SETUP = [1, 1.5];    // minutes to load and adjust each exercise
 
 const nSets = it => (Array.isArray(it.sets) ? it.sets.length : Number(it.sets) || 0);
 
@@ -19,11 +19,20 @@ export function exerciseTime(it) {
   const [a, b] = parseReps(reps);
   const lo = a ?? 10, hi = b ?? lo;
   if (ex.rec.cardio) return [lo * Math.max(1, sets), hi * Math.max(1, sets)];
-  const mid = (lo + hi) / 2;
-  const sides = /each|per side/i.test(reps) || /each|per side/i.test(ex.reps) ? 2 : 1;
-  const work = (isTimed(reps) ? (/min/.test(reps) ? mid : mid / 60) : (mid * SEC_PER_REP) / 60) * sides;
+  const work = setWorkMin(ex, reps);
   const rests = Math.max(0, sets - 1);
   return [sets * work + rests * REST[0] + SETUP[0], sets * work + rests * REST[1] + SETUP[1]];
+}
+
+// Minutes of actual work in one set: the reps (logged, or the middle of the target range) at a controlled
+// pace, or the seconds of a hold; both sides for one-sided exercises.
+export function setWorkMin(ex, reps, logged) {
+  const txt = String(reps || ex.reps.split('×').pop());
+  const [a, b] = parseReps(txt);
+  const lo = a ?? 10, hi = b ?? lo;
+  const n = logged != null && logged !== '' && !isNaN(logged) ? Number(logged) : (lo + hi) / 2;
+  const sides = /each|per side/i.test(txt) || /each|per side/i.test(ex.reps) ? 2 : 1;
+  return (isTimed(txt) ? (/min/.test(txt) ? n : n / 60) : (n * SEC_PER_REP) / 60) * sides;
 }
 
 // Whole workout: { lo, hi } in minutes, with the parts that make it up
