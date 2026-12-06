@@ -1,5 +1,5 @@
 // Offline support: serve from cache first, refresh the cache in the background.
-const VERSION = 'gym-atlas-v19';
+const VERSION = 'gym-atlas-v20';
 const IMAGES = 'gym-atlas-img-v3';   // 3D renders: kept across app updates (bump only when the images change)
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',

@@ -10,8 +10,8 @@ import { RENDERS, RENDERS_BAD } from './renders.js';
 import './faults.js';
 import { stats } from './stats.js';
 import { workoutTime, fmtRange, REST } from './timing.js';
-import { GOALS, GOAL_IDS, EMPHASIS, emphasisFor, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria } from './goals.js';
-import { buildWeek } from './weekplan.js';
+import { GOALS, GOAL_IDS, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
+import { buildWeek, shapeFor, orderFor } from './weekplan.js';
 import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, planKcal, doneKcal, dayKcal, weekKcal, fmtKcal, bodyKg } from './energy.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
@@ -990,7 +990,7 @@ function weekSheet(start) {
 
 function criteriaHTML(T) {
   return `<details class="criteria"><summary>How this is judged</summary>
-    <p class="small">Goal: <b>${GOALS[T.goal].label}</b>, ${['beginner', 'intermediate', 'advanced'][T.level]}${T.focusGroups.length ? `, priority: ${EMPHASIS[T.emphasis].label.toLowerCase()}` : ''}. <a href="#/me" data-s="close">Change</a></p>
+    <p class="small">Goal: <b>${GOALS[T.goal].label}</b>, ${['beginner', 'intermediate', 'advanced'][T.level]}${areaSummary(T) ? `, ${areaSummary(T)}` : ''}. <a href="#/me" data-s="close">Change</a></p>
     <ul>${criteria(T).map(c => `<li>${esc(c.t)}<br>${srcHTML(c.src)}${c.src.finding ? `<span class="small muted"> ${esc(c.src.finding)}</span>` : ''}</li>`).join('')}</ul>
     <p class="small muted">Sets are counted like the volume studies count them: fully for the main muscles of an exercise, half for the helpers. Activities you log also count: vigorous minutes (6 MET or more) count double toward cardio, as the WHO does; 20 minutes of strength work makes a strength day; and the strength part adds a small number of sets to the areas it trained. That last part is this app's own cautious estimate, because class sets are usually lighter than plan sets. The score starts at 100; each warning takes off 14 and each suggestion 6. Tips (★) don't change it.</p></details>`;
 }
@@ -1060,8 +1060,8 @@ function weekPlanView(startArg) {
   view.innerHTML = `
     <section class="sec" style="margin-top:0"><h2>For your goal</h2>
       ${p.goal ? '' : `<p class="note" style="color:#ffb84a">No goal set yet, so this uses general fitness. <a href="#/me" style="color:var(--accent)">Set your goal</a>.</p>`}
-      <div class="wk-goal"><b>${G.label}</b><span>${T.minutes} min per workout · ${['Beginner', 'Intermediate', 'Advanced'][T.level]}${T.focusGroups.length ? ` · priority: ${EMPHASIS[T.emphasis].label.toLowerCase()}` : ''}</span></div>
-      <p class="note">${G.desc} Targets: ${G.sets[0]}–${G.sets[1]} sets a week per muscle group${G.cardioMust ? `, ${G.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
+      <div class="wk-goal"><b>${G.label}</b><span>${T.minutes} min per workout · ${['Beginner', 'Intermediate', 'Advanced'][T.level]}${areaSummary(T) ? ` · ${areaSummary(T)}` : ''}</span></div>
+      <p class="note">${G.desc} Targets: ${G.sets[0]}–${G.sets[1]} sets a week per muscle group${T.grow.length ? `, ${T.groups[BODY_AREAS.find(a => a.id === T.grow[0]).groups[0]].lo}+ for the areas you want to grow (they also go first in each workout)` : ''}${T.keep.length ? `, 4–8 for the areas you maintain` : ''}${G.cardioMust ? `, ${G.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
       <div class="seg" style="margin-top:6px"><a class="${start === thisWeek ? 'on' : ''}" href="#/week/${thisWeek}">This week</a><a class="${start !== thisWeek ? 'on' : ''}" href="#/week/${addDays(thisWeek, 7)}">Next week</a></div>
       <div class="small muted" style="margin:12px 0 6px">Days to train</div>
       <div class="chips wrap">${[0, 1, 2, 3, 4, 5, 6].map(dayChip).join('')}</div>
@@ -1200,9 +1200,16 @@ const GEN = { groups: [], n: 6, equip: [...ALL_EQ], seed: 1, items: null, name: 
 const CARDIO_OPTS = [['', 'None'], ['start-10', '10 min to start'], ['end-20', '20 min at the end'], ['end-30', '30 min at the end']];
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
 const genName = () => `${GEN.groups.map(g => GROUPS.find(x => x.id === g).name).join(' & ')} (${GEN.n})`;
+// Goal-based sets and reps only once the user has set a goal or area goals in the profile.
+const genGoals = () => (db.profile.goal || db.profile.areas ? targetsFor(db.profile) : null);
 function regen() {
   const equip = GEN.equip.length === ALL_EQ.length ? null : GEN.equip;
-  GEN.items = GEN.groups.length ? generate({ groups: GEN.groups, n: GEN.n, equip, seed: GEN.seed, maxLevel: userLevel() }) : null;
+  const T = genGoals();
+  // areas to grow get about twice as many exercises as the other groups
+  const groups = T ? GEN.groups.flatMap(g => (T.groups[g]?.level === 'grow' && GEN.groups.length > 1 ? [g, g] : [g])) : GEN.groups;
+  GEN.items = GEN.groups.length ? generate({ groups, n: GEN.n, equip, seed: GEN.seed, maxLevel: userLevel() }) : null;
+  // sets and reps for the goal and area goals, areas to grow first
+  if (T && GEN.items) GEN.items = orderFor(GEN.items.map(it => shapeFor(it, T)), T);
   if (GEN.items && GEN.cardio) {
     const [where, min] = GEN.cardio.split('-');
     const c = cardioItem(Number(min), equip, GEN.seed);
@@ -1216,6 +1223,7 @@ function genOut() {
   const nLift = GEN.items.filter(i => !isCardio(i.ex)).length;
   return `<div class="group-title"><h2>Your plan</h2><span>${nLift} exercises${nLift < GEN.items.length ? ' + cardio' : ''}</span></div>
     ${timeHTML(GEN.items)}
+    ${(T => T ? `<p class="note">Sets and reps for your goal (${GOALS[T.goal].label.toLowerCase()}${areaSummary(T) ? `; ${areaSummary(T)}` : ''}). <a href="#/me" style="color:var(--accent)">Change</a></p>` : '')(genGoals())}
     ${GEN.cardio && nLift === GEN.items.length ? `<p class="note">No cardio machine in the equipment you picked. Add “Cardio” in step 3.</p>` : ''}
     ${nLift < GEN.n ? `<p class="note">Only ${nLift} different exercises match these groups and equipment.</p>` : ''}
     <div data-sort="gen">${GEN.items.map((it, i) => planItemRow(it, i, 'gen')).join('')}</div>
@@ -1347,6 +1355,22 @@ function bodySection() {
     ${importBtns}
     <button class="btn sm ghost danger" style="margin-top:8px" data-act="body-clear">Delete scale data</button></section>`;
 }
+// Goal per area: grow, maintain or follow the main goal. Plan my week, the plan generator and the week check use it.
+function areaGoalsHTML(p, T) {
+  const cur = areasFor(p);
+  const same = preset => BODY_AREAS.every(a => (cur[a.id] || 'goal') === (preset[a.id] || 'goal'));
+  const sexNote = p.sex === 'f' ? 'glutes & legs' : p.sex === 'm' ? 'upper body' : '';
+  return `<div class="field"><label>Goal per area</label>
+    <span class="note" style="margin:0 0 8px">On top of your main goal: grow an area (more weekly sets, muscle-building reps, trained first), or maintain one you don't want bigger (fewer sets, kept heavy). Everything else follows the main goal.</span>
+    <div class="chips wrap">${AREA_PRESETS.map(([l, pr], i) => chip('p-area-preset', i, l, same(pr))).join('')}</div>
+    <div class="areas">${BODY_AREAS.map(a => {
+      const lv = cur[a.id] || 'goal';
+      return `<div class="area-row ${lv}"><div class="area-t"><b>${a.name}</b><span>${lv === 'goal' ? GOALS[T.goal].label : AREA_LEVELS[lv].label}: ${areaTargetText(T, a.id)}</span></div>
+        <div class="seg">${Object.entries(AREA_LEVELS).map(([k, v]) => `<button data-act="p-area" data-a="${a.id}" data-v="${k}" class="${lv === k ? 'on' : ''}">${v.label}</button>`).join('')}</div></div>`;
+    }).join('')}</div>
+    ${!p.areas && sexNote ? `<span class="note">Starting point: ${sexNote}, the most common choice for your sex. Change any area to make it your own.</span>` : ''}
+    <span class="note">Men and women get the same weekly targets, because they gain muscle at the same rate on the same program; which areas you grow is your choice. Training an area doesn't burn the fat on top of it: definition comes from losing fat overall.</span></div>`;
+}
 function profileView() {
   const p = db.profile;
   setTop('Profile & settings');
@@ -1360,13 +1384,9 @@ function profileView() {
         <span class="note">${T.days.length} day${T.days.length === 1 ? '' : 's'} a week. Days with a rest day between them recover best.</span></div>
       <div class="field"><label>Time per workout</label><div class="seg seg-wrap">${SESSION_MINUTES.map(m => `<button data-act="p-min" data-v="${m}" class="${T.minutes === m ? 'on' : ''}">${m} min</button>`).join('')}</div>
         <span class="note">Including warm-up, rests and stretching.</span></div>
-      <div class="two">
-        <div class="field"><label for="emph">Priority area</label><select id="emph" data-p="emphasis">
-          <option value="auto" ${!p.emphasis || p.emphasis === 'auto' ? 'selected' : ''}>For my sex: ${EMPHASIS[emphasisFor({ ...p, emphasis: 'auto' })].label}</option>
-          ${Object.entries(EMPHASIS).map(([k, v]) => `<option value="${k}" ${p.emphasis === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
-        <div class="field"><label for="oc">Other cardio (min/week)</label><input id="oc" data-p="otherCardio" type="number" inputmode="numeric" min="0" value="${p.otherCardio || 0}"></div>
-      </div>
-      <p class="note">Other cardio: regular activity you don't log in the app, such as walking to work. Leave out what you add under “Other activities” on a day, or it counts twice. Men and women get the same weekly targets, because studies show they gain muscle at the same rate on the same program; the priority area only moves more sets to the muscles you care most about (by default glutes & legs for women, upper body for men).</p>
+      ${areaGoalsHTML(p, T)}
+      <div class="field"><label for="oc">Other cardio (min/week)</label><input id="oc" data-p="otherCardio" type="number" inputmode="numeric" min="0" value="${p.otherCardio || 0}">
+        <span class="note">Regular activity you don't log in the app, such as walking to work. Leave out what you add under “Other activities” on a day, or it counts twice.</span></div>
       <a class="btn primary block" href="#/week" style="margin-top:6px">${small(ICON.spark)} Plan my week</a>
     </section>
     <section class="sec"><h2>About you</h2>
@@ -1904,6 +1924,12 @@ const ACT = {
     else { if (days.length >= 6) return toast('Keep at least one rest day'); days.push(d); }
     db.profile.days = days.sort((a, b) => a - b); save(); keepScroll(profileView);
   },
+  'p-area'(b) {
+    const areas = { ...areasFor(db.profile) };
+    if (b.dataset.v === 'goal') delete areas[b.dataset.a]; else areas[b.dataset.a] = b.dataset.v;
+    db.profile.areas = areas; db.profile.set = true; save(); keepScroll(profileView);
+  },
+  'p-area-preset'(b) { db.profile.areas = { ...AREA_PRESETS[Number(b.dataset.v)][1] }; db.profile.set = true; save(); keepScroll(profileView); },
   'p-min'(b) { db.profile.minutes = Number(b.dataset.v); save(); keepScroll(profileView); },
   'gen-shuffle'() { GEN.seed++; GEN.items = null; keepScroll(() => { $('#gen-out').innerHTML = genOut(); }); },
   'gen-rm'(b) { GEN.items.splice(Number(b.closest('.pi').dataset.i), 1); keepScroll(() => { $('#gen-out').innerHTML = genOut(); }); },

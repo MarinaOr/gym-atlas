@@ -30,6 +30,8 @@ export const SOURCES = {
     finding: '6 weeks of ab exercises did not reduce belly fat: training a muscle does not burn the fat on top of it.' },
   loads: { cite: 'Schoenfeld et al. 2017, J Strength Cond Res', ev: 'strong', url: 'https://doi.org/10.1519/JSC.0000000000002200',
     finding: 'Muscle grows similarly with light or heavy weights when sets are taken close to failure; heavy weights build more maximal strength.' },
+  order: { cite: 'Simão et al. 2012, Sports Med', ev: 'moderate',
+    finding: 'Review: exercises done early in a workout get more reps and bigger strength gains than the same exercises done late, so train the muscles you care most about first.' },
   balance: { cite: 'Coaching practice', ev: 'practice',
     finding: 'Matching pushing with pulling and quads with hamstrings is standard practice to keep joints balanced; direct trial evidence is limited.' },
 };
@@ -75,7 +77,63 @@ export const EMPHASIS = {
   upper: { label: 'Upper body', groups: ['chest', 'back', 'shoulders'] },
 };
 // "Default for my sex": the most common preference, not a physiological need (see SOURCES.sex).
+// Only used until the user sets their own area goals.
 export const emphasisFor = p => (p.emphasis && p.emphasis !== 'auto' ? p.emphasis : p.sex === 'f' ? 'lower' : p.sex === 'm' ? 'upper' : 'balanced');
+
+// Goals per body area, on top of the main goal: grow an area (more weekly sets), keep it as it is
+// (maintenance volume), or just follow the main goal. "Arms" covers biceps and triceps.
+export const AREAS = [
+  { id: 'glutes', name: 'Glutes', groups: ['glutes'], lower: true },
+  { id: 'quads', name: 'Quads', groups: ['quads'], lower: true },
+  { id: 'hamstrings', name: 'Hamstrings', groups: ['hamstrings'], lower: true },
+  { id: 'thighs', name: 'Inner & outer thigh', groups: ['thighs'], lower: true },
+  { id: 'calves', name: 'Calves', groups: ['calves'], lower: true },
+  { id: 'chest', name: 'Chest', groups: ['chest'] },
+  { id: 'back', name: 'Back', groups: ['back'] },
+  { id: 'shoulders', name: 'Shoulders', groups: ['shoulders'] },
+  { id: 'arms', name: 'Arms', groups: ['biceps', 'triceps'] },
+  { id: 'core', name: 'Core', groups: ['core'] },
+];
+export const AREA_LEVELS = {
+  keep: { label: 'Maintain', short: 'Keep it as it is, with fewer sets' },
+  goal: { label: 'Main goal', short: 'Train it the way the main goal says' },
+  grow: { label: 'Grow', short: 'More volume, to build size' },
+};
+export const AREA_PRESETS = [
+  ['Even', {}],
+  ['Glutes', { glutes: 'grow' }],
+  ['Glutes & legs', { glutes: 'grow', quads: 'grow', hamstrings: 'grow' }],
+  ['Glutes, not quads', { glutes: 'grow', hamstrings: 'grow', quads: 'keep' }],
+  ['Upper body', { chest: 'grow', back: 'grow', shoulders: 'grow' }],
+  ['Shoulders & back', { shoulders: 'grow', back: 'grow' }],
+];
+const MAIN_G = ['glutes', 'quads', 'hamstrings', 'chest', 'back', 'shoulders'];
+// The area goals in the profile; before the user sets any, the old priority area (by default from sex).
+export function areasFor(p) {
+  if (p.areas && typeof p.areas === 'object') {
+    const out = {};
+    for (const a of AREAS) if (AREA_LEVELS[p.areas[a.id]] && p.areas[a.id] !== 'goal') out[a.id] = p.areas[a.id];
+    return out;
+  }
+  return Object.fromEntries(EMPHASIS[emphasisFor(p)].groups.map(g => [g, 'grow']));
+}
+const areaOfGroup = g => AREAS.find(a => a.groups.includes(g));
+
+// Weekly targets per muscle group, from the main goal and the area goals.
+// lo/hi: hard sets a week; freq: days a week; plan: what "Plan my week" aims for.
+function groupTargets(g, level, G) {
+  const big = G.sets[0] >= 10;
+  if (MAIN_G.includes(g)) {
+    if (level === 'grow') { const lo = Math.max(12, G.sets[0] + 4); return { lo, hi: Math.max(20, G.sets[1]), freq: 2, plan: lo + 2 }; }
+    if (level === 'keep') return { lo: 4, hi: 8, freq: 1, plan: 6 };
+    return { lo: G.sets[0], hi: G.sets[1], freq: G.freq, plan: G.sets[0] + (big ? 2 : 1) };
+  }
+  // smaller areas also get sets from the big lifts (rows for biceps, presses for triceps, squats for core)
+  const base = { core: big ? 5 : 4, biceps: big ? 6 : 3, triceps: big ? 6 : 3, calves: big ? 4 : 2, thighs: 3 }[g];
+  if (level === 'grow') { const lo = g === 'core' ? 8 : 10; return { lo, hi: 20, freq: 2, plan: lo + 1 }; }
+  if (level === 'keep') return { lo: 0, hi: 6, freq: 1, plan: Math.min(base, 2) };
+  return { lo: 0, hi: Math.max(12, G.sets[1]), freq: 1, plan: base };
+}
 
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const SESSION_MINUTES = [30, 45, 60, 75, 90, 105, 120];
@@ -85,28 +143,55 @@ export function targetsFor(p) {
   const goal = GOALS[p.goal] ? p.goal : 'health';
   const g = GOALS[goal];
   const lvl = { beginner: 0, intermediate: 1, advanced: 2 }[p.level] ?? 0;
-  const emphasis = emphasisFor(p);
+  const areas = areasFor(p);
+  const levelOf = gr => areas[areaOfGroup(gr)?.id] || 'goal';
+  const groups = {};
+  for (const gr of [...MAIN_G, 'thighs', 'calves', 'biceps', 'triceps', 'core']) groups[gr] = { level: levelOf(gr), ...groupTargets(gr, levelOf(gr), g) };
+  // the split leans toward the half of the body with more areas to grow
+  const growN = lower => AREAS.filter(a => !!a.lower === lower && areas[a.id] === 'grow').length;
+  const emphasis = growN(true) > growN(false) ? 'lower' : growN(false) > growN(true) ? 'upper' : 'balanced';
   return {
-    goal, ...g, level: lvl, emphasis, focusGroups: EMPHASIS[emphasis].groups,
-    // a priority area gets the upper part of the range
-    focusSets: Math.min(g.sets[1], g.sets[0] + 4),
+    goal, ...g, level: lvl, emphasis, areas, groups,
+    grow: AREAS.filter(a => areas[a.id] === 'grow').map(a => a.id),
+    keep: AREAS.filter(a => areas[a.id] === 'keep').map(a => a.id),
     days: (p.days?.length ? p.days : [0, 2, 4]).slice().sort((a, b) => a - b),
     minutes: Number(p.minutes) || 60,
     otherCardio: Math.max(0, Number(p.otherCardio) || 0),
   };
 }
+const areaNames = ids => ids.map(id => AREAS.find(a => a.id === id).name.toLowerCase()).join(', ');
+// "grow glutes · maintain quads", or '' when every area follows the main goal
+export function areaSummary(T) {
+  return [T.grow.length && `grow ${areaNames(T.grow)}`, T.keep.length && `maintain ${areaNames(T.keep)}`].filter(Boolean).join(' · ');
+}
+// Sets and days for one area in words, for the profile
+export function areaTargetText(T, id) {
+  const a = AREAS.find(x => x.id === id), t = T.groups[a.groups[0]];
+  if (t.level === 'keep') return MAIN_G.includes(a.groups[0]) ? `${t.lo}–${t.hi} sets a week` : 'no direct work, only the big lifts';
+  if (!t.lo) return 'a few direct sets a week';
+  return `${t.lo}–${t.hi} sets a week${t.freq >= 2 ? ', on 2+ days' : ''}${a.groups.length > 1 ? ' each' : ''}`;
+}
 
 // The criteria list shown under "How this is judged".
 export function criteria(T) {
   const G = GOALS[T.goal];
+  const lift = T.goal === 'lose' || T.goal === 'health' ? 'maintain' : 'volume';
+  const grow = T.grow.filter(id => MAIN_G.includes(id)), growSmall = T.grow.filter(id => !MAIN_G.includes(id));
+  const keep = T.keep.filter(id => MAIN_G.includes(id));
   const out = [
     [`${T.days.length} training day${T.days.length === 1 ? '' : 's'} a week (your plan), at least ${G.minDays}`, T.goal === 'health' ? 'who' : 'acsm'],
-    [`${G.sets[0]}–${G.sets[1]} hard sets a week for each main muscle group${T.focusGroups.length ? `, ${T.focusSets}+ for your priority area (${EMPHASIS[T.emphasis].label.toLowerCase()})` : ''}`, T.goal === 'lose' || T.goal === 'health' ? 'maintain' : 'volume'],
-    [G.freq >= 2 ? 'Each main muscle group on at least 2 days' : 'Each main muscle group at least once a week', G.freq >= 2 ? 'freq' : 'maintain'],
+    [`${G.sets[0]}–${G.sets[1]} hard sets a week for each main muscle group that follows the main goal`, lift],
+  ];
+  if (grow.length) { const t = T.groups[grow[0]]; out.push([`${t.lo}–${t.hi} hard sets a week, on 2+ days, for the areas you want to grow (${areaNames(grow)})`, 'volume2']); }
+  if (growSmall.length) out.push([`${areaNames(growSmall)[0].toUpperCase() + areaNames(growSmall).slice(1)}: ${T.groups[AREAS.find(a => a.id === growSmall[0]).groups[0]].lo}+ sets a week of direct work`, 'volume2']);
+  if (keep.length) out.push([`4–8 hard sets a week, on 1+ day, to maintain ${areaNames(keep)}`, 'maintain']);
+  out.push(
+    [G.freq >= 2 ? 'Each main muscle group on at least 2 days (1 is enough for areas you maintain)' : 'Each main muscle group at least once a week', G.freq >= 2 ? 'freq' : 'maintain'],
     ['About 48 hours before the same muscles are trained hard again', 'acsm'],
     [G.cardioMust ? `${G.cardio[0]}+ min of cardio a week${G.cardio[1] > G.cardio[0] ? `, ideally ${G.cardio[1]}` : ''} (including the ${T.otherCardio} min of other activity in your profile)` : `Cardio is optional for muscle gain; ${G.cardio[0]} min a week is the health guideline`, T.goal === 'lose' ? 'weightloss' : G.cardioMust ? 'who' : 'concurrent'],
     ['Pushing balanced with pulling, quads with hamstrings', 'balance'],
-    ['The same targets for men and women; the priority area is a preference', 'sex'],
-  ];
+  );
+  if (T.grow.length) out.push(['Exercises for the areas you want to grow come first in each workout', 'order']);
+  out.push(['The same targets for men and women; which areas to grow is your choice', 'sex']);
   return out.map(([t, s]) => ({ t, src: SOURCES[s] }));
 }

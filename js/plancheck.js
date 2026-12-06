@@ -45,8 +45,9 @@ function priority(it) {
   if (k.core) p -= 5;
   return p;
 }
-export function bestOrder(items) {
-  return items.map((it, i) => ({ it, i, p: priority(it) })).sort((a, b) => b.p - a.p || a.i - b.i).map(x => x.it);
+// boost(item): extra priority, e.g. for the areas the user wants to grow
+export function bestOrder(items, boost = () => 0) {
+  return items.map((it, i) => ({ it, i, p: priority(it) + boost(it) })).sort((a, b) => b.p - a.p || a.i - b.i).map(x => x.it);
 }
 
 // Sets per muscle, counted for primary muscles (helpers count a third).
@@ -354,15 +355,20 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
 
   // ---- volume and frequency per main group, from the goal
   const volSrc = T.goal === 'lose' || T.goal === 'health' ? 'maintain' : 'volume';
-  const missing = [], low = [], once = [];
-  for (const g of MAIN) {
-    const sets = week[g] || 0, freq = daysWith(g);
-    const want = T.focusGroups.includes(g) ? T.focusSets : G.sets[0];
-    if (sets < 2 && !freq) missing.push(g);
-    else if (sets < want) low.push([g, sets, want]);
-    else if (sets > G.sets[1] + 6) add('info', `Very high volume for ${GROUP_NAME[g].toLowerCase()}`, `About ${Math.round(sets)} sets this week. Past roughly ${G.sets[1]} sets, extra sets add more fatigue than results.`, null, 'volume2');
-    if (sets >= 2 && freq < G.freq && sets >= 6) once.push(g);
+  const missing = [], low = [], once = [], tooMuch = [];
+  const tg = g => T.groups?.[g] || { level: 'goal', lo: G.sets[0], hi: G.sets[1], freq: G.freq };
+  // the main groups, plus the smaller areas the user wants to grow
+  const checked = [...MAIN, ...['thighs', 'calves', 'biceps', 'triceps', 'core'].filter(g => tg(g).level === 'grow')];
+  for (const g of checked) {
+    const sets = week[g] || 0, freq = daysWith(g), t = tg(g);
+    if (MAIN.includes(g) && sets < 2 && !freq) missing.push(g);
+    else if (sets < t.lo) low.push([g, sets, t.lo]);
+    else if (t.level === 'keep' && sets > t.hi + 4) tooMuch.push([g, sets]);
+    else if (sets > t.hi + 6) add('info', `Very high volume for ${GROUP_NAME[g].toLowerCase()}`, `About ${Math.round(sets)} sets this week. Past roughly ${t.hi} sets, extra sets add more fatigue than results.`, null, 'volume2');
+    if (sets >= 2 && t.freq >= 2 && freq < t.freq && sets >= 6) once.push(g);
   }
+  if (tooMuch.length) add('info', `More than maintaining needs: ${tooMuch.map(([g, n]) => `${GROUP_NAME[g].toLowerCase()} ${Math.round(n)}`).join(', ')} sets`,
+    `You set ${tooMuch.map(([g]) => GROUP_NAME[g].toLowerCase()).join(' and ')} to maintain: ${tg(tooMuch[0][0]).lo}–${tg(tooMuch[0][0]).hi} hard sets a week keep ${tooMuch.length > 1 ? 'them' : 'it'}. Extra sets add fatigue and can make ${tooMuch.length > 1 ? 'them' : 'it'} grow. Swap one exercise for one that trains your other areas.`, null, 'maintain');
   function suggestAdd(g, prefer) {
     const lower = LOWER_G.has(g);
     // a training day from today on: same half of the body first, then the shortest session
@@ -380,11 +386,13 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   if (low.length) {
     const [g, sets, want] = low.sort((a, b) => a[1] / a[2] - b[1] / b[2])[0];
     const names = low.map(([x, s]) => `${GROUP_NAME[x].toLowerCase()} ${Math.round(s)}`).join(', ');
-    add(low.length >= 3 && sets < want / 2 ? 'warn' : 'info', `Below your goal's volume: ${names} sets`,
-      `For "${G.label.toLowerCase()}" aim for ${G.sets[0]}–${G.sets[1]} hard sets a week per muscle group${T.focusGroups.length ? ` and ${T.focusSets}+ for your priority area` : ''}. Add an exercise or a set to the exercises you have.`,
-      suggestAdd(g), volSrc);
-  } else if (!missing.length) good(`Every main muscle group gets the ${G.sets[0]}+ weekly sets your goal needs.`, volSrc);
-  if (once.length && G.freq >= 2) add('info', `Only once a week: ${once.map(g => GROUP_NAME[g].toLowerCase()).join(', ')}`,
+    const why = low.map(([x, , w]) => `${GROUP_NAME[x].toLowerCase()} ${w}+${tg(x).level === 'grow' ? ' (to grow)' : tg(x).level === 'keep' ? ' (to maintain)' : ''}`).join(', ');
+    const growLow = low.some(([x]) => tg(x).level === 'grow');
+    add((low.length >= 3 && sets < want / 2) || (growLow && sets < want * 0.6) ? 'warn' : 'info', `Below your goal's volume: ${names} sets`,
+      `For "${G.label.toLowerCase()}" and your area goals, aim for ${why} hard sets a week. Add an exercise or a set to the exercises you have.`,
+      suggestAdd(g), growLow ? 'volume2' : volSrc);
+  } else if (!missing.length) good(`Every muscle group reaches its weekly sets${T.grow?.length ? ', including the areas you want to grow' : ''}.`, T.grow?.length ? 'volume2' : volSrc);
+  if (once.length) add('info', `Only once a week: ${once.map(g => GROUP_NAME[g].toLowerCase()).join(', ')}`,
     'Splitting the same sets over two days makes it easier to do them all well and usually gives better results.', null, 'freq');
   if ((week.core || 0) < 2 && lift.length >= 2) {
     add('info', 'No core work this week', 'A few sets of planks, crunches or leg raises once or twice a week round out the plan.', suggestAdd('core', ['plank', 'dead-bug', 'crunch']), 'who');
