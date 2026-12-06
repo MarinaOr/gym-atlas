@@ -1617,7 +1617,8 @@ function profileView() {
     </section>
     ${pendingInstall ? `<section class="sec"><h2>Install</h2><p class="note" style="margin-top:-4px">Add Gym Atlas to your home screen so it opens like a normal app and works offline.</p><button class="btn primary" data-act="install">Install app</button></section>` : ''}
     <section class="sec"><h2>Good to know</h2><p class="small muted" style="margin:0">Recommended weights are starting estimates, not prescriptions. Warm up, use a weight you can control with good form, and stop if something hurts.</p></section>
-    <button class="btn danger block" style="margin-top:14px" data-act="reset">Delete all my data</button>`;
+    <button class="btn danger block" style="margin-top:14px" data-act="reset">Delete all my data</button>
+    <p class="copyright">Gym Atlas © 2026 Marina Orenga. All rights reserved.</p>`;
 }
 function scaleImportSheet(res) {
   if (res.error) {

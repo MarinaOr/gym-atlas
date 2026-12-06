@@ -114,3 +114,7 @@ Sets are counted the way the volume studies count them: fully for the main muscl
 | `img/ex/`, `js/renders.js` | Still 3D pictures and the list of which exist |
 | `tools/` | Dev server, icon generator, illustration gallery |
 | `tools/stills.html`, `tools/list-renders.mjs`, `tools/blender/` | Still pictures and the body export (see "3D figure") |
+
+## Copyright
+
+© 2026 Marina Orenga. All rights reserved. The code, design, pictures and exercise data may not be copied, changed, published or reused without written permission; see [LICENSE](LICENSE). Third-party parts keep their own licenses: the MakeHuman base mesh (CC0) and tesseract.js (Apache 2.0, loaded from a CDN).
