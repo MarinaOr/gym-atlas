@@ -538,3 +538,6 @@ button.link { color: var(--accent); font: inherit; text-decoration: underline; p
 .kcal-week .wb span.ghost { opacity: .4; }
 .week-bars.kc .wb b, .kcal-week .wb b { font-size: 10px; }
 .cal .d .ac { font-size: 12px; line-height: 1; letter-spacing: -1px; }
+.down-sug, .down-sug b { color: #ffb84a; }
+.opt .lv-kg { font-size: 17px; white-space: nowrap; }
+.setup-link + .setup-link { margin-left: 6px; }

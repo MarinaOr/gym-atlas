@@ -238,16 +238,16 @@ function recHTML(ex, last) {
   const lastRow = last ? `<div class="rec-row small"><span class="muted">Last time · ${fmtDate(last.date)}</span><span>${last.sets.map(setFmt(ex)).join(', ')}</span></div>` : '';
   if (r.cardio) return `<div class="rec-big">${target}</div><p class="muted small">${r.note}</p>${lastRow}`;
   if (r.bw) return `<div class="rec-big">Bodyweight</div><p class="muted small">Target: ${ex.reps}. ${r.note}</p>${lastRow}`;
-  if (r.band) return `<div class="rec-big">${bandRec()}</div><p class="muted small">Target: ${ex.reps}. Pick a band that makes the last 3–4 reps hard.</p>${lastRow}`;
+  if (r.band) return `<div class="rec-big">${bandRec(ex)}</div><p class="muted small">Target: ${ex.reps}. Pick a band that makes the last 3–4 reps hard.</p>${lastRow}`;
   const base = recWeight(ex);
   let h = `<div class="rec-row"><div><div class="muted small">Starting weight</div><div class="rec-big">${fmtW(base)} <small>${PER_LABEL[r.per]}</small></div></div></div>`;
   if (last) {
-    const sg = suggest(ex, last);
+    const sg = suggest(ex, last, last.reps, lastPerf(ex.id, last.date, ex.focus ? last.focus : undefined));
     const best = Math.max(0, ...last.sets.map(s => e1rm(s.w, s.r) || 0));
     h += `<div class="rec-row"><div><div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(sg.kg)}</div><div class="small muted">${sg.why}</div></div></div>${lastRow}`;
     if (best) h += `<div class="rec-row small"><span class="muted">Estimated 1-rep max</span><span>${fmtW(best)}</span></div>`;
   }
-  h += `<p class="note">${basisNote()} <a href="#/me" style="color:var(--accent)">Edit profile</a>. Pick a weight where ${target} reps leave 1–2 in reserve.</p>`;
+  h += `<button class="btn block" style="margin-top:10px" data-act="set-level" data-id="${ex.id}">Difficulty: ${ex.level}. Compare weights</button><p class="note">${basisNote()} <a href="#/me" style="color:var(--accent)">Edit profile</a>. Pick a weight where ${target} reps leave 1–2 in reserve.</p>`;
   return h;
 }
 function chartSVG(pts, fmt = disp) {
@@ -424,8 +424,9 @@ function itemHTML(date, it, idx) {
       <button class="chk" data-act="set-done" aria-label="Mark set ${i + 1} done">${ICON.check}</button></div>`;
   }).join('');
   const sugLine = cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}. Go a little longer or a little further.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
-    : bw ? (ex.rec.band ? `Suggested: ${bandRec()}` : 'Bodyweight. Log any added weight.')
+    : bw ? (ex.rec.band ? `Suggested: ${bandRec(ex)}` : 'Bodyweight. Log any added weight.')
     : sg.up && nDone < n ? `<span class="up-sug">↑ Ready to increase to <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
+    : sg.down && nDone < n ? `<span class="down-sug">↓ Try <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
     : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). Goal: ${sg.why}.`
     : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>` : '';
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
@@ -435,6 +436,7 @@ function itemHTML(date, it, idx) {
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${levelBadge(ex.id)}${focusSel}
         <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${last ? ` · Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
         ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
+        ${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}">Difficulty: ${ex.level} ✎</button>`}
         ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">⚙ ${cardio ? 'Machine setup' : 'Machine setup'}</button>` : ''}</div></div>
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     <div class="item-foot">
@@ -1699,13 +1701,37 @@ const ACT = {
       toast(`Copied to ${fmtDate(d)}`, ['Open', `#/day/${d}`]);
     });
   },
+  // The three ratings, each with the weight it would suggest: from the log when there is one, otherwise the estimate
   'set-level'(b) {
     const ex = EX[b.dataset.id], cur = db.levels?.[ex.id];
-    const opts = [['Beginner', 'Easy to learn and control'], ['Intermediate', 'Needs some practice and technique'], ['Advanced', 'Hard: needs good technique, strength or mobility']];
-    sheet(`${sheetHead('How hard is this for you?')}<div class="sheet-body"><p class="note" style="margin-top:0">${esc(ex.name)} is rated <b>${ex._level}</b> by default. Your rating is used everywhere in the app: badges, plan checks, generated plans and swaps.</p>
-      ${opts.map(([l, d]) => `<button class="opt ${ex.level === l ? 'on' : ''}" data-lv="${l}"><div><b>${l}${ex.level === l ? ' ✓' : ''}</b><span>${d}</span></div></button>`).join('')}
+    const row = b.closest('.item'), it = row ? getSession(curDate).items[Number(row.dataset.idx)] : null;
+    const before = it ? curDate : '9999-12-31', fid = it ? it.focus || '' : location.hash.split('/')[3] || '';
+    const fo = ex.focus ? fid : undefined;
+    const last = lastPerf(ex.id, before, fo), prev = last ? lastPerf(ex.id, last.date, fo) : null;
+    const opts = [['Beginner', 'Easy for me: I control it well'], ['Intermediate', 'Takes some effort and technique'], ['Advanced', 'Hard for me: I struggle with strength, technique or mobility']];
+    const weightFor = l => {
+      if (ex.rec.cardio) return '';
+      if (ex.rec.band) return bandRec(ex, l);
+      if (ex.rec.bw) return '';
+      return fmtW(suggest(ex, last, it?.reps || last?.reps, prev, l).kg);
+    };
+    const lastTop = Math.max(0, ...(last?.sets || []).map(x => x.w || 0));
+    const basis = ex.rec.cardio ? '' : ex.rec.bw ? 'This is a bodyweight exercise, so there is no weight to suggest. If it is hard, do fewer reps; if it is easy, add reps or a light weight.'
+      : ex.rec.band ? 'The band depends on your experience and on how hard this is for you.'
+      : lastTop ? `Weights are based on your last time: <b>${fmtW(lastTop)}</b> on ${fmtDate(last.date)}.`
+      : 'You have not logged this one yet, so the weights are estimates from your body, your experience and the difficulty.';
+    sheet(`${sheetHead('How hard is this for you?')}<div class="sheet-body"><p class="note" style="margin-top:0">${esc(ex.name)} is rated <b>${ex._level}</b> by default. ${basis}</p>
+      ${opts.map(([l, d]) => `<button class="opt ${ex.level === l ? 'on' : ''}" data-lv="${l}"><div style="flex:1"><b>${l}${ex.level === l ? ' ✓' : ''}</b><span>${d}</span></div>${weightFor(l) ? `<b class="lv-kg">${weightFor(l)}</b>` : ''}</button>`).join('')}
+      <p class="note">Your rating is also used for badges, plan checks, generated plans and swaps. Exercises above your experience level are left out of suggested plans.</p>
       ${cur ? `<button class="btn block ghost" data-lv="">Use the default (${ex._level})</button>` : ''}</div>`, (el, close) => {
-      el.addEventListener('click', e => { const o = e.target.closest('[data-lv]'); if (!o) return; setLevel(ex.id, o.dataset.lv === ex._level ? '' : o.dataset.lv); close(); keepScroll(() => exerciseView(ex.id, (location.hash.split('/')[3] || ''))); toast('Difficulty updated'); });
+      el.addEventListener('click', e => {
+        const o = e.target.closest('[data-lv]');
+        if (!o) return;
+        const l = o.dataset.lv || ex._level, w = weightFor(l);
+        setLevel(ex.id, l === ex._level ? '' : l);
+        close(); keepScroll(() => (it ? dayView(curDate) : exerciseView(ex.id, fid)));
+        toast(`Difficulty: ${l}${w ? ` · suggested ${w}` : ''}`);
+      });
     });
   },
   'stats-period'(b) { STATS_DAYS = Number(b.dataset.v) || null; statsView(); },
@@ -2122,7 +2148,7 @@ view.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!data.sessions || !data.profile) throw new Error('bad');
       if (!confirm('Replace all data on this phone with the backup?')) return;
-      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, levels: data.levels || {} });
+      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, levels: data.levels || {}, levelInfo: data.levelInfo || {} });
       toast('Backup restored'); profileView();
     }).catch(() => toast('That file is not a Gym Atlas backup'));
   }

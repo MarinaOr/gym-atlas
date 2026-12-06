@@ -5,7 +5,7 @@ An installable Android web app (PWA) for the gym:
 - **101 exercises** (including machines like pec deck, reverse pec deck, machine row, shoulder press, hip thrust and kickback machines, and bar work: pull-ups, chin-ups, negatives, scapular pull-ups, dead hang, hanging knee/leg/oblique raises and toes-to-bar, and cardio: treadmill, bike, elliptical, rowing machine, stair climber, jump rope) with 3D images of the start and end position (switch to the animated drawing on any exercise page), front/back muscle maps, step-by-step form cues and a "what to avoid" list with a correct-vs-wrong picture side by side for every exercise.
 - **Browse by muscle group → specific muscle** (e.g. Glutes → upper/side glute vs lower/main glute) or **by equipment** (barbell, dumbbells, machine, cable, floor, bench, band…).
 - **Focus options** for 12 exercises (e.g. Bulgarian split squat: glutes vs quads, cable crossover: upper/mid/lower chest, dips: chest vs triceps). Each option has its own illustrated position, muscle map and setup cues, and is remembered in plans, workouts and history.
-- **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex and experience, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
+- **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex, experience and the difficulty of the exercise, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
 - **Smart-scale import** (Profile): CSV exports from Zepp Life / Mi Fit, Renpho, Withings, Fitdays and similar apps (English or Spanish column names), or manual entries.
 - **Plans**: ready-made plans in 4 to 20-exercise versions, a generator (muscle groups + 4 to 20 exercises + your equipment + optional cardio at the start or end), and a swap button to replace any single exercise. Swapping in a ready-made plan saves your own copy.
 - **Goals** (Profile): gain muscle, definition (lose fat, keep muscle), lose weight or general fitness, plus your training days, time per workout (30 to 120 min), priority area (glutes & legs or upper body; by default from your sex) and cardio you do outside the app.
@@ -21,7 +21,7 @@ An installable Android web app (PWA) for the gym:
 - **Cardio** is logged as minutes and distance (km, or miles with lb) and counted separately in Stats.
 - **Workout day**: finished exercises turn gray, a celebration pops up when the whole workout is done, press and hold an exercise for 2 seconds to move it, and copy a workout to another day (weights start from last time, with an "↑ Ready to increase" hint when you have earned it).
 - **Machine setup tips** for 39 machine and cable exercises (seat, pads, handles, pulley height).
-- **Your own difficulty rating** per exercise (tap the Difficulty badge), used everywhere in the app.
+- **Your own difficulty rating** per exercise (tap Difficulty on the exercise page or during a workout). Each rating shows the weight it suggests, from your last weights or, without a log, from the estimate. A new rating moves the next suggestion once; after that your log takes over.
 - **Stats tab**: workouts per week, streak, sets/reps/volume, trained muscle areas on a body map, progression per exercise, personal records and training days, for 4 weeks / 3 months / a year / all time.
 - Works offline. All data stays on the phone (export/import a backup from Profile).
 
