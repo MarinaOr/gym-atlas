@@ -223,7 +223,7 @@ export function pose3D(ex, k, back = false) {
       set('hand_' + s, Rh, at);
       joints['S' + i] = sh; joints['E' + i] = el; joints['W' + i] = at;
       // fingers: closed around a handle (1), relaxed, or flat on the floor
-      const curl = flat ? 0.02 : Q.curl ?? (d.props.some(p => Object.values(p.refs).some(j => j && j[0] === 'W')) || rack || D.hang ? 1 : 0.35);
+      const curl = Q.curl ?? (flat ? 0.02 : d.props.some(p => Object.values(p.refs).some(j => j && j[0] === 'W')) || rack || D.hang ? 1 : 0.35);
       const fold = unit(cross(y, n)), acrossPalm = unit(cross(hand[i].th, n)), tipIn = unit(cross(y, mul(hand[i].th, -1)));
       for (const f of [...FINGERS, 'thumb']) {
         let R = Rh;

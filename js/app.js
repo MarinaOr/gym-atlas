@@ -1,5 +1,5 @@
 import { EXERCISES, EX, MUSCLES, GROUPS, EQUIP, focusList, focusLabel, withFocus } from './data.js';
-import { figSVG, hlFor, animate } from './figure.js';
+import { hlFor } from './figure.js';
 import { bodyMap } from './bodymap.js';
 import { play3D, supported } from './viewer3d.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
@@ -40,14 +40,12 @@ function timeHTML(items, cls = '') {
 // 3D render file name for an exercise or focus option ("hip-thrust@hams" -> "hip-thrust--hams"), or null if there is none
 const r3d = ex => { const k = (ex.use || ex.id).replace('@', '--'); return RENDERS.has(k) ? k : null; };
 const imgSrc = (k, w) => `img/ex/${k}-${w}.webp`;
-// Picture of an exercise: the 3D render when there is one, otherwise the drawing. flat = always the drawing.
-const thumb = (ex, which, flat) => {
-  const k = !flat && which !== 'bad' && r3d(ex);
-  if (!k) return figSVG(ex, hlFor(ex, MUSCLES), which);
-  const w = which === 's' || which === 'e' ? which : (ex.fig?.thumb ?? 1) === 0 ? 's' : 'e';
-  return `<img class="r3d" src="${imgSrc(k, w)}" alt="" loading="lazy" decoding="async">`;
+// Picture of an exercise
+const thumb = (ex, which) => {
+  const k = r3d(ex), w = which === 's' || which === 'e' ? which : (ex.fig?.thumb ?? 1) === 0 ? 's' : 'e';
+  return k ? `<img class="r3d" src="${imgSrc(k, w)}" alt="" loading="lazy" decoding="async">` : '';
 };
-// Start/end 3D images that cross-fade, with the same controls as the drawing animation.
+// Start and end pictures that cross-fade: for phones without WebGL
 function animate3d(host, k, name) {
   host.innerHTML = `<div class="r3d-anim"><img src="${imgSrc(k, 's')}" alt="${esc(name)}: start position"><img class="e" src="${imgSrc(k, 'e')}" alt="${esc(name)}: end position"></div>`;
   const end = host.querySelector('img.e');
@@ -62,13 +60,11 @@ function animate3d(host, k, name) {
     stop() { clearInterval(timer); },
   };
 }
-// Hero picture: 3D when available (with a switch to the drawing), else the drawing animation.
-let VIEW_2D = false, CAN_3D = null;
+let CAN_3D = null;
 // The moving 3D figure (viewer3d.js). Without WebGL the start and end pictures alternate instead.
 // opts: controls (turn and zoom by touch), onFrame, onMove.
 function heroAnim(host, d, opts = {}) {
   const k = r3d(d);
-  if (!k || VIEW_2D) return animate(host, d, hlFor(d, MUSCLES));
   CAN_3D = CAN_3D ?? supported();
   if (!CAN_3D) return animate3d(host, k, d.name);
   // a warm-up move can borrow an exercise's figure
@@ -79,7 +75,7 @@ function heroAnim(host, d, opts = {}) {
   });
   return new Proxy({}, { get: (_, n) => { const v = cur[n]; return typeof v === 'function' ? v.bind(cur) : v === undefined && n !== 'position' ? () => {} : v; } });
 }
-const is3D = d => !!r3d(d) && !VIEW_2D && CAN_3D !== false;
+const is3D = d => !!r3d(d) && CAN_3D !== false;
 // Controls under the 3D figure
 const SPOTS = [['all', 'Whole body'], ['target', 'Target muscles'], ['grip', 'Hands'], ['feet', 'Legs & feet']];
 const VIEWS = [[0, 'Front'], [90, 'Side'], [180, 'Back']];
@@ -435,11 +431,12 @@ function levelNotice(ex, fid) {
     <span>This exercise is rated <b>${ex.level}</b> and your profile is set to <b>${LEVEL_NAME[u]}</b>. If you do it, start with a very light weight and focus on technique${alts.length ? ', or begin with an easier option that works the same muscles:' : '.'}</span>
     ${alts.length ? `<div class="alt-links">${alts.map(o => `<a href="${exHref(o.ex, o.focus)}">${EX[o.ex].name}${o.focus ? ` (${esc(focusLabel(EX[o.ex], o.focus))})` : ''}</a>`).join('')}</div>` : ''}</div>`;
 }
-// Correct and wrong position next to each other: 3D when rendered, otherwise drawings.
+// Correct and wrong position next to each other
 function dodontHTML(ex) {
-  const k = r3d(ex), bad3d = k && RENDERS_BAD.has(k), w = ex.fig.bad.from === 's' ? 's' : 'e';
-  const ok = bad3d ? `<img class="r3d" src="${imgSrc(k, w)}" alt="Correct position" loading="lazy">` : thumb(ex, w, true);
-  const no = bad3d ? `<img class="r3d" src="${imgSrc(k, 'b')}" alt="Wrong: ${esc(ex.fig.bad.txt)}" loading="lazy">` : thumb(ex, 'bad');
+  const k = r3d(ex), w = ex.fig.bad.from === 's' ? 's' : 'e';
+  if (!k || !RENDERS_BAD.has(k)) return '';
+  const ok = `<img class="r3d" src="${imgSrc(k, w)}" alt="Correct position" loading="lazy">`;
+  const no = `<img class="r3d" src="${imgSrc(k, 'b')}" alt="Wrong: ${esc(ex.fig.bad.txt)}" loading="lazy">`;
   return `<div class="dodont">
       <figure class="ok"><div class="fig-box">${ok}</div><figcaption><b>${small(ICON.check, 14)}</b> Do this</figcaption></figure>
       <figure class="no"><div class="fig-box">${no}</div><figcaption><b>${small(ICON.x, 14)}</b> Avoid: ${esc(ex.fig.bad.txt)}</figcaption></figure></div>`;
@@ -476,7 +473,7 @@ function exerciseView(id, fid = '') {
         <input class="pos" id="anim-pos" type="range" min="0" max="999" value="0" aria-label="Moment of the movement">
         <button class="slow" id="anim-slow" data-act="anim-slow" aria-pressed="false">½×</button>
         <div class="seg" id="anim-seg"><button data-act="anim-show" data-k="0">Start</button><button data-act="anim-show" data-k="1">End</button></div>
-      </div>${r3d(d) ? `<div class="seg view-seg"><button class="${VIEW_2D ? '' : 'on'}" data-act="view-mode" data-v="3d">3D</button><button class="${VIEW_2D ? 'on' : ''}" data-act="view-mode" data-v="2d">Drawing</button></div><button class="play grow" data-act="hero-grow" aria-label="Make the picture bigger">${ICON.grow}</button>` : ''}</div>
+      </div>${r3d(d) ? `<button class="play grow" data-act="hero-grow" aria-label="Make the picture bigger">${ICON.grow}</button>` : ''}</div>
     ${r3d(d) ? camRow() : ''}
     <div class="ex-head"><h1>${ex.name}</h1>
       <div>${fid ? `<span class="tag lvl">${esc(focusLabel(ex, fid))} focus</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Difficulty: ${ex.level}${db.levels?.[ex.id] ? ' (yours)' : ''}</button><span class="tag">${ex.reps}</span></div></div>
@@ -921,7 +918,6 @@ function routineView(date, kind) {
       </div></article>`).join('')}
     <a class="btn block" style="margin-top:6px" href="#/day/${date}">${kind === 'warmup' ? 'Go to the workout' : 'Back to the workout'}</a>
     <div class="follow-bar" id="follow-bar" hidden></div>`;
-  // animations: 3D start/end images when rendered, otherwise the animated drawing
   routineAnims.splice(0).forEach(a => a.stop());
   view.querySelectorAll('[data-anim]').forEach(el => routineAnims.push(heroAnim(el, MOVE[el.dataset.anim])));
   if (FOLLOW && FOLLOW.date === date && FOLLOW.kind === kind) drawFollow();
@@ -1798,20 +1794,6 @@ const ACT = {
     if (!anim) return;
     if (anim.playing) { anim.pause(); setPlayIcon(false); }
     else { anim.play(); setPlayIcon(true); $('#anim-seg').querySelectorAll('button').forEach(x => x.classList.remove('on')); }
-  },
-  'view-mode'(b) {
-    VIEW_2D = b.dataset.v === '2d';
-    anim?.stop();
-    const [, , id, fid] = location.hash.split('/'), d = withFocus(EX[id], fid || '');
-    $('#anim').innerHTML = '';
-    anim = heroAnim($('#anim'), d, heroOpts());
-    $('.hero').classList.toggle('is3d', is3D(d));
-    document.querySelectorAll('[data-act="cam-spot"]').forEach(x => x.classList.toggle('on', x.dataset.v === 'all'));
-    document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.remove('on'));
-    $('#anim-slow').setAttribute('aria-pressed', 'false');
-    b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-    setPlayIcon(true);
-    $('#anim-seg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
   },
   'anim-slow'(b) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); anim?.speed(on ? 0.5 : 1); },
   'hero-grow'() { $('.hero').classList.toggle('big'); $('.hero').scrollIntoView({ block: 'nearest' }); },

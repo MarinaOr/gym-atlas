@@ -1,29 +1,70 @@
-# Writes the mannequin used by the app's 3D viewer: img/body.bin (mesh, skin weights,
-# muscle and clothing masks) and js/body-rig.js (rest positions of the bones).
+# Writes the figure used by the app's 3D viewer: img/body.bin (mesh, skin weights, muscle masks) and
+# js/body-rig.js (rest positions of the bones, the eyes and the hair tie).
 #
 #   blender -b -P tools/blender/export_model.py
 #
-# The body comes from the MPFB add-on (MakeHuman base mesh, CC0). Only needed again when the body changes.
+# The body comes from the MPFB add-on (MakeHuman base mesh, CC0), shaped by BODY and SHAPE below.
+# Colours, clothes, brows and the ponytail are added by the viewer. Run again only when the body changes.
 import bpy, json, os, struct, addon_utils
 from array import array
+from mathutils import Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-mpfb = [m.__name__ for m in addon_utils.modules() if m.__name__.endswith('mpfb')][0]
+mod = [m for m in addon_utils.modules() if m.__name__.endswith('mpfb')][0]
+mpfb, TARGETS = mod.__name__, os.path.join(os.path.dirname(mod.__file__), 'data', 'targets')
 HumanService = __import__(mpfb + '.services.humanservice', fromlist=['x']).HumanService
 TargetService = __import__(mpfb + '.services.targetservice', fromlist=['x']).TargetService
+
+# ---------------------------------------------------------------- shape
+BODY = {'gender': 0.0, 'age': 0.54, 'muscle': 0.6, 'weight': 0.3, 'proportions': 0.85, 'height': 0.5, 'cupsize': 0.4, 'firmness': 0.6,
+        'race': {'asian': 0.0, 'caucasian': 1.0, 'african': 0.0}}
+SHAPE = {
+    'head/head-oval': 0.55, 'head/head-scale-horiz-decr': 0.25, 'head/head-scale-vert-incr': 0.1,
+    'forehead/forehead-scale-vert-decr': 0.3,
+    'cheek/*-cheek-bones-incr': 0.3, 'cheek/*-cheek-volume-incr': 0.2, 'chin/chin-width-decr': 0.25, 'chin/chin-prominent-decr': 0.1,
+    'nose/nose-point-width-incr': 0.2, 'nose/nose-scale-vert-incr': 0.1,
+    'mouth/mouth-scale-horiz-incr': 0.1, 'mouth/mouth-lowerlip-volume-incr': 0.3, 'mouth/mouth-upperlip-volume-incr': 0.25, 'mouth/mouth-lowerlip-height-incr': 0.15, 'mouth/mouth-angles-up': 0.25,
+    'eyes/*-eye-height2-decr': 0.2, 'eyes/*-eye-scale-incr': 0.1, 'eyebrows/eyebrows-trans-down': 0.2,
+    'expression/units/caucasian/mouth-corner-puller': 0.42,
+    'stomach/stomach-tone-incr': 0.8, 'buttocks/buttocks-volume-incr': 0.3, 'torso/measure-waist-circ-decr': 0.5, 'torso/torso-vshape-decr': 0.15,
+}
+HAIR = 0.017          # thickness of the hair over the head, metres
+
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
 macro = TargetService.get_default_macro_info_dict()
-macro.update({'muscle': 0.68, 'weight': 0.45, 'proportions': 0.7, 'height': 0.5, 'gender': 0.5})
+macro.update(BODY)
 body = HumanService.create_human(macro_detail_dict=macro)
+for name, w in SHAPE.items():
+    for n in ([name.replace('*', 'l'), name.replace('*', 'r')] if '*' in name else [name]):
+        TargetService.load_target(body, os.path.join(TARGETS, *n.split('/')) + '.target.gz', weight=w)
 rig = HumanService.add_builtin_rig(body, 'game_engine')
+for m in body.modifiers:
+    if m.type == 'MASK':
+        m.show_viewport = m.show_render = False        # the eyes are part of the helper geometry
 bpy.context.view_layer.update()
 B = rig.data.bones
 names = [b.name for b in B if b.name != 'Root']
-
 me = body.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
 gname = {g.index: g.name for g in body.vertex_groups}
+groups = [{gname[g.group]: g.weight for g in v.groups} for v in me.vertices]
 
+# smooth the chest, so the sports top lies flat
+soft = {i for i, g in enumerate(groups) if 'nipple' in g or 'nippleTip' in g}
+link = {}
+for e in me.edges:
+    a, b = e.vertices
+    link.setdefault(a, []).append(b); link.setdefault(b, []).append(a)
+soft |= {j for i in soft for j in link[i]}
+for _ in range(40):
+    new = {i: sum((me.vertices[j].co for j in link[i]), Vector()) / len(link[i]) for i in soft}
+    for i, co in new.items(): me.vertices[i].co = co
+me.update()
+
+# ---------------------------------------------------------------- masks
+# The limits below were set on an earlier body: its landmarks, to translate this one's coordinates
+OLD = {'hip': 0.872, 'neck': 1.414, 'sh': 0.176}
+hip, neck, sh = B['thigh_l'].head_local.z, B['neck_01'].head_local.z, B['upperarm_l'].head_local.x
 def smooth(e0, e1, x):
     t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
     return t * t * (3 - 2 * t)
@@ -31,7 +72,7 @@ def band(lo, hi, x, soft=0.02):
     return smooth(lo - soft, lo + soft, x) * (1 - smooth(hi - soft, hi + soft, x))
 def part_mask(part, w, c, n):
     g = lambda *ns: min(1.0, sum(w.get(x, 0.0) for x in ns))
-    ax, z = abs(c.x), c.z
+    ax, z = abs(c.x) * OLD['sh'] / sh, OLD['hip'] + (c.z - hip) * (OLD['neck'] - OLD['hip']) / (neck - hip)
     front, back = smooth(-0.05, -0.35, n.y), smooth(0.05, 0.35, n.y)
     if part == 'thigh': return g('thigh')
     if part == 'shin': return g('calf')
@@ -39,7 +80,7 @@ def part_mask(part, w, c, n):
     if part == 'fa': return g('lowerarm')
     if part == 'glute': return g('pelvis', 'thigh') * back * band(0.76, 0.98, z)
     if part == 'chest': return g('spine_03', 'spine_02') * front * band(1.13, 1.36, z) * (1 - g('upperarm'))
-    if part == 'abs': return g('spine_01', 'spine_02', 'spine_03', 'pelvis') * front * band(0.9, 1.16, z) * (1 - smooth(0.11, 0.14, ax))
+    if part == 'abs': return g('spine_01', 'spine_02', 'spine_03', 'pelvis') * front * band(0.9, 1.16, z) * (1 - smooth(0.085, 0.115, ax))
     if part == 'obl': return g('spine_01', 'spine_02', 'pelvis') * smooth(0.45, 0.7, abs(n.x)) * band(0.92, 1.18, z)
     if part == 'lats': return g('spine_02', 'spine_03') * smooth(0.0, 0.25, n.y) * smooth(0.06, 0.09, ax) * band(1.02, 1.3, z) * (1 - g('upperarm'))
     if part == 'midback': return g('spine_03') * back * (1 - smooth(0.1, 0.13, ax)) * band(1.14, 1.4, z)
@@ -47,18 +88,66 @@ def part_mask(part, w, c, n):
     if part == 'traps': return g('neck_01', 'clavicle', 'spine_03') * smooth(-0.1, 0.2, n.y) * band(1.33, 1.5, z) * (1 - g('head'))
     if part == 'delt': return g('upperarm', 'clavicle') * smooth(0.13, 0.16, ax) * smooth(1.18, 1.24, z)
     return 0.0
-ARM_KEYS = ('arm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
-def cloth_mask(w, c):
-    armw = min(1.0, sum(v for k, v in w.items() if any(s in k for s in ARM_KEYS)))
-    headw = min(1.0, w.get('head', 0.0) + w.get('neck_01', 0.0))
-    return smooth(0.68, 0.71, c.z) * (1 - smooth(1.34, 1.37, c.z)) * (1 - armw) * (1 - headw)
 
-PARTS = ['cloth', 'thigh', 'shin', 'ua', 'fa', 'glute', 'chest', 'abs', 'obl', 'lats', 'midback', 'lowback', 'traps', 'delt']
-SCALE = 16000.0     # int16 units per metre (the body fits in +-2 m)
-pos, idx, wgt, masks = array('h'), array('B'), array('B'), array('B')
+# ---------------------------------------------------------------- vertices: body, eyes, lashes, hair over the scalp
+PARTS = ['kind', 'lips', 'nails', 'scalp', 'thigh', 'shin', 'ua', 'fa', 'glute', 'chest', 'abs', 'obl', 'lats', 'midback', 'lowback', 'traps', 'delt']
+SKIN, EYE, LASH, HAIRCAP = 0, 1, 2, 3
+def kind_of(g):
+    if 'body' in g: return SKIN
+    if 'helper-l-eye' in g or 'helper-r-eye' in g: return EYE
+    if any('eyelashes' in k for k in g): return LASH
+    return None
+kinds = [kind_of(g) for g in groups]
+verts, index = [], {}                                   # (position, normal, groups, kind)
+def add(key, co, no, g, kind):
+    index[key] = len(verts)
+    verts.append((co, no, g, kind))
 for v in me.vertices:
-    pos.extend(int(round(c * SCALE)) for c in v.co)
-    full = sorted(((g.weight, gname.get(g.group, '')) for g in v.groups if gname.get(g.group, '') in names), reverse=True)
+    if kinds[v.index] is not None:
+        add(v.index, v.co.copy(), v.normal.copy(), dict(groups[v.index], _i=v.index), kinds[v.index])
+quads = []
+def face(keys):
+    ks = [index[k] for k in keys]
+    quads.append(ks if len(ks) == 4 else ks[:3] + [ks[2]])
+for p in me.polygons:
+    if all(kinds[i] is not None for i in p.vertices):
+        face(list(p.vertices))
+
+# the skin under the hair is painted as hair, fading out just past the hairline
+scalp_mask = {v.index: 1.0 for v in me.vertices if 'scalp' in groups[v.index] and kinds[v.index] == SKIN}
+for p in me.polygons:
+    if any(i in scalp_mask and scalp_mask[i] == 1.0 for i in p.vertices):
+        for i in p.vertices: scalp_mask.setdefault(i, 0.45)
+# the hair: the scalp again, lifted off the head; thin at the hairline
+scalp = {v.index for v in me.vertices if 'scalp' in groups[v.index] and kinds[v.index] == SKIN}
+sf = [list(p.vertices) for p in me.polygons if all(i in scalp for i in p.vertices)]
+near = {}
+for f in sf:
+    for a, b in zip(f, f[1:] + f[:1]):
+        near.setdefault(a, set()).add(b); near.setdefault(b, set()).add(a)
+edges = {}
+for f in sf:
+    for a, b in zip(f, f[1:] + f[:1]):
+        edges[frozenset((a, b))] = edges.get(frozenset((a, b)), 0) + 1
+ring = {i for e, n in edges.items() if n == 1 for i in e}
+depth = {i: 0 for i in ring}
+layer = set(ring)
+while layer:
+    layer = {j for i in layer for j in near[i] if j not in depth and not depth.update({j: depth[i] + 1})}
+for i in near:
+    v = me.vertices[i]
+    t = min(1.0, depth.get(i, 9) / 3.0)
+    add(('hair', i), v.co + v.normal * (0.0015 + HAIR * (1 - (1 - t) ** 2)), v.normal.copy(), {'head': 1.0}, HAIRCAP)
+for f in sf:
+    face([('hair', i) for i in f])
+
+# ---------------------------------------------------------------- write
+SCALE = 16000.0     # int16 units per metre (the body fits in +-2 m)
+UP = OLD['neck'] / neck      # the exercise details (js/detail3d.js) are measured on a body of this size
+pos, idx, wgt, masks = array('h'), array('B'), array('B'), array('B')
+for co, no, g, kind in verts:
+    pos.extend(int(round(c * UP * SCALE)) for c in co)
+    full = sorted(((w, n) for n, w in g.items() if n in names), reverse=True) if kind in (SKIN,) else [(1.0, 'head')]
     top = full[:4] or [(1.0, 'pelvis')]
     tot = sum(w for w, _ in top)
     q = [int(round(w / tot * 255)) for w, _ in top]
@@ -70,18 +159,34 @@ for v in me.vertices:
     for w, n in full:
         k = n[:-2] if n[-2:] in ('_l', '_r') else n
         base[k] = base.get(k, 0.0) + w
-    masks.extend(int(round(255 * (cloth_mask(base, v.co) if p == 'cloth' else part_mask(p, base, v.co, v.normal)))) for p in PARTS)
-quads = array('H')
-for p in me.polygons:
-    vs = list(p.vertices)
-    quads.extend(vs if len(vs) == 4 else vs[:3] + [vs[2]])
-nv, nf = len(me.vertices), len(me.polygons)
+    for p in PARTS:
+        if p == 'kind': masks.append(kind * 60)
+        elif p == 'lips': masks.append(int(round(255 * min(1.0, g.get('lips', 0.0)))) if kind == SKIN else 0)
+        elif p == 'scalp': masks.append(int(255 * scalp_mask.get(g.get('_i', -1), 0.0)) if kind == SKIN else 0)
+        elif p == 'nails': masks.append(int(round(255 * min(1.0, g.get('fingernails', 0.0) + g.get('toenails', 0.0)))) if kind == SKIN else 0)
+        else: masks.append(int(round(255 * part_mask(p, base, co, no))) if kind == SKIN else 0)
+flat = array('H', [i for f in quads for i in f])
 with open(os.path.join(ROOT, 'img', 'body.bin'), 'wb') as f:
-    f.write(struct.pack('<4I', nv, nf, len(PARTS), 0))
-    for a in (pos, quads, idx, wgt, masks): a.tofile(f)
-r = lambda v: [round(c, 4) for c in v]
+    f.write(struct.pack('<4I', len(verts), len(quads), len(PARTS), 0))
+    for a in (pos, flat, idx, wgt, masks): a.tofile(f)
+
+r = lambda v: [round(c * UP, 4) for c in v]
+def centre(group):
+    ps = [me.vertices[i].co for i, g in enumerate(groups) if group in g]
+    lo, hi = Vector([min(p[k] for p in ps) for k in range(3)]), Vector([max(p[k] for p in ps) for k in range(3)])
+    return (lo + hi) / 2, (hi - lo).length / 2 / 3 ** 0.5
+eye, eye_r = centre('helper-l-eye')
+hair = [v[0] for v in verts if v[3] == HAIRCAP]
+lips = [me.vertices[i].co for i, g in enumerate(groups) if g.get('lips', 0) > 0.5 and kinds[i] == SKIN]
+nipple = [me.vertices[i].co for i, g in enumerate(groups) if 'nipple' in g and me.vertices[i].co.x > 0]
+mean = lambda ps: sum(ps, Vector()) / len(ps)
 bones = [[b.name, names.index(b.parent.name) if b.parent and b.parent.name in names else -1, r(b.head_local), r(b.tail_local)] for b in B if b.name in names]
+marks = {
+    'eye': r(eye), 'eyeR': round(eye_r * UP, 4), 'mouth': r(mean(lips)), 'bust': r(mean(nipple)),
+    'hairTop': round(max(p.z for p in hair) * UP, 4), 'hairBack': round(max(p.y for p in hair) * UP, 4), 'hairFront': round(min(p.y for p in hair) * UP, 4), 'hairSide': round(max(p.x for p in hair) * UP, 4), 'hairLow': round(min(p.z for p in hair) * UP, 4),
+}
 with open(os.path.join(ROOT, 'js', 'body-rig.js'), 'w', encoding='utf-8', newline='\n') as f:
-    f.write('// Generated by tools/blender/export_model.py: rest skeleton of the mannequin in img/body.bin.\n// Metres, Z up, the person faces -Y. Each bone: [name, parent index, head, tail].\n')
-    f.write(f'export const POS_SCALE = {int(SCALE)};\nexport const PARTS = {json.dumps(PARTS)};\nexport const BONES = [\n' + ''.join(f'  {json.dumps(b)},\n' for b in bones) + '];\n')
-print('MODEL', nv, 'verts', nf, 'faces', len(bones), 'bones')
+    f.write('// Generated by tools/blender/export_model.py: rest skeleton of the figure in img/body.bin.\n// Metres, Z up, the person faces -Y. Each bone: [name, parent index, head, tail].\n')
+    f.write(f'export const POS_SCALE = {int(SCALE)};\nexport const PARTS = {json.dumps(PARTS)};\nexport const MARKS = {json.dumps(marks)};\nexport const BONES = [\n' + ''.join(f'  {json.dumps(b)},\n' for b in bones) + '];\n')
+print('MODEL', len(verts), 'verts', len(quads), 'faces', len(bones), 'bones', marks)
+print('SIZES hip', round(hip, 3), 'neck', round(neck, 3), 'sh', round(sh, 3), 'top', round(max(v[0].z for v in verts), 3))

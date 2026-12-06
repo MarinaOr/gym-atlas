@@ -9,8 +9,7 @@
   --bad: #ff7b7b; --bad-soft: rgba(255, 123, 123, .14); --bad-line: rgba(255, 123, 123, .55);
   --top-bg: rgba(15, 14, 16, .9); --nav-bg: #141315; --toast-bg: #2c292e; --toast-fg: #f2eff0; --shadow: rgba(0, 0, 0, .5);
   /* pictures (3D renders and drawings) always sit on a dark stage, in both themes */
-  --fig-bg: #131215; --fig-stage: #1d1b20; --fig-body: #cfd3dc; --fig-far: #707789; --fig-hl: #ff5a60; --fig-hl-far: #a8393e;
-  --fig-prop: #5d687d; --fig-prop2: #394152; --fig-plate: #8792a6; --fig-db: #8d98ad; --fig-cable: #a8b2c4; --fig-floor: #2b3240;
+  --fig-bg: #131215; --fig-stage: #1d1b20; --fig-hl: #ff5a60;
   --mus-base: #242226; --mus-idle: #3b383e; --mus-pri: #f0464d; --mus-sec: #f5a8aa;
   --r: 16px; --nav-h: 64px;
   color-scheme: dark;
@@ -28,7 +27,7 @@
   color-scheme: light;
 }
 /* controls laid over the dark pictures keep dark colours in the light theme */
-.hero-ctl, .view-seg, .play { --card: rgba(25, 24, 27, .85); --card2: #3a373d; --text: #fff; --muted: #d2cccf; --line: rgba(255, 255, 255, .16); color: #fff; }
+.hero-ctl, .play { --card: rgba(25, 24, 27, .85); --card2: #3a373d; --text: #fff; --muted: #d2cccf; --line: rgba(255, 255, 255, .16); color: #fff; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { min-height: 100dvh; }
@@ -58,7 +57,7 @@ main { padding: 14px 14px calc(var(--nav-h) + 28px + env(safe-area-inset-bottom)
 .btn:active { transform: scale(.98); }
 .btn svg { width: 17px; height: 17px; flex: none; }
 .btn:disabled { opacity: .45; pointer-events: none; }
-svg:not([width]):not(.fig):not(.bm):not(.chart) { max-width: 100%; }
+svg:not([width]):not(.bm):not(.chart) { max-width: 100%; }
 .btn.primary { background: var(--brand); border-color: var(--brand); color: var(--on-brand); }
 .btn.primary:hover { background: var(--brand-hi); }
 .btn.ghost { background: transparent; }
@@ -90,21 +89,6 @@ svg:not([width]):not(.fig):not(.bm):not(.chart) { max-width: 100%; }
 .group-title span { color: var(--dim); font-size: 13px; }
 
 /* ---------- figures ---------- */
-.fig { display: block; width: 100%; height: 100%; }
-.fig line, .fig polyline, .fig path, .fig polygon { stroke-linecap: round; stroke-linejoin: round; }
-.fig .b { stroke: var(--fig-body); } .fig .b.fillc { fill: var(--fig-body); }
-.fig .f { stroke: var(--fig-far); } .fig .f.fillc { fill: var(--fig-far); }
-.fig .h { stroke: var(--fig-hl); } .fig .h.fillc { fill: var(--fig-hl); }
-.fig .hf { stroke: var(--fig-hl-far); } .fig .hf.fillc { fill: var(--fig-hl-far); }
-.fig .p { stroke: var(--fig-prop); } .fig .p.fillc { fill: var(--fig-prop); stroke: none; }
-.fig .p2 { stroke: var(--fig-prop2); } .fig .p2.fillc { fill: var(--fig-prop2); stroke: none; }
-.fig .dbk { stroke: var(--fig-db); } .fig .dbk.fillc { fill: var(--fig-db); stroke: none; }
-.fig .plateF.fillc { fill: var(--fig-plate); }
-.fig .plate { stroke: var(--fig-plate); fill: none; }
-.fig .cab { stroke: var(--fig-cable); }
-.fig .band { stroke: var(--ok); }
-.fig .fl { stroke: var(--fig-floor); }
-.fig .mat.fillc { fill: #262c38; }
 .fig-box { background: radial-gradient(120% 90% at 50% 30%, var(--fig-stage) 0%, var(--fig-bg) 70%); border-radius: var(--r); aspect-ratio: 4 / 3; overflow: hidden; }
 
 /* ---------- library ---------- */
@@ -467,8 +451,6 @@ img.r3d { display: block; width: 100%; height: 100%; object-fit: cover; }
 .r3d-anim img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .r3d-anim img.e { opacity: 0; transition: opacity .7s ease; }
 .r3d-anim img.e.on { opacity: 1; }
-.view-seg { position: absolute; top: 10px; right: 10px; background: var(--card); }
-.view-seg button { padding: 5px 10px; font-size: 12px; }
 
 /* ---------- workout time & long size lists ---------- */
 .time-est { display: flex; flex-direction: column; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 9px 12px; margin: 8px 0 12px; font-size: 14px; }

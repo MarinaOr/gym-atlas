@@ -4,7 +4,7 @@ An installable Android web app (PWA) for the gym:
 
 - **Today screen** (opens first): today's workout with one big Start / Continue button, progress in sets, time and kcal, the next workout, the week at a glance (done, planned, missed) with the week-check score, and shortcuts to Plan my week, Log an activity, Create a plan and Exercises. Profile & settings sit behind the person icon at the top right.
 - **Light and dark mode** (Profile → Appearance: System, Light or Dark; System follows the phone). Dark red brand colour; every text colour meets WCAG AA contrast (4.5:1) in both themes. Exercise pictures keep their dark stage in both.
-- **101 exercises** (including machines like pec deck, reverse pec deck, machine row, shoulder press, hip thrust and kickback machines, and bar work: pull-ups, chin-ups, negatives, scapular pull-ups, dead hang, hanging knee/leg/oblique raises and toes-to-bar, and cardio: treadmill, bike, elliptical, rowing machine, stair climber, jump rope) with a moving 3D figure that shows the whole movement: turn it, zoom in on the target muscles, hands or feet, slow it down, or move through it with a slider (or switch to the drawing), front/back muscle maps, step-by-step form cues and a "what to avoid" list with a correct-vs-wrong picture side by side for every exercise.
+- **101 exercises** (including machines like pec deck, reverse pec deck, machine row, shoulder press, hip thrust and kickback machines, and bar work: pull-ups, chin-ups, negatives, scapular pull-ups, dead hang, hanging knee/leg/oblique raises and toes-to-bar, and cardio: treadmill, bike, elliptical, rowing machine, stair climber, jump rope) with a moving 3D figure that shows the whole movement: turn it, zoom in on the target muscles, hands or feet, slow it down, or move through it with a slider, front/back muscle maps, step-by-step form cues and a "what to avoid" list with a correct-vs-wrong picture side by side for every exercise.
 - **Browse by muscle group → specific muscle** (e.g. Glutes → upper/side glute vs lower/main glute) or **by equipment** (barbell, dumbbells, machine, cable, floor, bench, band…).
 - **Focus options** for 12 exercises (e.g. Bulgarian split squat: glutes vs quads, cable crossover: upper/mid/lower chest, dips: chest vs triceps). Each option has its own illustrated position, muscle map and setup cues, and is remembered in plans, workouts and history.
 - **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex, experience and the difficulty of the exercise, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
@@ -37,7 +37,7 @@ No build step and no dependencies. It's plain HTML/CSS/JS.
 node tools/serve.mjs
 ```
 
-Then open http://localhost:5391. `tools/gallery.html` shows every exercise illustration for checking poses.
+Then open http://localhost:5391.
 
 ## Put it on your Android phone
 
@@ -62,15 +62,15 @@ A `fig` describes two poses (`s` start, `e` end). Each pose gives the pelvis pos
 
 ## 3D figure
 
-Exercise pages and the warm-up and stretching pages play the whole movement with a small WebGL viewer (no libraries). The figure can be turned and zoomed, and the poses come from the same data as the drawings:
+Exercise pages and the warm-up and stretching pages play the whole movement with a small WebGL viewer (no libraries). The figure can be turned and zoomed, and the pieces are:
 
-- `js/data.js` / `js/mobility.js`: the start and end pose as a flat drawing.
-- `js/detail3d.js`: what a drawing can't show: grip width, hand position, elbow flare, stance, pedals, extra equipment.
-- `js/body3d.js`: turns both into a 3D pose for any moment. `js/viewer3d.js` draws it.
+- `js/data.js` / `js/mobility.js`: the start and end pose as a flat stick figure (`js/figure.js` fills in the moments between).
+- `js/detail3d.js`: what a flat pose can't say: grip width, hand position, elbow flare, stance, pedals, extra equipment.
+- `js/body3d.js`: turns both into a 3D pose for any moment. `js/viewer3d.js` draws it, with the skin, face and sports clothes; `js/hair3d.js` makes the ponytail swing.
 
 After changing a pose, remake the still pictures (thumbnails, right and wrong positions, and the fallback for phones without WebGL 2): run `node tools/serve.mjs`, open http://localhost:5391/tools/stills.html, press the button, then run `node tools/list-renders.mjs` and raise the IMAGES version in `sw.js`.
 
-The body (`img/body.bin`, `js/body-rig.js`) is the MakeHuman base mesh (CC0), exported from Blender with the MPFB add-on by `tools/blender/export_model.py`. Poses were compared with the start and end photos of the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) for the 90 exercises with a similar photo there.
+The body (`img/body.bin`, `js/body-rig.js`) is the MakeHuman base mesh (CC0), shaped and exported from Blender with the MPFB add-on by `tools/blender/export_model.py` (change BODY and SHAPE there for another build or face; hair, skin and clothes colours are in `js/viewer3d.js`). Poses were compared with the start and end photos of the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) for the 90 exercises with a similar photo there.
 
 ## Where the week check comes from
 
@@ -95,7 +95,7 @@ Sets are counted the way the volume studies count them: fully for the main muscl
 | `index.html`, `css/app.css` | App shell and styles |
 | `js/app.js` | Screens: library, exercise page, calendar, day log, plans, stats, profile |
 | `js/data.js` | Exercise database and ready-made plans |
-| `js/figure.js` | Illustration and animation engine |
+| `js/figure.js` | Stick-figure poses and the moments between them |
 | `js/bodymap.js` | Front/back muscle maps |
 | `js/store.js` | Local storage, history, weight suggestions, difficulty ratings |
 | `js/plangen.js`, `js/plancheck.js` | Plan generator and plan/week checks |
@@ -109,8 +109,8 @@ Sets are counted the way the volume studies count them: fully for the main muscl
 | `js/faults.js` | The common mistake shown for each exercise |
 | `js/scale.js` | Smart-scale CSV and screenshot import |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and install metadata |
-| `js/viewer3d.js`, `js/body3d.js`, `js/detail3d.js` | 3D viewer, poser and per-exercise 3D details (see "3D figure") |
+| `js/viewer3d.js`, `js/body3d.js`, `js/hair3d.js`, `js/detail3d.js` | 3D viewer, poser, hair and per-exercise 3D details (see "3D figure") |
 | `img/body.bin`, `js/body-rig.js` | The 3D body and its skeleton |
 | `img/ex/`, `js/renders.js` | Still 3D pictures and the list of which exist |
-| `tools/` | Dev server, icon generator, illustration gallery |
+| `tools/` | Dev server, icon generator |
 | `tools/stills.html`, `tools/list-renders.mjs`, `tools/blender/` | Still pictures and the body export (see "3D figure") |

@@ -1,4 +1,4 @@
-// What the flat drawings can't show: grip width, hand position, elbow flare, stance and equipment details
+// What the flat poses (data.js) can't say: grip width, hand position, elbow flare, stance and equipment details
 // for the 3D figure (see body3d.js). Compared with reference photos where there are any.
 //
 // A number can be [start, end]. Distances in metres, angles in degrees, vectors as [out, back, up]
@@ -45,7 +45,7 @@ const D = {
   'back-squat': { ...SQUAT, bar: 'back', g: 0.36, h: 'pro', pole: [0.25, 0.6, -1] },
   'smith-squat': { ...SQUAT, bar: 'back', g: 0.36, h: 'pro', pole: [0.25, 0.6, -1], linex: 0.62 },
   'good-morning': { st: 0.14, to: 10, bar: 'back', g: 0.36, h: 'pro', pole: [0.25, 0.6, -1] },
-  'front-squat': { ...SQUAT, bar: 'front', g: -0.12, off: [0, 0, 0.02], h: 'flat', fingers: [-1, 0.25, 0.1], palm: [0, 0.15, -1], tpole: [0.5, 1, -0.1] },
+  'front-squat': { ...SQUAT, bar: 'front', g: -0.12, off: [0, 0, 0.02], h: 'flat', fingers: [-1, 0.25, 0.1], palm: [0, 0.15, -1], curl: 0.4, tpole: [0.5, 1, -0.1] },
   'goblet-squat': { ...SQUAT, g: 0.06, h: 'neu', goblet: -0.06, fl: 14 },
   'bw-squat': { ...SQUAT, g: [0.23, 0.12], curl: 0.15 },
   'wall-sit': { st: 0.13, h: 'flat', g: 0.12 },
@@ -152,7 +152,7 @@ const D = {
   'wu-leg-swings': { st: 0.09, noprops: ['rect'], arm1: { grab: [[-0.24, 0.12, 0.98], [-0.24, 0.12, 0.98]], pole: [0.6, 1, 0] }, arm2: { grab: [[0.46, 0.02, 1.08], [0.46, 0.02, 1.08]], pole: [0.3, 0.5, -1], curl: 1 }, extra: ({ cyl }) => { cyl([0.5, -0.5, 1.06], [0.5, 0.5, 1.06], 0.02, 'metal'); for (const y of [-0.45, 0.45]) cyl([0.5, y, 1.06], [0.5, y, 0], 0.022, 'frame'); } },
   'wu-inchworm': { h: 'flat', g: 0.2, st: 0.1, to: 0 },
   'wu-scap-push-up': { h: 'flat', g: 0.2, st: 0.09, to: 0 },
-  'st-childs-pose': { ...ALL4, st: 0.14 },
+  'st-childs-pose': { ...ALL4, st: 0.14, g: 0.25, fl: 25 },
   'st-cobra': { ...ALL4, st: 0.08 },
 };
 const NONE = {};
