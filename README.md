@@ -11,6 +11,8 @@ An installable Android web app (PWA) for the gym:
 - **Goals** (Profile): gain muscle, definition (lose fat, keep muscle), lose weight or general fitness, plus your training days, time per workout (30 to 120 min), priority area (glutes & legs or upper body; by default from your sex) and cardio you do outside the app.
 - **Plan my week**: builds a full week of workouts for your goal: a split that trains each muscle about twice a week with rest days between, as many exercises as fit in your time, as much pulling as pushing, and cardio after the workouts (or on rest days) when the goal calls for it. You pick the days for each plan and review the suggestion before it goes into the calendar: swap, remove, add or reorder exercises, change sets and reps, skip a day, and check each workout. Days that already have a workout are kept, and it can repeat the week for 2 or 4 weeks.
 - **Week check**: scores the week against your goal's targets, with the study or guideline behind every rule (see "Where the week check comes from"). Its suggestions only change days from today on that aren't finished; past workouts are never changed.
+- **Other activities**: log classes, bike rides, hikes, pilates and anything else that is not in a plan, with the time, how hard it was and how much of it was strength work. They count in the week check, and "Plan my week" plans around them.
+- **kcal estimates** per workout, activity, day and week (and per week in Stats): MET × body weight × hours, with MET values from the 2024 Compendium of Physical Activities. Rough estimates, for comparing sessions and weeks.
 - **Follow-along warm-up and stretching**: one page each, with every move animated in 3D, its steps, and a timer that walks you through the moves (get-ready countdown, "switch sides" cue, sound and vibration, screen stays on).
 - **Warm-up & stretching**: every workout day gets a warm-up (light cardio, mobility and activation drills, ramp-up sets for the first heavy lifts) and a stretching cool-down, picked for the muscles that day trains. 27 drills and stretches, each with an animated figure and instructions.
 - **Workout calendar**: load a plan onto any day, generate one, or build a custom workout on the spot.
@@ -78,7 +80,7 @@ Leave out the ids to render everything (about 25 minutes). An exercise without i
 | Cardio per week | optional (150 for health) | 150+, ideally 200 | 150+, ideally 250+ | 150–300 | WHO 2020; ACSM 2009 weight-loss stand (Donnelly et al.); Willis et al. 2012; Schumann et al. 2022 (cardio doesn't hold back muscle growth) |
 | Pushing vs pulling, quads vs hamstrings | balanced | balanced | balanced | balanced | Coaching practice (limited direct evidence) |
 
-Sets are counted the way the volume studies count them: fully for the main muscles of an exercise and half for the muscles that help. The score starts at 100; each warning takes off 14 and each suggestion 6. Tips about diet (Helms, Aragon & Fitschen 2014; Vispute et al. 2011 on spot reduction) don't change the score. Every rule in the app links to its source.
+Sets are counted the way the volume studies count them: fully for the main muscles of an exercise and half for the muscles that help. Logged activities count too: vigorous minutes (6 MET or more) count double toward cardio, as in the WHO guideline, and 20 minutes of strength work makes a strength day. The few sets credited for a class are this app's own cautious estimate, not from a study. The score starts at 100; each warning takes off 14 and each suggestion 6. Tips about diet (Helms, Aragon & Fitschen 2014; Vispute et al. 2011 on spot reduction) don't change the score. Every rule in the app links to its source.
 
 ## Files
 
@@ -93,6 +95,7 @@ Sets are counted the way the volume studies count them: fully for the main muscl
 | `js/plangen.js`, `js/plancheck.js` | Plan generator and plan/week checks |
 | `js/goals.js` | Goals, their weekly targets, and the studies behind them |
 | `js/weekplan.js` | Plan my week |
+| `js/energy.js` | Activities outside the plans and kcal estimates |
 | `js/mobility.js` | Warm-up and stretching routines |
 | `js/setup.js` | Machine setup tips |
 | `js/stats.js` | Stats dashboard numbers |

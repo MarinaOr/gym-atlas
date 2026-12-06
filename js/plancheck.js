@@ -243,6 +243,7 @@ export function evaluate(items, maxLevel = 2) {
 
 // ---------------- weekly check ----------------
 // days: [{ date, label, done, items: [{ex, focus, sets(number), reps}] }] for one week (Mon..Sun).
+// A day can also carry act: what activities outside the plans add ({ any, strong, cardio, sets, names }, see energy.js).
 // opts: { T: targetsFor(profile), maxLevel, dayLabel, today }
 // Suggestions never change the past: they only touch days from today on that are not finished.
 // They return an action descriptor the app carries out:
@@ -282,6 +283,7 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   const editable = d => d.date >= today && !d.done;
   days = days.map(d => ({ ...d, items: d.items.filter(it => EX[it.ex]) }));
   const cardioMin = days.reduce((s, d) => s + cardioMinutes(d.items), 0);
+  const actCardio = days.reduce((s, d) => s + (d.act?.cardio || 0), 0);
   days = days.map(d => ({ ...d, lift: d.items.filter(it => !cardioOf(it)) }));
   const F = [];
   const seenActions = new Set();
@@ -293,10 +295,12 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   };
   const good = (t, src) => add('good', t, '', null, src);
   const tip = (t, text, src) => add('tip', t, text, null, src);
-  const train = days.filter(d => d.items.length);
+  const train = days.filter(d => d.items.length || d.act?.any);
   const lift = days.filter(d => d.lift.length);
+  // strength days: workouts from the app, and classes with enough strength work
+  const strong = days.filter(d => d.lift.length || d.act?.strong).length;
   // free days from today on, on the user's training days first
-  const openDays = days.filter(d => d.date >= today && !d.items.length);
+  const openDays = days.filter(d => d.date >= today && !d.items.length && !d.act?.strong);
   const planAction = openDays.length ? { label: 'Plan the rest of the week', action: { type: 'plan' } } : null;
   const intended = T.days.length;
 
@@ -305,22 +309,26 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
     return { score: 0, label: 'Nothing planned', sessions: 0, cardio: 0, findings: F };
   }
 
-  const perDay = days.map(d => ({ ...d, g: groupSets(d.lift) }));
+  const perDay = days.map(d => {
+    const g = groupSets(d.lift);
+    for (const [k, v] of Object.entries(d.act?.sets || {})) g[k] = (g[k] || 0) + v;
+    return { ...d, g };
+  });
   const week = {};
   perDay.forEach(d => Object.entries(d.g).forEach(([k, v]) => { week[k] = (week[k] || 0) + v; }));
-  const daysWith = g => perDay.filter(d => (d.g[g] || 0) >= 2).length;
+  const daysWith = g => perDay.filter(d => (d.g[g] || 0) >= 2 || d.act?.sets?.[g]).length;
 
   // ---- how many days
-  if (lift.length < G.minDays) {
-    add('warn', `${lift.length || 'No'} strength day${lift.length === 1 ? '' : 's'} this week`,
+  if (strong < G.minDays) {
+    add('warn', `${strong || 'No'} strength day${strong === 1 ? '' : 's'} this week`,
       `For "${G.label.toLowerCase()}" plan at least ${G.minDays} days of strength training${T.goal === 'lose' ? ', so the weight you lose comes from fat and not muscle' : ''}.`, planAction, T.goal === 'lose' ? 'aerobicfat' : 'who');
-  } else if (lift.length < intended) {
-    add('info', `${lift.length} of your ${intended} training days planned`, 'Your profile says how many days you want to train. Fill the free days with a plan built for your goal.', planAction);
-  } else good(`${lift.length} strength workout${lift.length === 1 ? '' : 's'}, matching the ${intended} days in your profile.`, T.goal === 'health' ? 'who' : 'acsm');
+  } else if (strong < intended) {
+    add('info', `${strong} of your ${intended} training days planned`, 'Your profile says how many days you want to train. Fill the free days with a plan built for your goal.', planAction);
+  } else good(strong === intended ? `${strong} strength day${strong === 1 ? '' : 's'}, matching your profile.` : `${strong} strength days, more than the ${intended} in your profile.`, T.goal === 'health' ? 'who' : 'acsm');
   // cardio-only days count as active rest
   const maxDays = [4, 5, 6][T.level];
-  if (lift.length === 7) add('warn', 'No rest day', 'Muscles adapt while they recover. Plan at least one or two days without strength training.', null, 'acsm');
-  else if (lift.length > maxDays) add('info', `${lift.length} strength days for a${T.level ? 'n' : ''} ${['beginner', 'intermediate', 'advanced'][T.level]}`, `The ACSM suggests ${['2–3', '3–4', '4–6'][T.level]} days at your level; more days mostly add fatigue until you have more experience.`, null, 'acsm');
+  if (strong === 7) add('warn', 'No rest day', 'Muscles adapt while they recover. Plan at least one or two days without strength training.', null, 'acsm');
+  else if (strong > maxDays) add('info', `${strong} strength days for a${T.level ? 'n' : ''} ${['beginner', 'intermediate', 'advanced'][T.level]}`, `The ACSM suggests ${['2–3', '3–4', '4–6'][T.level]} days at your level; more days mostly add fatigue until you have more experience.`, null, 'acsm');
 
   // ---- recovery: the same group trained hard on two days in a row
   let flagged = 0;
@@ -333,7 +341,7 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
     let to = null;
     if (editable(b)) {
       // a free day from today on whose neighbours don't train those groups hard
-      const free = perDay.map((d, j) => ({ d, j })).filter(({ d, j }) => !d.items.length && d.date >= today && j !== i + 1 &&
+      const free = perDay.map((d, j) => ({ d, j })).filter(({ d, j }) => !d.items.length && !d.act?.any && d.date >= today && j !== i + 1 &&
         both.every(g => ![j - 1, j + 1].some(k => k >= 0 && k < 7 && k !== i + 1 && (perDay[k].g[g] || 0) >= 6)));
       to = free.sort((x, y) => Math.abs(x.j - (i + 1)) - Math.abs(y.j - (i + 1)))[0];
     }
@@ -350,7 +358,7 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   for (const g of MAIN) {
     const sets = week[g] || 0, freq = daysWith(g);
     const want = T.focusGroups.includes(g) ? T.focusSets : G.sets[0];
-    if (sets < 2) missing.push(g);
+    if (sets < 2 && !freq) missing.push(g);
     else if (sets < want) low.push([g, sets, want]);
     else if (sets > G.sets[1] + 6) add('info', `Very high volume for ${GROUP_NAME[g].toLowerCase()}`, `About ${Math.round(sets)} sets this week. Past roughly ${G.sets[1]} sets, extra sets add more fatigue than results.`, null, 'volume2');
     if (sets >= 2 && freq < G.freq && sets >= 6) once.push(g);
@@ -383,8 +391,9 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   }
 
   // ---- cardio
-  const totalCardio = cardioMin + T.otherCardio;
-  const other = T.otherCardio ? ` (${cardioMin} min planned + ${T.otherCardio} min of other activity)` : '';
+  const totalCardio = cardioMin + actCardio + T.otherCardio;
+  const parts = [[cardioMin, 'in workouts'], [actCardio, 'from activities'], [T.otherCardio, 'from your profile']].filter(x => x[0]);
+  const other = parts.length > 1 || actCardio || T.otherCardio ? ` (${parts.map(([n, t]) => `${n} ${t}`).join(' + ')})` : '';
   const cardioDay = lift.filter(editable).sort((a, b) => cardioMinutes(a.items) - cardioMinutes(b.items))[0] || null;
   const cardioAction = minutes => cardioDay && (c => c && { label: `Add ${minutes} min of ${EX[c.ex].name.toLowerCase()} to ${dayLabel(cardioDay.date)}`, action: { type: 'add', date: cardioDay.date, ex: c.ex, focus: '', sets: 1, reps: `${minutes} min` } })(cardioItem(minutes, null, cardioDay.date.length + Number(cardioDay.date.slice(-2))));
   const cSrc = T.goal === 'lose' ? 'weightloss' : 'who';
@@ -399,6 +408,9 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   } else if (totalCardio < G.cardio[0]) {
     tip(`${totalCardio} min of cardio this week`, `Not needed to build muscle, and it doesn't hold back growth. For heart health the guideline is ${G.cardio[0]} min a week; walking counts.`, 'concurrent');
   }
+
+  const acts = days.filter(d => d.act?.any);
+  if (acts.length) good(`Also counted: ${acts.map(d => `${d.act.names.join(', ')} (${dayLabel(d.date)})`).join(', ')}.`);
 
   // ---- balance across the week
   const all = days.flatMap(d => d.lift);

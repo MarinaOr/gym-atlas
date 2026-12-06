@@ -12,6 +12,7 @@ import { stats } from './stats.js';
 import { workoutTime, fmtRange, REST } from './timing.js';
 import { GOALS, GOAL_IDS, EMPHASIS, emphasisFor, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria } from './goals.js';
 import { buildWeek } from './weekplan.js';
+import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, planKcal, doneKcal, dayKcal, weekKcal, fmtKcal, bodyKg } from './energy.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, recWeight, bandRec, PER_LABEL,
@@ -346,14 +347,20 @@ function calendarView() {
     const d = iso(new Date(y, mo - 1, 1 - lead + i));
     const s = getSession(d);
     const has = s && s.items.length;
+    const acts = activitiesOn(d);
     const cls = ['d', d.slice(0, 7) !== m && 'out', d === t && 'today', has && 'has', has && (s.done ? 'done' : 'plan')].filter(Boolean).join(' ');
-    grid += `<a class="${cls}" href="#/day/${d}"><span class="n">${Number(d.slice(8))}</span>${has ? `<span class="w">${esc(s.name)}</span>` : ''}</a>`;
+    grid += `<a class="${cls}" href="#/day/${d}"><span class="n">${Number(d.slice(8))}</span>${acts.length ? `<span class="ac">${acts.slice(0, 3).map(a => kindOf(a).emoji).join('')}</span>` : ''}${has ? `<span class="w">${esc(s.name)}</span>` : ''}</a>`;
   }
-  const all = Object.entries(db.sessions).filter(([, s]) => s.items.length).sort(([a], [b]) => (a < b ? -1 : 1));
+  // workouts and activities together, one row per day for each
+  const all = [...Object.entries(db.sessions).filter(([, s]) => s.items.length),
+    ...Object.entries(db.activities || {}).flatMap(([d, list]) => list.map(a => [d, { act: a }]))].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const up = all.filter(([d]) => d >= t).slice(0, 6);
   const past = all.filter(([d]) => d < t).slice(-6).reverse();
   const row = ([d, s]) => {
     const pd = parseISO(d);
+    if (s.act) return `<a class="up" href="#/day/${d}"><div class="date"><b>${pd.getDate()}</b><span>${pd.toLocaleDateString(undefined, { month: 'short' })}</span></div>
+      <div class="t"><div>${kindOf(s.act).emoji} ${esc(activityName(s.act))}</div><div class="small muted">${s.act.min} min · ≈ ${fmtKcal(activityKcal(s.act))}</div></div>
+      <span class="badge ${d <= t ? 'ok' : ''}">${d <= t ? 'Done' : 'Planned'}</span></a>`;
     const nsets = s.items.reduce((n, it) => n + it.sets.filter(x => x.done).length, 0);
     return `<a class="up" href="#/day/${d}"><div class="date"><b>${pd.getDate()}</b><span>${pd.toLocaleDateString(undefined, { month: 'short' })}</span></div>
       <div class="t"><div>${esc(s.name)}</div><div class="small muted">${s.items.length} exercises${nsets ? ` · ${nsets} sets done` : ''}</div></div>
@@ -366,6 +373,7 @@ function calendarView() {
     <div class="cal">${grid}</div>
     <div class="btn-row" style="display:grid;grid-template-columns:1fr 1fr;margin-top:10px"><button class="btn check-btn" style="margin:0" data-act="week-check">${small(ICON.spark)} Check this week</button>
       <a class="btn" href="#/week/${weekStart(m === today().slice(0, 7) ? today() : m + '-01')}">Plan my week</a></div>
+    <button class="btn block" style="margin-top:8px" data-act="act-add" data-date="${t}">${small(ICON.plus)} Log a class, ride, hike or other activity</button>
     <p class="note" style="margin-top:8px">Tap a day to plan or log a workout. <span style="color:var(--accent)">○</span> planned · <span style="color:var(--ok)">●</span> done</p>
     <div class="group-title"><h2>Coming up</h2></div>
     <div class="up-list">${up.length ? up.map(row).join('') : `<div class="empty small">Nothing planned. Tap a day above to load a plan.</div>`}</div>
@@ -449,7 +457,7 @@ function dayView(date) {
     <div class="t"><b>${rel || fmtDate(date, { weekday: 'long' })}</b><span class="small muted">${fmtDate(date, { day: 'numeric', month: 'long', year: 'numeric' })}</span></div>
     <a class="icon-btn" href="#/day/${addDays(date, 1)}" aria-label="Next day">${ICON.next}</a></div>`;
   if (!s || !s.items.length) {
-    view.innerHTML = `${nav}<div class="empty">${ICON.cal}<p>No workout on this day yet.</p></div>
+    view.innerHTML = `${nav}<div class="empty">${ICON.cal}<p>${activitiesOn(date).length ? 'No workout from a plan on this day.' : 'No workout on this day yet.'}</p></div>${activitiesHTML(date)}
       <button class="opt" data-act="load-plan"><div><b>Load a plan</b><span>For example Glutes & Quads Day, Push Day, or one of yours</span></div></button>
       <button class="opt" data-act="gen-for-day"><div><b>Create a plan for me</b><span>Pick muscle groups, 4 to 20 exercises and optional cardio</span></div></button>
       <button class="opt" data-act="pick-ex"><div><b>Build a custom workout</b><span>Pick exercises from the library</span></div></button>`;
@@ -460,6 +468,7 @@ function dayView(date) {
     ${s.done ? `<div class="done-banner"><span>✓ Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
     <input class="name-in" id="day-name" value="${esc(s.name)}" aria-label="Workout name">
     ${timeHTML(s.items, 'day')}
+    <div id="day-kcal">${kcalLine(date)}</div>
     <p class="note" style="margin:-4px 0 10px">Weights and reps are pre-filled with the suggestion or last time's numbers. Change them if needed and tap ✓. Tap + to edit set by set.</p>
     ${routineHTML(date, s, 'warmup')}
     <div id="items" data-sort="day">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
@@ -472,7 +481,115 @@ function dayView(date) {
       <button class="btn" data-act="copy-day">Copy to another day</button>
       <button class="btn danger" data-act="clear-day">Clear day</button>
     </div>
-    ${!s.done ? `<button class="btn ${allDone ? 'primary' : ''} block" style="margin-top:10px" data-act="toggle-done">${small(ICON.check)} Finish workout</button>` : ''}`;
+    ${!s.done ? `<button class="btn ${allDone ? 'primary' : ''} block" style="margin-top:10px" data-act="toggle-done">${small(ICON.check)} Finish workout</button>` : ''}
+    ${activitiesHTML(date)}`;
+}
+
+// ---------- activities outside the plans ----------
+// "Burned so far" for what is ticked off, otherwise the estimate for the whole workout
+function kcalLine(date) {
+  const s = getSession(date);
+  if (!s?.items.length) return '';
+  const done = doneKcal(s), all = planKcal(s.items);
+  return `<div class="kcal-line">🔥 ${done ? `<b>≈ ${fmtKcal(done)}</b> burned${!s.done && all > done * 1.05 ? ` of about ${fmtKcal(all)}` : ''}` : `<b>≈ ${fmtKcal(all)}</b> for this workout`}<button class="link" data-act="kcal-info">How?</button></div>`;
+}
+const refreshKcal = () => { const el = $('#day-kcal'); if (el && curDate) el.innerHTML = kcalLine(curDate); };
+function effectText(a) {
+  const e = activityEffect(a);
+  const bits = [e.cardio && `${e.cardio} min toward your cardio target`, e.strong ? `a strength day (${(AREAS[a.areas] || AREAS.full).name.toLowerCase()})` : e.strengthMin && 'a little strength work'].filter(Boolean);
+  return bits.length ? `Counts as ${bits.join(' and ')}` : 'Light activity: counts for kcal only';
+}
+function activitiesHTML(date) {
+  const list = activitiesOn(date), k = dayKcal(date);
+  return `<section class="sec acts"><h2>Other activities</h2>
+    ${list.map(a => `<button class="act-row" data-act="act-edit" data-id="${esc(a.id)}"><span class="act-e">${kindOf(a).emoji}</span>
+      <span class="t"><b>${esc(activityName(a))}</b><span>${a.min} min · ${INTENSITY[a.level] || INTENSITY[1]} · ${effectText(a)}</span></span><span class="act-k">≈ ${fmtKcal(activityKcal(a))}</span></button>`).join('')
+      || '<p class="note" style="margin-top:-4px">A class, a bike ride, a hike, pilates… anything that is not in your workout plan. It counts in the week check.</p>'}
+    ${list.length && k.workout ? `<p class="small" style="margin:8px 0">Whole day: <b>≈ ${fmtKcal(k.done + k.planned)}</b></p>` : ''}
+    <button class="btn block" data-act="act-add" data-date="${date}">${small(ICON.plus)} Add activity</button></section>`;
+}
+// Add or change an activity. `old` is the saved entry when editing.
+function activitySheet(date, old) {
+  const preset = (type, from = {}) => {
+    const k = ACTIVITIES[type] || ACTIVITIES.other, min = from.min || k.min;
+    return { type, name: from.name || '', min, level: from.level ?? 1, strength: from.strength ?? Math.round(min * k.strength / 5) * 5, areas: from.areas || k.areas || 'full' };
+  };
+  let A = old ? { ...old } : preset('bootcamp'), d = date, touched = !!old;
+  // the last few different activities, to log them again in one tap
+  const recent = [];
+  for (const [, list] of Object.entries(db.activities || {}).sort(([a], [b]) => (a < b ? 1 : -1))) {
+    for (const a of [...list].reverse()) if (recent.length < 4 && !recent.some(x => x.type === a.type && x.name === a.name)) recent.push(a);
+  }
+  sheet(`${sheetHead(old ? 'Edit activity' : 'Add activity')}<div class="sheet-body" data-s="body"></div>
+    <div class="sheet-foot" style="display:flex;gap:8px">${old ? '<button class="btn danger" data-s="del">Delete</button>' : ''}<button class="btn primary" style="flex:1" data-s="save">Save</button></div>`, (el, close) => {
+    const body = el.querySelector('[data-s="body"]');
+    const preview = () => { const p = el.querySelector('[data-s="preview"]'); if (p) p.innerHTML = A.min > 0 ? `<b>≈ ${fmtKcal(activityKcal(A))}</b><span>${effectText(A)}</span>` : '<span>Enter how many minutes it took.</span>'; };
+    const draw = () => {
+      const k = kindOf(A);
+      body.innerHTML = `
+        ${!old && recent.length ? `<div class="small muted" style="margin-bottom:6px">Again</div><div class="chips wrap" style="margin-bottom:12px">${recent.map((a, i) => `<button class="chip" data-recent="${i}">${kindOf(a).emoji} ${esc(activityName(a))} · ${a.min} min</button>`).join('')}</div>` : ''}
+        <div class="chips wrap">${Object.entries(ACTIVITIES).map(([id, x]) => `<button class="chip ${A.type === id ? 'on' : ''}" data-type="${id}">${x.emoji} ${esc(x.name)}</button>`).join('')}</div>
+        <div class="field" style="margin-top:12px"><label for="ac-name">Name (optional)</label><input id="ac-name" data-a="name" maxlength="60" value="${esc(A.name)}" placeholder="${esc(k.name)}${k.hint ? `, ${esc(k.hint)}` : ''}"></div>
+        <div class="two"><div class="field"><label for="ac-min">Total minutes</label><input id="ac-min" data-a="min" type="number" inputmode="numeric" min="1" max="1000" value="${A.min || ''}"></div>
+          <div class="field"><label for="ac-date">Day</label><input id="ac-date" data-a="date" type="date" value="${d}"></div></div>
+        <div class="field"><label>How hard was it?</label><div class="seg">${INTENSITY.map((x, i) => `<button data-level="${i}" class="${A.level === i ? 'on' : ''}">${x}</button>`).join('')}</div></div>
+        <div class="two"><div class="field"><label for="ac-str">Minutes of strength work</label><input id="ac-str" data-a="strength" type="number" inputmode="numeric" min="0" value="${A.strength || 0}"></div>
+          <div class="field"><label for="ac-area">What it trained</label><select id="ac-area" data-a="areas">${Object.entries(AREAS).map(([id, x]) => `<option value="${id}" ${A.areas === id ? 'selected' : ''}>${x.name}</option>`).join('')}</select></div></div>
+        <p class="note">Strength work is the part with weights or bodyweight exercises, like the floor half of a bootcamp class. The rest counts as cardio.</p>
+        <div class="act-prev" data-s="preview"></div>`;
+      preview();
+    };
+    const onField = e => {
+      const f = e.target.dataset.a;
+      if (!f) return;
+      if (f === 'date') { if (e.target.value) d = e.target.value; return; }
+      if (f === 'name' || f === 'areas') A[f] = e.target.value;
+      else A[f] = Math.max(0, Math.round(Number(e.target.value) || 0));
+      if (f === 'strength') touched = true;
+      // until it is set by hand, the strength part follows the total
+      if (f === 'min' && !touched) { A.strength = Math.round(A.min * kindOf(A).strength / 5) * 5; el.querySelector('[data-a="strength"]').value = A.strength; }
+      preview();
+    };
+    body.addEventListener('input', onField);
+    body.addEventListener('change', onField);
+    el.addEventListener('click', e => {
+      const ty = e.target.closest('[data-type]'), lv = e.target.closest('[data-level]'), rc = e.target.closest('[data-recent]');
+      if (ty) { A = { ...preset(ty.dataset.type, { name: A.name, level: A.level }), id: A.id }; touched = false; return draw(); }
+      if (lv) { A.level = Number(lv.dataset.level); return draw(); }
+      if (rc) { const { id, ...x } = recent[Number(rc.dataset.recent)]; A = { ...x }; touched = true; return draw(); }
+      const del = e.target.closest('[data-s="del"]'), ok = e.target.closest('[data-s="save"]');
+      if (!del && !ok) return;
+      if (ok && !(A.min > 0 && A.min <= 1000)) return toast('Enter how many minutes it took');
+      if (del && !confirm(`Delete ${activityName(A)}?`)) return;
+      db.activities = db.activities || {};
+      if (old) db.activities[date] = activitiesOn(date).filter(x => x.id !== old.id);
+      if (ok) {
+        const x = { ...A, id: old?.id || uid(), name: A.name.trim(), strength: Math.min(A.strength || 0, A.min) };
+        db.activities[d] = [...activitiesOn(d), x];
+      }
+      for (const day of [date, d]) if (!activitiesOn(day).length) delete db.activities[day];
+      save(); close(); WK.key = '';
+      keepScroll(route);
+      toast(del ? 'Activity deleted' : `${esc(activityName(A))} saved · ≈ ${fmtKcal(activityKcal(A))}`, ok && !location.hash.startsWith('#/day/' + d) ? ['Open the day', '#/day/' + d] : null);
+    });
+    draw();
+  });
+}
+function kcalInfo() {
+  sheet(`${sheetHead('How kcal are estimated')}<div class="sheet-body"><p>kcal = MET × your weight × hours. A MET says how many times more energy an activity takes than resting; the values come from the <a href="https://pacompendium.com/" target="_blank" rel="noopener" style="color:var(--accent)">2024 Compendium of Physical Activities</a>.</p>
+    <ul class="cues"><li>Weight used: <b>${fmtW(bodyKg())}</b>${latestBody() ? ', from your latest scale measurement' : ', from your profile'}.</li>
+    <li>Workouts count the sets you ticked off, with their rests. Warm-up and stretching are left out.</li>
+    <li>On the treadmill, a logged distance sets the pace; without it, brisk walking is assumed.</li>
+    <li>It includes what your body would burn at rest in that time.</li></ul>
+    <p class="note">It is a rough estimate, the same for everyone of your weight. Fitness, body composition and how long you really rest all change it, so use it to compare sessions and weeks rather than as an exact number.</p></div>`);
+}
+// The week's kcal: total, one bar per day, and what the number means for the goal
+function weekKcalHTML(start, T) {
+  const w = weekKcal(start), max = Math.max(1, ...w.days.map(d => d.done + d.planned));
+  if (!w.done && !w.planned) return '';
+  return `<div class="kcal-week"><div class="kcal-h"><span>🔥 <b>≈ ${fmtKcal(w.done)}</b> burned${w.planned ? `<span class="muted"> · about ${fmtKcal(w.planned)} still planned</span>` : ''}</span><button class="link" data-act="kcal-info">How?</button></div>
+    <div class="week-bars dow">${w.days.map(d => `<div class="wb"><span class="${d.done ? '' : 'ghost'}" style="height:${((d.done + d.planned) / max) * 100}%"></span><b>${d.done + d.planned ? Math.round((d.done + d.planned) / 10) * 10 : ''}</b><i>${DAY_SHORT(d.date)}</i></div>`).join('')}</div>
+    ${T.goal === 'lose' || T.goal === 'define' ? `<p class="note">For scale: the ACSM links about 1,200–2,000 kcal of exercise a week with not gaining weight, and about 2,000 or more with losing it. Food still matters most. <a class="fi-src" href="https://www.unm.edu/~lkravitz/Article%20folder/RegainUNM.html" target="_blank" rel="noopener">Source: Kravitz, review of ACSM 2009</a></p>` : ''}</div>`;
 }
 function refreshItem(idx) {
   const s = getSession(curDate);
@@ -518,7 +635,7 @@ function celebrate(s) {
   wrap.className = 'celebrate';
   wrap.innerHTML = Array.from({ length: 34 }, () => `<span style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 0.9).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;font-size:${22 + Math.random() * 22 | 0}px">${EMO[Math.random() * EMO.length | 0]}</span>`).join('') +
     `<div class="cele-card"><div class="cele-big">🏆</div><b>Workout complete!</b>
-      <span>${sets} sets${vol ? ` · ${disp(vol)} ${unit()} lifted` : ''}${cmin ? ` · ${cmin} min cardio` : ''}${ups ? ` · 💪 heavier than last time on ${ups} exercise${ups > 1 ? 's' : ''}` : ''}</span>
+      <span>${sets} sets${vol ? ` · ${disp(vol)} ${unit()} lifted` : ''}${cmin ? ` · ${cmin} min cardio` : ''} · ≈ ${fmtKcal(doneKcal(s))}${ups ? ` · 💪 heavier than last time on ${ups} exercise${ups > 1 ? 's' : ''}` : ''}</span>
       <button class="btn primary">Nice!</button></div>`;
   document.body.append(wrap);
   navigator.vibrate?.([40, 60, 40]);
@@ -814,7 +931,7 @@ const DAY_SHORT = d => parseISO(d).toLocaleDateString(undefined, { weekday: 'sho
 function weekDays(start) {
   return [0, 1, 2, 3, 4, 5, 6].map(n => {
     const date = addDays(start, n), s = getSession(date);
-    return { date, label: s?.name || '', done: !!s?.done, items: (s?.items || []).map(it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps })) };
+    return { date, label: s?.name || '', act: dayEffect(date), done: !!s?.done, items: (s?.items || []).map(it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps })) };
   });
 }
 // Suggestions only ever change days from today on that aren't finished.
@@ -847,8 +964,9 @@ function weekSheet(start) {
       body.innerHTML = `<div class="week-nav"><button class="icon-btn" data-s="prev" aria-label="Previous week">${ICON.back}</button>
           <b>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(end, { day: 'numeric', month: 'short' })}</b>
           <button class="icon-btn" data-s="next" aria-label="Next week">${ICON.next}</button></div>
-        <div class="week-strip">${days.map(d => `<div class="${d.items.length ? 'on' : ''} ${d.date < today() || d.done ? 'past' : ''}"><span>${DAY_SHORT(d.date)}</span><b>${d.items.length ? esc(d.label) : 'Rest'}</b></div>`).join('')}</div>
-        ${scoreHTML(r, `Goal: ${GOALS[T.goal].label}${db.profile.goal ? '' : ' (not set)'} · ${r.sessions} workout${r.sessions === 1 ? '' : 's'}`)}
+        <div class="week-strip">${days.map(d => `<div class="${d.items.length || d.act.any ? 'on' : ''} ${d.date < today() || d.done ? 'past' : ''}"><span>${DAY_SHORT(d.date)}</span><b>${[d.items.length && esc(d.label), ...d.act.names.map(esc)].filter(Boolean).join(' + ') || 'Rest'}</b></div>`).join('')}</div>
+        ${scoreHTML(r, `Goal: ${GOALS[T.goal].label}${db.profile.goal ? '' : ' (not set)'} · ${r.sessions} active day${r.sessions === 1 ? '' : 's'}`)}
+        ${weekKcalHTML(start, T)}
         ${db.profile.goal ? '' : `<p class="note"><a href="#/me" data-s="close" style="color:var(--accent)">Set your goal and training days in the profile</a> to judge the week against them. Until then it uses general-fitness targets.</p>`}
         ${criteriaHTML(T)}
         ${findingsHTML(r.findings)}
@@ -874,7 +992,7 @@ function criteriaHTML(T) {
   return `<details class="criteria"><summary>How this is judged</summary>
     <p class="small">Goal: <b>${GOALS[T.goal].label}</b>, ${['beginner', 'intermediate', 'advanced'][T.level]}${T.focusGroups.length ? `, priority: ${EMPHASIS[T.emphasis].label.toLowerCase()}` : ''}. <a href="#/me" data-s="close">Change</a></p>
     <ul>${criteria(T).map(c => `<li>${esc(c.t)}<br>${srcHTML(c.src)}${c.src.finding ? `<span class="small muted"> ${esc(c.src.finding)}</span>` : ''}</li>`).join('')}</ul>
-    <p class="small muted">Sets are counted like the volume studies count them: fully for the main muscles of an exercise, half for the helpers. The score starts at 100; each warning takes off 14 and each suggestion 6. Tips (★) don't change it.</p></details>`;
+    <p class="small muted">Sets are counted like the volume studies count them: fully for the main muscles of an exercise, half for the helpers. Activities you log also count: vigorous minutes (6 MET or more) count double toward cardio, as the WHO does; 20 minutes of strength work makes a strength day; and the strength part adds a small number of sets to the areas it trained. That last part is this app's own cautious estimate, because class sets are usually lighter than plan sets. The score starts at 100; each warning takes off 14 and each suggestion 6. Tips (★) don't change it.</p></details>`;
 }
 
 // ---------- week planner ----------
@@ -893,7 +1011,7 @@ function weekPlans(start) {
   if (WK.key !== key) {
     const base = { T, equip, seed: WK.seed, maxLevel: userLevel(), addDays, restCardio: WK.restCardio };
     const items = d => { const x = getSession(d); return x && x.items.length ? x.items.map(it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps })) : null; };
-    WK.plan = buildWeek({ ...base, start, today: today(), existing: items });
+    WK.plan = buildWeek({ ...base, start, today: today(), existing: items, extra: dayEffect });
     // the same week with nothing planned yet: used for the weeks after this one
     WK.template = buildWeek({ ...base, start, today: start, existing: () => null });
     WK.key = key;
@@ -917,17 +1035,19 @@ function weekPlanView(startArg) {
   const r = evaluateWeek(days, { T, maxLevel: userLevel(), dayLabel: DAY_SHORT, today: t });
   const dayCard = d => {
     const x = byDate[d.date], cur = getSession(d.date);
+    const acts = activitiesOn(d.date).map(a => `<div class="small muted">${kindOf(a).emoji} ${esc(activityName(a))} · ${a.min} min · ≈ ${fmtKcal(activityKcal(a))}</div>`).join('');
     if (x?.items) {
       const tm = workoutTime(x.items);
       return `<div class="wk-day new" data-wkd="${d.date}"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge ${x.cardioDay ? '' : 'ok'}">${esc(x.name)}</span></div>
-        <div class="small muted">⏱ ${fmtRange(tm.lo, tm.hi)}${x.cardioDay ? ' · light, counts as active rest' : ''} · ${x.items.length} exercise${x.items.length === 1 ? '' : 's'}</div>
+        <div class="small muted">⏱ ${fmtRange(tm.lo, tm.hi)}${x.cardioDay ? ' · light, counts as active rest' : ''} · ${x.items.length} exercise${x.items.length === 1 ? '' : 's'} · ≈ ${fmtKcal(planKcal(x.items))}</div>${acts}
         <div data-sort="wk|${d.date}">${x.items.map((it, i) => planItemRow(it, i, 'wk')).join('') || '<div class="empty small">No exercises. Add some or skip this day.</div>'}</div>
         <div class="wk-act"><button class="btn sm" data-act="wk-add">${small(ICON.plus)} Add exercise</button>
           ${x.items.length ? `<button class="btn sm" data-act="wk-check">${small(ICON.spark)} Check</button>` : ''}
           <button class="btn sm ghost danger" data-act="wk-skip">Skip this day</button></div></div>`;
     }
     if (x?.skipped) return `<div class="wk-day rest" data-wkd="${d.date}"><b>${DAY_LONG(d.date)}</b><span class="small muted">Skipped · <button class="link" data-act="wk-restore">Restore ${esc(x.name)}</button></span></div>`;
-    if (cur && cur.items.length) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">${cur.done ? 'Done' : 'Already planned'}</span></div><div class="small muted">${esc(cur.name)} · kept as it is</div></div>`;
+    if (cur && cur.items.length) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">${cur.done ? 'Done' : 'Already planned'}</span></div><div class="small muted">${esc(cur.name)} · kept as it is</div>${acts}</div>`;
+    if (acts) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">Activity</span></div>${acts}</div>`;
     if (x?.keep) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">Past</span></div><div class="small muted">${esc(x.name)} day · already over</div></div>`;
     return `<div class="wk-day rest"><b>${DAY_LONG(d.date)}</b><span class="small muted">Rest</span></div>`;
   };
@@ -1132,6 +1252,17 @@ function statsView() {
   const S = stats(STATS_DAYS);
   const periods = [[28, '4 weeks'], [91, '3 months'], [365, 'Year'], [0, 'All time']];
   const head = `<div class="chips wrap" style="margin-bottom:10px">${periods.map(([d, l]) => `<button class="chip ${(STATS_DAYS || 0) === d ? 'on' : ''}" data-act="stats-period" data-v="${d}">${l}</button>`).join('')}</div>`;
+  const from = STATS_DAYS ? addDays(today(), -STATS_DAYS + 1) : '0000-00-00';
+  const acts = Object.entries(db.activities || {}).filter(([d]) => d >= from && d <= today()).flatMap(([, l]) => l);
+  const byName = {};
+  for (const a of acts) { const k = byName[activityName(a)] = byName[activityName(a)] || { label: `${kindOf(a).emoji} ${esc(activityName(a))}`, n: 0, v: 0, kcal: 0 }; k.n++; k.v += a.min; k.kcal += activityKcal(a); }
+  const actRows = Object.values(byName).sort((a, b) => b.v - a.v).slice(0, 8).map(x => ({ ...x, text: `${x.n}× · ${x.v} min` }));
+  const kw = S.perWeek.map(w => ({ week: w.week, k: weekKcal(w.week).done })), maxK = Math.max(1, ...kw.map(w => w.k));
+  const energy = `${kw.some(w => w.k) ? `<section class="sec"><h2>Estimated kcal per week</h2>
+      <div class="week-bars kc">${kw.map((w, i) => `<div class="wb ${i === kw.length - 1 ? 'now' : ''}"><span style="height:${(w.k / maxK) * 100}%"></span><b>${w.k ? (w.k >= 1000 ? (w.k / 1000).toFixed(1) + 'k' : Math.round(w.k / 10) * 10) : ''}</b><i>${parseISO(w.week).getDate()}/${parseISO(w.week).getMonth() + 1}</i></div>`).join('')}</div>
+      <div class="small muted" style="margin-top:6px">Workouts and other activities, last 12 weeks. <button class="link" data-act="kcal-info">How?</button></div></section>` : ''}
+    ${actRows.length ? `<section class="sec"><h2>Other activities</h2>${bars(actRows, Math.max(...actRows.map(x => x.v)), 'wide')}</section>` : ''}`;
+  if (!S.workouts && acts.length) { view.innerHTML = head + energy; return; }
   if (!S.workouts) {
     view.innerHTML = head + `<div class="empty">${ICON.spark}<p>No finished workouts in this period yet.<br>Tick off your sets during a workout and your statistics appear here.</p><a class="btn primary" href="#/day/${today()}">Go to today's workout</a></div>`;
     return;
@@ -1156,6 +1287,7 @@ function statsView() {
     <section class="sec"><h2>Workouts per week</h2>
       <div class="week-bars">${S.perWeek.map((w, i) => `<div class="wb ${i === S.perWeek.length - 1 ? 'now' : ''}"><span style="height:${(w.n / maxWeek) * 100}%"></span><b>${w.n || ''}</b><i>${parseISO(w.week).getDate()}/${parseISO(w.week).getMonth() + 1}</i></div>`).join('')}</div>
       <div class="small muted" style="margin-top:6px">Last 12 weeks (week starting date).</div></section>
+    ${energy}
 
     <section class="sec"><h2>Muscle areas</h2>
       ${bodyMap(topMuscles, nextMuscles)}
@@ -1234,7 +1366,7 @@ function profileView() {
           ${Object.entries(EMPHASIS).map(([k, v]) => `<option value="${k}" ${p.emphasis === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select></div>
         <div class="field"><label for="oc">Other cardio (min/week)</label><input id="oc" data-p="otherCardio" type="number" inputmode="numeric" min="0" value="${p.otherCardio || 0}"></div>
       </div>
-      <p class="note">Other cardio: walking, running, cycling or sports outside the app, counted toward your cardio target. Men and women get the same weekly targets, because studies show they gain muscle at the same rate on the same program; the priority area only moves more sets to the muscles you care most about (by default glutes & legs for women, upper body for men).</p>
+      <p class="note">Other cardio: regular activity you don't log in the app, such as walking to work. Leave out what you add under “Other activities” on a day, or it counts twice. Men and women get the same weekly targets, because studies show they gain muscle at the same rate on the same program; the priority area only moves more sets to the muscles you care most about (by default glutes & legs for women, upper body for men).</p>
       <a class="btn primary block" href="#/week" style="margin-top:6px">${small(ICON.spark)} Plan my week</a>
     </section>
     <section class="sec"><h2>About you</h2>
@@ -1712,6 +1844,9 @@ const ACT = {
     }
     genChanged();
   },
+  'act-add'(b) { activitySheet(b.dataset.date); },
+  'act-edit'(b) { const a = activitiesOn(curDate).find(x => x.id === b.dataset.id); if (a) activitySheet(curDate, a); },
+  'kcal-info'() { kcalInfo(); },
   'wk-eq'(b) {
     const k = b.dataset.v;
     if (k === 'all') WK.equip = [...ALL_EQ];
@@ -1930,7 +2065,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b || b.disabled) return;
   const fn = ACT[b.dataset.act];
-  if (fn) { e.preventDefault(); fn(b, e); }
+  if (fn) { e.preventDefault(); fn(b, e); refreshKcal(); }
 });
 view.addEventListener('change', e => {
   const t = e.target;
@@ -1987,11 +2122,12 @@ view.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!data.sessions || !data.profile) throw new Error('bad');
       if (!confirm('Replace all data on this phone with the backup?')) return;
-      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [] });
+      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, levels: data.levels || {} });
       toast('Backup restored'); profileView();
     }).catch(() => toast('That file is not a Gym Atlas backup'));
   }
 });
+view.addEventListener('change', refreshKcal);
 view.addEventListener('input', e => {
   if (e.target.id === 'day-name') { getSession(curDate).name = e.target.value; save(); }
   if (e.target.id === 'plan-name') { getTemplate(e.target.dataset.plan).name = e.target.value; save(); }

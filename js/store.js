@@ -7,6 +7,7 @@ const DEFAULT = () => ({
   templates: [],
   sessions: {},
   body: [],
+  activities: {},      // date -> [{ id, type, name, min, level, strength, areas }] done outside the plans
   levels: {},          // user's own difficulty rating per exercise
 });
 

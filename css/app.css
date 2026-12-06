@@ -218,7 +218,8 @@ svg:not([width]):not(.fig):not(.bm):not(.chart) { max-width: 100%; }
 .pi .t b { display: block; font-size: 14.5px; font-weight: 600; }
 .pi .ctl { display: flex; gap: 6px; align-items: center; margin-top: 5px; flex-wrap: wrap; }
 .pi .ctl input { width: 54px; padding: 6px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); text-align: center; outline: none; }
-.pi .ctl input.reps { width: 76px; }
+.pi .ctl input.reps { width: 112px; min-width: 76px; max-width: 100%; }
+@supports (field-sizing: content) { .pi .ctl input.reps { width: auto; field-sizing: content; padding: 6px 10px; } }
 .pi .ctl label { font-size: 12px; color: var(--dim); }
 .pi .mv { display: flex; flex-direction: column; gap: 2px; }
 .pi .mv button { width: 32px; height: 28px; border-radius: 8px; display: grid; place-items: center; color: var(--muted); }
@@ -520,3 +521,20 @@ a.fi-src { color: #8fb0ff; }
 .wk-act { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .wk-day .pi { margin-top: 6px; }
 button.link { color: var(--accent); font: inherit; text-decoration: underline; padding: 0; background: none; }
+
+/* ---------- activities and kcal ---------- */
+.act-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px; border-radius: 12px; background: var(--card2); margin-bottom: 8px; }
+.act-row .t { flex: 1; min-width: 0; }
+.act-row .t b { display: block; font-size: 14.5px; overflow-wrap: anywhere; }
+.act-row .t span { font-size: 12.5px; color: var(--muted); }
+.act-e { font-size: 22px; flex: none; }
+.act-k { font-size: 13px; font-weight: 650; white-space: nowrap; }
+.act-prev { display: grid; gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--card2); font-size: 14px; }
+.act-prev b { font-size: 18px; }
+.act-prev span { color: var(--muted); font-size: 13px; }
+.kcal-line { display: flex; flex-wrap: wrap; gap: 5px; font-size: 14px; margin: -4px 0 12px; padding: 0 2px; }
+.kcal-week { margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--card2); }
+.kcal-h { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; margin-bottom: 6px; }
+.kcal-week .wb span.ghost { opacity: .4; }
+.week-bars.kc .wb b, .kcal-week .wb b { font-size: 10px; }
+.cal .d .ac { font-size: 12px; line-height: 1; letter-spacing: -1px; }
