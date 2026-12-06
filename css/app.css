@@ -765,7 +765,7 @@ body { -webkit-font-smoothing: antialiased; }
 
 /* ---------- 3D viewer ---------- */
 .hero .fig-box, .rt-card .fig-box { position: relative; background: #17181c; }
-canvas.v3d { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; }
+canvas.v3d { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
 canvas.v3d.on { opacity: 1; }
 .hero canvas.v3d { cursor: grab; }
 .hero canvas.v3d:active { cursor: grabbing; }
