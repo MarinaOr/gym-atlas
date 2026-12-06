@@ -1,5 +1,5 @@
 // Offline support: serve from cache first, refresh the cache in the background.
-const VERSION = 'gym-atlas-v26';
+const VERSION = 'gym-atlas-v27';
 const IMAGES = 'gym-atlas-img-v4';   // 3D renders: kept across app updates (bump only when the images change)
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
@@ -7,14 +7,16 @@ const FILES = [
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
 ];
 
+// An update must take the files from the server: the browser's own cache can hold the previous version for 10 minutes
+const fresh = u => new Request(u, { cache: 'reload' });
 self.addEventListener('install', e => {
   e.waitUntil(Promise.all([
-    caches.open(VERSION).then(c => c.addAll(FILES)),
+    caches.open(VERSION).then(c => c.addAll(FILES.map(fresh))),
     // save every 3D image for offline use; ones already saved are skipped
     caches.open(IMAGES).then(async c => {
       const list = await fetch('img/ex/index.json').then(r => r.json()).catch(() => []);
       const have = new Set((await c.keys()).map(r => new URL(r.url).pathname.split('/').slice(-3).join('/')));
-      await Promise.all(list.filter(u => !have.has(u)).map(u => c.add(u).catch(() => {})));
+      await Promise.all(list.filter(u => !have.has(u)).map(u => c.add(fresh(u)).catch(() => {})));
     }),
   ]).then(() => self.skipWaiting()));
 });
