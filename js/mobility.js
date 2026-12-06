@@ -84,7 +84,7 @@ export const MOVES = [
     pri: ['hams_st', 'abs_upper', 'delt_front'], sec_m: ['hams_bf', 'chest_mid'],
     steps: ['Stand tall, then fold forward and put your hands on the floor (bend the knees if needed).', 'Walk your hands out to a plank.', 'Walk the hands back toward your feet and stand up.'],
     fig: {
-      s: { P: [50, 82], t: 64, h: 14, A1: [60, 158], A2: [58, 158], W1: [84, 160] },
+      s: { P: [50, 82], t: 52, h: 14, A1: [60, 158], A2: [58, 158], W1: [84, 160] },
       e: { P: [129.8, 123.9], t: -24, h: 0, W1: [176, 160], ft1: 30, ft2: 30 },
     },
   },
@@ -109,7 +109,7 @@ export const MOVES = [
     steps: ['Hold a wall for balance and grab one ankle behind you.', 'Pull your heel toward your glute, knees close together.', 'Tuck your pelvis slightly to feel it more in the front of the thigh.'],
     fig: {
       s: { P: [110, 80], t: -90, A1: [98, 88], A2: [110, 158], ft1: -100, W1: [100, 94], W2: [150, 60] },
-      e: { A1: [96, 82], W1: [98, 88] },
+      e: { A1: [95, 86], W1: [97, 92] },
       props: [{ k: 'rect', x: 156, y: 0, w: 10, h: 164, rx: 0, c: 'p2' }],
     },
   },
@@ -128,8 +128,8 @@ export const MOVES = [
     pri: ['hams_st', 'hams_bf'], sec_m: ['lower_back', 'calves_gastroc'],
     steps: ['Stand with feet hip-width apart and knees soft.', 'Hinge forward from the hips and let your hands hang toward your shins or the floor.', 'Relax your neck and breathe out slowly to sink a little lower.'],
     fig: {
-      s: { P: [100, 80], t: 62, h: 14, A1: [112, 158], A2: [108, 158], W1: [128, 138] },
-      e: { P: [98, 81], t: 74, W1: [126, 152] },
+      s: { P: [100, 80], t: 50, h: 14, A1: [112, 158], A2: [108, 158], W1: [128, 138] },
+      e: { P: [98, 81], t: 60, W1: [130, 146] },
     },
   },
   {

@@ -1,15 +1,15 @@
-// The loose hair of the 3D figure: a ponytail and two strands that frame the face. Each is a chain that hangs
-// from the head, swings with the movement and rests on the body, the floor and the benches instead of going
-// through them, with a bundle of wavy locks around it.
+// The hair of the 3D figure: a low ponytail and two short strands that frame the face. The ponytail is a chain
+// that hangs down from the tie and rests on the body, the floor and the benches. It follows the head calmly,
+// without swinging or bouncing; the strands just move with the head.
 import { add, sub, mul, dot, cross, len, unit, rot } from './body3d.js';
 import { MARKS } from './body-rig.js';
 
-export const TIE = [0, MARKS.hairBack - 0.01, MARKS.hairTop - 0.085];       // where the ponytail is tied, on the resting head
+export const TIE = [0, MARKS.hairBack - 0.012, MARKS.hairTop - 0.118];       // where the ponytail is tied, on the resting head
 const front = sg => [sg * (MARKS.hairSide - 0.017), MARKS.hairFront + 0.052, MARKS.hairTop - 0.083];
 // base and direction on the resting head, points, length, locks, size of the bundle and of a lock, lightness at the root
 const CHAINS = [
-  { base: TIE, out: unit([0, 0.9, 0.12]), n: 13, length: 0.44, locks: 12, R: 0.027, r: 0.0125, stiff: 0.1, wave: 0.011, t0: 0, gap: 0.024 },
-  ...[-1, 1].map(sg => ({ base: front(sg), out: unit([sg * 0.16, -0.42, -1]), n: 8, length: 0.235, locks: 4, R: 0.0062, r: 0.0046, stiff: 0.05, wave: 0.0065, t0: 0.2, gap: 0.002 })),
+  { base: TIE, out: unit([0, 0.8, -0.6]), n: 12, length: 0.37, locks: 12, R: 0.025, r: 0.0125, stiff: 0.1, wave: 0.009, t0: 0, gap: 0.022 },
+  ...[-1, 1].map(sg => ({ base: front(sg), out: unit([sg * 0.05, -0.3, -1]), n: 8, length: 0.135, locks: 5, R: 0.0068, r: 0.0042, wave: 0.0025, t0: 0.1, t1: 0.7, still: [sg * 0.016, -0.012, 0] })),
 ];
 const SIDES = 6, RINGS = 22, TOTAL = CHAINS.reduce((s, c) => s + c.locks, 0);
 export const HAIR_VERTS = TOTAL * (RINGS + 1) * SIDES, HAIR_INDEX = (() => {
@@ -46,17 +46,18 @@ function pushOut(q, S, r) {
 
 export function makeHair() {
   const buf = { pos: new Float32Array(HAIR_VERTS * 3), nor: new Float32Array(HAIR_VERTS * 3), tan: new Float32Array(HAIR_VERTS * 3), info: new Float32Array(HAIR_VERTS * 4) };
-  const state = CHAINS.map(() => ({ pts: null, old: null }));
-  function tick(sc, S, C, X, dt, drag, rounds) {
+  const state = CHAINS.map(() => ({ pts: null }));
+  function tick(sc, S, C, X, rounds) {
     const seg = C.length / (C.n - 1), base = sc.point('head', C.base), dir = unit(sub(sc.point('head', add(C.base, C.out)), base));
-    if (!X.pts) { X.pts = Array.from({ length: C.n }, (_, i) => add(base, unit(add(dir, [0, 0, -1], i / C.n * 1.6)), seg * i)); X.old = X.pts.map(p => [...p]); }
-    const p = X.pts, o = X.old;
-    for (let i = 2; i < C.n; i++) { const v = mul(sub(p[i], o[i]), drag); o[i] = p[i]; p[i] = add(add(p[i], v), [0, 0, -9.8 * dt * dt]); }
+    if (C.still) { X.pts = Array.from({ length: C.n }, (_, i) => { const t = i / (C.n - 1); return sc.point('head', add(add(C.base, C.out, C.length * t), C.still, t * t * 2 - t)); }); return; }
+    if (!X.pts) X.pts = Array.from({ length: C.n }, (_, i) => add(base, unit(add(dir, [0, 0, -1], i / C.n * 1.6)), seg * i));
+    const p = X.pts;
+    for (let i = 2; i < C.n; i++) p[i] = add(p[i], [0, 0, -0.004]);       // sinks to where it hangs; no speed, so no bounce
     for (let k = 0; k < rounds; k++) {
       p[0] = base; p[1] = add(base, dir, seg);
       for (let i = 2; i < C.n; i++) {
-        // hair keeps a little of the direction it leaves the head with
-        p[i] = add(p[i], sub(add(p[i - 1], sub(p[i - 1], p[i - 2])), p[i]), i < 4 ? C.stiff / (i - 1) : 0.006);
+        // hair keeps a little of the direction it leaves the head with, and bends softly
+        p[i] = add(p[i], sub(add(p[i - 1], sub(p[i - 1], p[i - 2])), p[i]), i < 4 ? C.stiff / (i - 1) : 0.02);
         p[i] = pushOut(p[i], S, C.gap);
         p[i] = add(p[i - 1], unit(sub(p[i], p[i - 1])), seg);
       }
@@ -86,7 +87,7 @@ export function makeHair() {
             const a = s / SIDES * 2 * Math.PI, m = unit(add(mul(x, Math.cos(a)), y, Math.sin(a)));
             let q = add(c, m, k);
             if (q[2] < 0.004) q = [q[0], q[1], 0.004];
-            buf.pos.set(q, v * 3); buf.nor.set(m, v * 3); buf.tan.set(tan, v * 3); buf.info.set([C.t0 + (1 - C.t0) * t, id + s / SIDES, 0, 0], v * 4);
+            buf.pos.set(q, v * 3); buf.nor.set(m, v * 3); buf.tan.set(tan, v * 3); buf.info.set([C.t0 + ((C.t1 ?? 1) - C.t0) * t, id + s / SIDES, 0, 0], v * 4);
             v++;
           }
         });
@@ -101,7 +102,7 @@ export function makeHair() {
       CHAINS.forEach((C, i) => {
         const X = state[i], first = settle || !X.pts;
         if (settle) X.pts = null;
-        for (let k = first ? 200 : Math.min(5, Math.max(1, Math.round(dt * 70))); k > 0; k--) tick(sc, S, C, X, 1 / 70, first ? 0.93 : 0.965, first ? 8 : 5);
+        for (let k = C.still ? 1 : first ? 260 : Math.min(4, Math.max(1, Math.round(dt * 60))); k > 0; k--) tick(sc, S, C, X, first ? 6 : 4);
       });
       return mesh(sc);
     },

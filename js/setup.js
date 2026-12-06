@@ -29,7 +29,7 @@ export const SETUP = {
   'machine-dip': ['Seat height: handles start at about lower-chest height with elbows bent to roughly 90°.', 'Back flat on the pad.', 'Use the seat belt or thigh pad if the machine has one.'],
   'smith-squat': ['Bar height: just below your shoulders so you can unhook it by standing up.', 'Feet slightly in front of the bar.', 'Set the safety stops just below your lowest squat position.'],
   'glute-kickback-machine': ['Chest or forearm pad: height so your torso is about 45° forward.', 'Foot plate: the working foot presses with the heel, standing leg slightly bent.'],
-  'hip-thrust-machine': ['Back pad: just under your shoulder blades.', 'Hip pad or belt: across your hip crease, not your stomach.', 'Feet placed so your shins are vertical at the top.'],
+  'hip-thrust-machine': ['Plates: the same weight on both sides. The seat and the arm weigh something too, so try it empty first.', 'Back pad: its top edge just under your shoulder blades.', 'Belt: tight across your hip crease, not your stomach. Some machines have a pad instead.', 'Feet: on the raised plate, so your shins are about vertical at the top. Higher or farther away = more hamstrings.'],
   'ab-crunch-machine': ['Seat height: the pads (or handles) sit at your upper chest or shoulders.', 'Feet hooked under the rollers.', 'Start light: it is easy to pull with the arms instead of the abs.'],
   'knee-raise-station': ['Forearms flat on the arm pads, back against the backrest.', 'Hold the handles and let your legs hang before starting.'],
   'preacher-curl': ['Seat height: armpits close to the top of the pad, upper arms flat on it.', 'Machine version: line up your elbows with the pivot.'],
@@ -45,6 +45,7 @@ export const SETUP = {
   'cable-curl': ['Pulley: lowest position, straight or EZ bar.', 'Stand close enough that the cable is nearly vertical at the start.'],
   'cable-overhead-extension': ['Pulley: low or mid height, rope attached.', 'Take the rope overhead, turn away from the machine and stand in a split stance.'],
   'cable-hip-abduction': ['Pulley: lowest position, ankle strap on the leg farther from the machine.', 'Stand side-on and hold the machine for balance.'],
+  'cable-side-crunch': ['Attachment: a single handle. A rope works too for the high pulley.', 'Distance: about half a metre from the machine, so the weight stays off the stack for the whole rep.', 'Weight: start light, with a load you can move slowly for 12–15 reps.'],
   'cable-woodchop': ['Pulley: highest position, single handle or rope.', 'Stand side-on, feet wide, an arm\'s length from the machine.'],
 };
 for (const [id, tips] of Object.entries(SETUP)) if (EX[id]) EX[id].setup = tips;

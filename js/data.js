@@ -58,6 +58,43 @@ export const EQUIP = {
 const STAND = { P: [110, 80], t: -90, A1: [114, 158], A2: [110, 158], W1: ['S', 3, 53] };
 const SUPINE = { P: [118, 152], t: 181, h: 4, A1: [160, 158], A2: [156, 158] };
 
+// ---------- cable side crunch: three pulley heights, three body positions ----------
+// The pulley is on the figure's right, so the left side of the waist works.
+const SIDE_STEPS = {
+  high: [
+    'Set up side-on to the high pulley and hold the handle next to your head with the hand farther from the machine.',
+    'Start tall, and let the cable pull you slightly toward the machine until you feel a stretch in your far side.',
+    'Breathe out and bring your elbow down toward the hip on the same side, curling your ribs to your hip.',
+    'Pause for a second, then come back up slowly. Do all reps, then turn around for the other side.',
+  ],
+  mid: [
+    'Set the pulley at chest height, stand, kneel or sit side-on and hold the handle with both hands.',
+    'Arms almost straight in front of you, chest turned a little toward the machine.',
+    'Turn your ribs and shoulders away from the machine. The arms go along, they do not pull.',
+    'Pause, then let the cable turn you back slowly. Do all reps, then turn around for the other side.',
+  ],
+  low: [
+    'Set the pulley at the bottom and hold the handle with the hand next to the machine, arm straight.',
+    'Put your other hand on your hip and let the cable pull you slowly sideways, toward the machine.',
+    'Pull yourself up and slightly past the middle with the far side of your waist.',
+    'Lower slowly. Do all reps, then turn around for the other side.',
+  ],
+};
+const SIDE_AVOID = {
+  high: ['Pulling the handle down with your arm instead of curling your ribs.', 'Letting your hips slide out to the side.', 'So much weight that you jerk to start each rep.'],
+  mid: ['Swinging the arms across while your chest stays where it is.', 'Turning further than your ribs can go, so your lower back does the twisting.', 'Letting the weight snap you back.'],
+  low: ['Leaning forward instead of straight to the side.', 'Bending the arm or shrugging to lift the weight.', 'Holding a weight in the other hand too: the two sides then cancel each other out.'],
+};
+function SIDE_FIG(h, b) {
+  const body = { kneel: { P: [120, 117], A1: [109, 158], A2: [131, 158] }, stand: { P: [120, 82], A1: [107, 158], A2: [133, 158] }, sit: { P: [120, 111], A1: [103, 158], A2: [137, 158] } }[b];
+  const arms = { W1: ['S1', -10, 50], W2: ['S2', 10, 50] };
+  return {
+    high: { s: { ...body, ...arms, t: -94, sp: -3, h: -2 }, e: { t: -62, sp: 13, h: 20, sc: { t: 0.96 } } },
+    mid: { s: { ...body, ...arms, t: -90 }, e: { t: -90 } },
+    low: { s: { ...body, ...arms, t: -110, sp: -8, h: -6 }, e: { t: -84, sp: 3, h: 2 } },
+  }[h];
+}
+
 export const EXERCISES = [
   // ---------------- GLUTES ----------------
   {
@@ -79,7 +116,6 @@ export const EXERCISES = [
       s: { P: [102, 146], t: 212, h: 10, A1: [150, 158], A2: [146, 158], W1: ['P', -6, 16, 'l'], eb1: -1 },
       e: { P: [112, 121], t: 180 },
       props: [{ k: 'bench', x: 18, y: 126, w: 56 }, { k: 'bar', at: ['P', -6, 16, 'l'] }],
-      bad: { from: 'e', o: { sp: -9, h: -16 }, txt: 'Over-arched lower back, head thrown back' },
     },
   },
   {
@@ -291,7 +327,7 @@ export const EXERCISES = [
     ],
     fig: {
       v: 'front',
-      s: { P: [130, 146], t: 180, A1: [206, 156], A2: [204, 148], W1: [36, 156], W2: ['P2', -6, -2], ft1: 6, ft2: 6, kb1: -1, kb2: 1 },
+      s: { P: [130, 146], t: 180, A1: [206, 156], A2: [205, 144], W1: [36, 156], W2: ['P2', -6, -2], ft1: 6, ft2: 6, kb1: -1, kb2: 1 },
       e: { A2: [194, 102] },
       props: [{ k: 'mat', x: 24, w: 200 }],
     },
@@ -317,7 +353,6 @@ export const EXERCISES = [
       s: { P: [114, 80], t: -88, A1: [118, 158], A2: [114, 158], W1: ['S', 2, -11, 'l'], eb1: -1 },
       e: { P: [95, 122], t: -54 },
       props: [{ k: 'bar', at: ['S', 4, -9, 'l'] }],
-      bad: { from: 'e', o: { sp: 10, t: -30, h: 10 }, txt: 'Chest collapsing, back rounding' },
     },
   },
   {
@@ -438,7 +473,7 @@ export const EXERCISES = [
       s: { P: [100, 118], t: -96, A1: [140, 156], A2: [136, 156], W1: ['P', 8, 8], ft1: 10 },
       e: { A1: [176, 112], A2: [172, 113], ft1: -70 },
       props: [
-        { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 76, h: 9 },
+        { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 56, h: 9 },
         { k: 'line', a: [104, 134], b: [104, 164], w: 5 },
         { k: 'circ', at: { seg: ['K1', 'A1'], u: 0.85, v: -7 }, r: 6, z: 'f' },
       ],
@@ -509,7 +544,6 @@ export const EXERCISES = [
       s: { ...STAND, W1: ['S', 6, 52] },
       e: { P: [90, 86], t: -16, W1: ['S', -9, 52] },
       props: [{ k: 'bar', at: 'W1' }],
-      bad: { from: 'e', o: { sp: 12, t: -2, h: 16 }, txt: 'Rounded lower back' },
     },
   },
   {
@@ -531,7 +565,6 @@ export const EXERCISES = [
       s: { P: [89, 106.5], t: -25, A1: [118, 158], A2: [114, 158], W1: [124, 142] },
       e: { P: [110, 80], t: -90, W1: ['S', 5, 53] },
       props: [{ k: 'bar', at: 'W1' }],
-      bad: { from: 's', o: { sp: 14, t: -18, h: 10 }, txt: 'Rounded back off the floor' },
     },
   },
   {
@@ -576,9 +609,9 @@ export const EXERCISES = [
       s: { P: [100, 118], t: -96, A1: [176, 112], A2: [172, 113], ft1: -70, ft2: -70, W1: ['P', 8, 8] },
       e: { A1: [128, 152], A2: [124, 152], ft1: 30, ft2: 30 },
       props: [
-        { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 76, h: 9 },
+        { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 56, h: 9 },
         { k: 'line', a: [104, 134], b: [104, 164], w: 5 },
-        { k: 'rect', x: 116, y: 100, w: 26, h: 7, z: 'f' },
+        { k: 'rect', x: 124, y: 102, w: 14, h: 7, z: 'f' },
         { k: 'circ', at: { seg: ['K1', 'A1'], u: 0.88, v: 7 }, r: 6, z: 'f' },
       ],
     },
@@ -733,7 +766,7 @@ export const EXERCISES = [
       s: { P: [118, 78], t: -90, T1: [134, 150], T2: [130, 150], ft1: -22, ft2: -22, W1: ['S', 2, 9, 'l'] },
       e: { P: [119, 66], ft1: 30, ft2: 30 },
       props: [
-        { k: 'rect', x: 120, y: 151, w: 30, h: 13, rx: 2 }, { k: 'rect', x: 80, y: -16, w: 7, h: 180, rx: 2, c: 'p2' },
+        { k: 'rect', x: 127, y: 151, w: 26, h: 13, rx: 2 }, { k: 'rect', x: 80, y: -16, w: 7, h: 180, rx: 2, c: 'p2' },
         { k: 'line', a: ['S', -34, -9], b: ['S', -2, -9] },
         { k: 'circ', at: ['S', 0, -9], r: 6, z: 'f' },
       ],
@@ -894,7 +927,6 @@ export const EXERCISES = [
     fig: {
       s: { P: [100.2, 124.8], t: -25.3, T1: [40, 162], T2: [42, 162], ft1: 30, ft2: 30, W1: [146, 160] },
       e: { P: [106.2, 141.6], t: -12 },
-      bad: { from: 's', o: { sp: -14 }, txt: 'Sagging hips' },
     },
   },
   {
@@ -940,7 +972,7 @@ export const EXERCISES = [
     fig: {
       vb: [0, -56, 240, 236],
       s: { P: [114, 72], t: -88, h: -6, A1: [100, 140], A2: [102, 140], ft1: 100, ft2: 100, W1: [118, -24] },
-      e: { P: [110, 38], t: -80, h: -8, A1: [94, 106], A2: [96, 106] },
+      e: { P: [105, 38], t: -98, h: -8, A1: [94, 106], A2: [96, 106] },
       props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
     },
   },
@@ -962,7 +994,7 @@ export const EXERCISES = [
     fig: {
       vb: [0, -56, 240, 236],
       s: { P: [114, 72], t: -88, h: -6, A1: [100, 140], A2: [102, 140], ft1: 100, ft2: 100, W1: [118, -24] },
-      e: { P: [111, 34], t: -82, h: -8, A1: [97, 102], A2: [99, 102] },
+      e: { P: [105, 34], t: -98, h: -8, A1: [97, 102], A2: [99, 102] },
       props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
     },
   },
@@ -983,7 +1015,7 @@ export const EXERCISES = [
     ],
     fig: {
       vb: [0, -56, 240, 236],
-      s: { P: [110, 38], t: -80, h: -8, A1: [94, 106], A2: [96, 106], ft1: 100, ft2: 100, W1: [118, -24] },
+      s: { P: [105, 38], t: -98, h: -8, A1: [94, 106], A2: [96, 106], ft1: 100, ft2: 100, W1: [118, -24] },
       e: { P: [114, 72], t: -88, h: -6, A1: [100, 140], A2: [102, 140] },
       props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
     },
@@ -1075,7 +1107,6 @@ export const EXERCISES = [
       s: { P: [92, 88], t: -28, A1: [116, 158], A2: [112, 158], W1: ['S', 2, 53] },
       e: { W1: ['P', 22, 13, 'l'] },
       props: [{ k: 'bar', at: 'W1' }],
-      bad: { from: 's', o: { sp: 12, h: 12 }, txt: 'Rounded back' },
     },
   },
   {
@@ -1093,7 +1124,7 @@ export const EXERCISES = [
       'Pulling toward your chest instead of your hip.',
     ],
     fig: {
-      s: { P: [94, 84], t: -8, A1: [100, 158], A2: [58, 120], ft2: 180, W1: [140, 130], W2: [148, 124] },
+      s: { P: [94, 84], t: -8, A1: [100, 158], A2: [58, 116], ft2: 180, W1: [140, 130], W2: [148, 124] },
       e: { W1: ['P', 18, 13, 'l'] },
       props: [{ k: 'bench', x: 50, y: 126, w: 116 }, { k: 'db', at: 'W1' }],
     },
@@ -1113,8 +1144,8 @@ export const EXERCISES = [
       'Shrugging your shoulders up.',
     ],
     fig: {
-      s: { P: [80, 124], t: -74, A1: [150, 138], A2: [146, 138], ft1: -70, ft2: -70, W1: [136, 104] },
-      e: { t: -96, W1: ['P', 16, 16, 'l'] },
+      s: { P: [80, 124], t: -74, A1: [150, 138], A2: [146, 138], ft1: -70, ft2: -70, W1: [136, 98] },
+      e: { t: -96, W1: ['P', 20, 17, 'l'] },
       props: [
         { k: 'rect', x: 46, y: 131, w: 74, h: 8 }, { k: 'line', a: [80, 139], b: [80, 164], w: 5 },
         { k: 'pad', a: [160, 126], b: [162, 160], w: 5 }, { k: 'stack', x: 206, y: 40, h: 124 },
@@ -1158,10 +1189,10 @@ export const EXERCISES = [
       'Jerking up with momentum.',
     ],
     fig: {
-      s: { P: [112, 82], t: 52, h: 8, sp: 5, A1: [61, 138], A2: [63, 138], ft1: -30, ft2: -30, W1: ['S', -12, 10, 'l'] },
+      s: { P: [112, 82], t: 42, h: 8, sp: 4, A1: [61, 138], A2: [63, 138], ft1: -30, ft2: -30, W1: ['S', -12, 10, 'l'] },
       e: { t: -46, h: 0, sp: 0 },
       props: [
-        { k: 'line', a: [120, 102], b: [64, 162], w: 5 }, { k: 'line', a: [112, 110], b: [128, 164], w: 4 }, { k: 'pad', a: [108, 105], b: [124, 92], w: 9 },
+        { k: 'line', a: [120, 102], b: [64, 162], w: 5 }, { k: 'line', a: [112, 110], b: [128, 164], w: 4 }, { k: 'pad', a: [102, 113], b: [110, 105], w: 8 },
         { k: 'pad', a: [50, 152], b: [72, 138], w: 5 }, { k: 'circ', at: ['A1', 4, -9], r: 5.5, z: 'f' },
       ],
     },
@@ -1229,7 +1260,6 @@ export const EXERCISES = [
       s: { ...STAND, W1: ['S', 12, -4] },
       e: { W1: ['S', 2, -53] },
       props: [{ k: 'bar', at: 'W1' }],
-      bad: { from: 'e', o: { sp: -10, t: -80, h: -8 }, txt: 'Leaning back, over-arched lower back' },
     },
   },
   {
@@ -1339,7 +1369,6 @@ export const EXERCISES = [
       s: { ...STAND, W1: ['S', 8, 52] },
       e: { W1: ['S', 16, 4] },
       props: [{ k: 'bar', at: 'W1', r: 13 }],
-      bad: { from: 'e', o: { t: -102, sp: -6, h: -6 }, txt: 'Leaning back to swing the weight' },
     },
   },
   {
@@ -1377,10 +1406,10 @@ export const EXERCISES = [
       'Lifting your elbows off the pad.',
     ],
     fig: {
-      s: { P: [94, 118], t: -80, A1: [130, 158], A2: [126, 158], W1: [132.3, 118.9] },
-      e: { W1: [127.9, 68.9] },
+      s: { P: [94, 118], t: -80, A1: [130, 158], A2: [126, 158], W1: [139, 106] },
+      e: { W1: [126, 63] },
       props: [
-        { k: 'pad', a: [100, 94], b: [122, 116], w: 10, z: 'f' }, { k: 'line', a: [118, 116], b: [118, 164], w: 5 },
+        { k: 'pad', a: [117, 101], b: [133, 117], w: 8, z: 'f' }, { k: 'line', a: [128, 112], b: [128, 164], w: 5 },
         { k: 'rect', x: 70, y: 125, w: 40, h: 8 }, { k: 'line', a: [90, 133], b: [90, 164], w: 4 },
         { k: 'bar', at: 'W1', r: 13 },
       ],
@@ -1463,8 +1492,8 @@ export const EXERCISES = [
       'Hips drifting far away from the bench.',
     ],
     fig: {
-      s: { P: [94, 114], t: -90, A1: [164, 156], A2: [160, 156], ft1: -70, ft2: -70, W1: [88, 124] },
-      e: { P: [96, 140] },
+      s: { P: [101, 114], t: -90, A1: [164, 156], A2: [160, 156], ft1: -70, ft2: -70, W1: [88, 124] },
+      e: { P: [103, 138] },
       props: [{ k: 'bench', x: 30, y: 126, w: 60 }],
     },
   },
@@ -1507,7 +1536,6 @@ export const EXERCISES = [
       s: { P: [97, 139.4], t: -12.3, T1: [30, 162], T2: [32, 162], ft1: 40, ft2: 40, W1: [166, 158] },
       e: {},
       props: [{ k: 'mat', x: 14, w: 180 }],
-      bad: { from: 's', o: { sp: -12 }, txt: 'Sagging hips' },
     },
   },
   {
@@ -1694,7 +1722,7 @@ export const EXERCISES = [
     ],
     fig: {
       v: 'front',
-      s: { P: [110, 140], t: 196, A1: [184, 155], A2: [184, 147], W1: [70, 160], W2: ['P2', -4, -6], sc: { fa: 0.3 }, ft1: 4, ft2: 4, kb1: -1, kb2: 1, eb1: -1, eb2: 1 },
+      s: { P: [110, 145], t: 209, A1: [184, 155], A2: [184, 144], W1: [70, 160], W2: ['P2', -4, -6], sc: { fa: 0.3 }, ft1: 4, ft2: 4, kb1: -1, kb2: 1, eb1: -1, eb2: 1 },
       e: { P: [111.5, 127.5], t: 192, W2: ['S2', 0, -53] },
       props: [{ k: 'mat', x: 40, w: 160 }],
     },
@@ -1813,7 +1841,7 @@ export const EXERCISES = [
       e: { W1: ['P', 28, 16, 'l'] },
       props: [
         { k: 'rect', x: 62, y: 125, w: 46, h: 9 }, { k: 'line', a: [86, 134], b: [86, 164], w: 5 },
-        { k: 'pad', a: ['S', -26, 15, 'l'], b: ['S', 2, 15, 'l'], w: 9, z: 'f' },
+        { k: 'pad', a: ['S', -24, 20, 'l'], b: ['S', -6, 20, 'l'], w: 9, z: 'f' },
         { k: 'line', a: [166, 36], b: [166, 164], w: 6 }, { k: 'handle', at: 'W1' },
       ],
     },
@@ -1835,7 +1863,7 @@ export const EXERCISES = [
     fig: {
       vb: [0, -56, 240, 236],
       s: { P: [114, 72], t: -88, h: -6, A1: [76, 112], A2: [78, 112], ft1: 180, ft2: 180, W1: [118, -24] },
-      e: { P: [110, 38], t: -80, h: -8, A1: [72, 78], A2: [74, 78] },
+      e: { P: [105, 38], t: -98, h: -8, A1: [72, 78], A2: [74, 78] },
       props: [
         { k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' },
         { k: 'pad', a: ['K1', -36, 9], b: ['K1', 6, 9], w: 8 }, { k: 'line', a: ['K1', -14, 12], b: [70, 164], w: 4 },
@@ -1907,7 +1935,7 @@ export const EXERCISES = [
       props: [
         { k: 'rect', x: 98, y: 32, w: 34, h: 86, c: 'p2' }, { k: 'rect', x: 92, y: 118, w: 46, h: 8 },
         { k: 'line', a: [115, 126], b: [115, 164], w: 5 },
-        { k: 'circ', at: { seg: ['S1', 'E1'], u: 0.7, v: 7 }, r: 6, z: 'f' }, { k: 'circ', at: { seg: ['S2', 'E2'], u: 0.7, v: -7 }, r: 6, z: 'f' },
+        { k: 'circ', at: { seg: ['S1', 'E1'], u: 0.8, v: 11 }, r: 6, z: 'f' }, { k: 'circ', at: { seg: ['S2', 'E2'], u: 0.8, v: -11 }, r: 6, z: 'f' },
       ],
     },
   },
@@ -2043,23 +2071,20 @@ export const EXERCISES = [
     pri: ['glute_max'], sec: ['glute_med', 'hams_st', 'quad_rf'], reps: '4 × 10–12',
     rec: { std: [0.6, 1.2, 1.8], per: 'stack' },
     steps: [
-      'Sit with your upper back against the pad and the hip pad or belt across your hip crease.',
-      'Feet flat, hip-width apart, so your shins are vertical at the top.',
+      'Sit on the seat with your upper back against the pad and fasten the belt tightly across your hip crease.',
+      'Put your feet flat on the raised plate, hip-width apart, so your shins are about vertical at the top. Release the safety lever.',
       'Drive through your heels to lift your hips until your body is straight from shoulders to knees.',
-      'Squeeze your glutes at the top, then lower under control.',
+      'Squeeze your glutes at the top for a second, then lower under control until you feel a stretch.',
     ],
     avoid: [
       'Arching your lower back at the top.',
       'Pushing through your toes.',
+      'A loose belt: it slides up onto your stomach.',
     ],
     fig: {
-      s: { P: [102, 146], t: 212, h: 10, A1: [150, 158], A2: [146, 158], W1: ['P', -6, 16, 'l'], eb1: -1 },
-      e: { P: [112, 121], t: 180 },
-      props: [
-        { k: 'bench', x: 18, y: 126, w: 56 },
-        { k: 'pad', a: ['P', -16, 13, 'l'], b: ['P', 10, 13, 'l'], w: 9, z: 'f' },
-        { k: 'line', a: ['P', 0, 16, 'l'], b: [40, 120], w: 4, z: 'f' },
-      ],
+      s: { P: [98, 122], t: 226, h: 22, A1: [148, 116], A2: [148, 116], ft1: -18, ft2: -18, W1: ['P', -6, 16, 'l'], eb1: -1 },
+      e: { P: [112, 90], t: 188, h: 12 },
+      props: [],
     },
   },
   {
@@ -2151,6 +2176,13 @@ export const EXERCISES = [
       props: [{ k: 'line', a: [16, 0], b: [16, 164], w: 6 }, { k: 'cable', from: [20, 8], to: 'W1' }, { k: 'handle', at: 'W1' }],
     },
   },
+  {
+    id: 'cable-side-crunch', name: 'Cable Side Crunch', eq: ['cable'], level: 'Beginner',
+    pri: ['obliques'], sec: ['abs_upper', 'abs_lower', 'glute_max'], reps: '3 × 12–15 each side',
+    rec: { std: [0.1, 0.2, 0.3], per: 'stack' },
+    steps: SIDE_STEPS.high, avoid: SIDE_AVOID.high,
+    fig: { v: 'front', ...SIDE_FIG('high', 'kneel') },
+  },
   // ---------- cardio ----------
   {
     id: 'treadmill', name: 'Treadmill', eq: ['cardio'], level: 'Beginner',
@@ -2168,8 +2200,8 @@ export const EXERCISES = [
       'Stepping off a moving belt.',
     ],
     fig: {
-      s: { P: [118, 82], t: -86, A1: [140, 156], A2: [100, 154], ft1: 0, ft2: 30, W1: ['S1', 14, 36], W2: ['S2', -10, 36] },
-      e: { A1: [100, 154], A2: [140, 156], ft1: 30, ft2: 0, W1: ['S1', -10, 36], W2: ['S2', 14, 36] },
+      s: { P: [118, 74], t: -86, A1: [140, 149], A2: [100, 146], ft1: 0, ft2: 30, W1: ['S1', 14, 36], W2: ['S2', -10, 36] },
+      e: { A1: [100, 146], A2: [140, 149], ft1: 30, ft2: 0, W1: ['S1', -10, 36], W2: ['S2', 14, 36] },
       props: [
         { k: 'rect', x: 56, y: 156, w: 136, h: 8 },
         { k: 'line', a: [186, 160], b: [192, 84], w: 5 }, { k: 'line', a: [192, 88], b: [162, 94], w: 3 },
@@ -2243,7 +2275,7 @@ export const EXERCISES = [
     ],
     fig: {
       lag: 0.45,
-      s: { P: [86, 144], t: -68, A1: [126, 148], A2: [124, 150], ft1: -30, ft2: -30, W1: [152, 124] },
+      s: { P: [79, 144], t: -70, A1: [126, 148], A2: [124, 150], ft1: -30, ft2: -30, W1: [152, 124] },
       e: { P: [52, 144], t: -112, A1: [126, 148], A2: [124, 150], W1: ['S1', 26, 25] },
       props: [
         { k: 'line', a: [30, 156], b: [190, 156], w: 5 }, { k: 'pad', a: ['P', -10, 8], b: ['P', 10, 8], w: 6 },
@@ -2448,6 +2480,42 @@ const FOCUS = {
     ],
   },
 };
+// Every combination of pulley height and body position. work: how hard each area works, 1 to 3.
+const SIDE_H = {
+  high: { label: 'High', long: 'High pulley', pri: ['obliques'], sec: ['abs_upper', 'abs_lower'], work: { side: 3, front: 2, back: 1 },
+    cue: 'Pulley above your head, handle held next to your head with the far hand.',
+    fx: 'The cable pulls you up and toward the machine. You curl down and to the side, so the front abs help the side abs. The weight pulls you up instead of pressing down on your spine.' },
+  mid: { label: 'Chest height', long: 'Chest-height pulley', pri: ['obliques'], sec: ['abs_upper', 'lower_back', 'delt_front'], work: { side: 3, front: 1, back: 2 },
+    cue: 'Pulley level with your chest, both hands on the handle, arms almost straight.',
+    fx: 'The cable pulls you around, so this becomes a twist. The side abs on both sides work together to turn you, and the deep back muscles keep your spine steady.' },
+  low: { label: 'Low', long: 'Low pulley', pri: ['obliques', 'lower_back'], sec: ['forearms', 'traps_upper'], work: { side: 3, front: 1, back: 3 },
+    cue: 'Pulley at the bottom, handle in the hand next to the machine, arm straight. The far side of your waist does the work.',
+    fx: 'The cable pulls you down and to the side. The side abs share the work with the muscles beside your spine, and the front abs do little. The weight also presses down on your spine, so start light if your back is sensitive.' },
+};
+const SIDE_B = {
+  kneel: { label: 'Kneeling', sec: ['glute_max'], hips: 2, cue: 'Kneel on a mat with your knees hip-width apart, hips straight and glutes tight.',
+    fx: 'Your legs cannot help, and your glutes hold your hips still. A good middle way between sitting and standing.' },
+  stand: { label: 'Standing', sec: ['glute_med'], hips: 3, cue: 'Stand with your feet a bit wider than your hips and your knees soft.',
+    fx: 'Your whole body has to keep you steady, so the hips work too and the abs usually work harder than sitting. It is also the easiest position to cheat in, by swaying your hips.' },
+  sit: { label: 'Seated', sec: [], hips: 1, cue: 'Sit side-on on a bench with both feet flat on the floor, wider than your hips.',
+    fx: 'The bench holds your hips, so you can think only about your waist. It is the easiest one to learn. Less of the rest of your body has to work.' },
+};
+const sideSetup = (h, b) => {
+  const H = SIDE_H[h], B = SIDE_B[b];
+  return { id: h === 'high' && b === 'kneel' ? '' : `${h}-${b}`, h, b, label: `${H.long}, ${B.label.toLowerCase()}`, pri: H.pri, sec: [...H.sec, ...B.sec], cues: [H.cue, B.cue], fx: [H.fx, B.fx], work: { ...H.work, hips: B.hips },
+    steps: SIDE_STEPS[h], avoid: SIDE_AVOID[h], ...SIDE_FIG(h, b) };
+};
+const SIDE_ALL = Object.keys(SIDE_H).flatMap(h => Object.keys(SIDE_B).map(b => sideSetup(h, b)));
+FOCUS['cable-side-crunch'] = {
+  base: SIDE_ALL[0].label, baseCues: SIDE_ALL[0].cues, options: SIDE_ALL.slice(1),
+  // chosen with two switches instead of one list
+  grid: {
+    first: SIDE_ALL[0],
+    rows: [['h', 'Pulley height', Object.entries(SIDE_H).map(([k, v]) => [k, v.label, v.fx])], ['b', 'Body position', Object.entries(SIDE_B).map(([k, v]) => [k, v.label, v.fx])]],
+    areas: { side: 'Side abs', front: 'Front abs', back: 'Lower back', hips: 'Hips and legs' },
+    note: 'The bars are an estimate from the way the cable pulls; no study we know of compares these nine setups directly. Two studies that point the same way: side abs worked about 28% less seated than standing in a one-arm shoulder press (<a href="https://pubmed.ncbi.nlm.nih.gov/21877146/" target="_blank" rel="noopener">Saeterbakken & Fimland 2012</a>), and the deep muscles beside the spine were most active when bending to the side (<a href="https://pubmed.ncbi.nlm.nih.gov/11415651/" target="_blank" rel="noopener">Andersson et al. 1996</a>).',
+  },
+};
 for (const [id, f] of Object.entries(FOCUS)) EX[id].focus = f;
 
 // Options for the picker: the base setup first (id '').
@@ -2465,7 +2533,7 @@ export function withFocus(ex, fid) {
   if (!v) return ex;
   const fig = { ...ex.fig, s: { ...ex.fig.s, ...(v.s || {}) }, e: { ...(ex.fig.e || {}), ...(v.e || {}) }, props: v.props || ex.fig.props };
   delete fig.bad;
-  const d = { ...ex, id: key, baseId: ex.id, focusId: fid, pri: v.pri, sec: v.sec, fig };
+  const d = { ...ex, id: key, baseId: ex.id, focusId: fid, pri: v.pri, sec: v.sec, steps: v.steps || ex.steps, avoid: v.avoid || ex.avoid, fig };
   derived.set(key, d);
   return d;
 }

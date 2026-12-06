@@ -1,14 +1,14 @@
 import { EXERCISES, EX, MUSCLES, GROUPS, EQUIP, focusList, focusLabel, withFocus } from './data.js';
 import { hlFor } from './figure.js';
 import { bodyMap } from './bodymap.js';
-import { play3D, supported } from './viewer3d.js';
+import { play3D, supported, musclePicture } from './viewer3d.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import { routine, totalMin, MOVE } from './mobility.js';
 import { evaluate, evaluateWeek } from './plancheck.js';
 import './setup.js';
-import { RENDERS, RENDERS_BAD } from './renders.js';
-import './faults.js';
+import { RENDERS, FORM_PICS } from './renders.js';
+import './form.js';
 import { stats, PERIODS } from './stats.js';
 import { workoutTime, fmtRange, REST } from './timing.js';
 import { GOALS, GOAL_IDS, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
@@ -330,10 +330,12 @@ function bestFocus(ex, ms) {
   }
   return best;
 }
+const focusTag = (ex, fid) => focusLabel(ex, fid) + (ex.focus?.grid ? '' : ' focus');
+const focusWord = ex => (ex.focus?.grid ? 'Setup' : 'Focus');
 function card(ex, fid = '') {
   const d = withFocus(ex, fid);
-  const tag = fid ? `<div class="card-tag">${esc(focusLabel(ex, fid))} focus</div>`
-    : ex.focus ? `<div class="card-tag dim">${focusList(ex).length} focus options</div>` : '';
+  const tag = fid ? `<div class="card-tag">${esc(focusTag(ex, fid))}</div>`
+    : ex.focus ? `<div class="card-tag dim">${focusList(ex).length} ${ex.focus.grid ? 'setups' : 'focus options'}</div>` : '';
   return `<a class="card" href="${exHref(ex.id, fid)}"><div class="fig-box">${thumb(d)}</div><div class="card-body">
     <div class="card-title">${ex.name}</div>${tag}<div class="card-sub">${musclesOf(d.pri)}</div>
     <div class="card-eq">${ex.eq.map(e => EQUIP[e]).join(' · ')} · <span class="${tooHard(ex.id) ? 'hard' : ''}">${ex.level}</span></div></div></a>`;
@@ -410,7 +412,22 @@ function historyHTML(ex) {
   return (pts.length > 1 ? `<div class="small muted">${cardio ? 'Minutes per session' : `Top weight per session (${unit()})`}</div>${chartSVG(pts, cardio ? v => `${Math.round(v)}` : undefined)}` : '') +
     `<div class="hist-list">${h.slice(-8).reverse().map(x => `<a class="hist-item" href="#/day/${x.date}"><span class="muted">${fmtDate(x.date)}${ex.focus ? `<br><span class="ftag">${esc(focusLabel(ex, x.focus))}</span>` : ''}</span><span>${x.sets.map(setFmt(ex)).join(', ')}</span></a>`).join('')}</div>`;
 }
+// Options along two lines (pulley height and body position): a switch for each, and what the choice does to the body
+function gridSection(ex, fid) {
+  const G = ex.focus.grid, all = [G.first, ...ex.focus.options], cur = all.find(o => o.id === fid) || G.first;
+  const go = (key, v) => all.find(o => G.rows.every(([k]) => o[k] === (k === key ? v : cur[k]))).id;
+  const words = ['', 'a little', 'medium', 'a lot'];
+  return `<section class="sec"><h2>Choose your setup</h2>
+    ${G.rows.map(([key, name, opts]) => `<div class="gs"><h3>${name}</h3><div class="seg">${opts.map(([v, label]) => `<button class="${v === cur[key] ? 'on' : ''}" aria-pressed="${v === cur[key]}" data-act="focus" data-id="${ex.id}" data-v="${go(key, v)}">${label}</button>`).join('')}</div>
+      <p>${opts.find(([v]) => v === cur[key])[2]}</p></div>`).join('')}
+    <h3 class="cues-h">What works, and how much</h3>
+    <div class="gwork">${Object.entries(G.areas).map(([k, name]) => `<div><span>${name}</span><i class="w${cur.work[k]}" aria-hidden="true"><b></b><b></b><b></b></i><em>${words[cur.work[k]]}</em></div>`).join('')}</div>
+    <h3 class="cues-h">How to set up: ${esc(cur.label)}</h3>
+    <ul class="cues">${cur.cues.map(c => `<li>${c}</li>`).join('')}</ul>
+    <p class="note">${G.note}</p></section>`;
+}
 function focusSection(ex, fid) {
+  if (ex.focus.grid) return gridSection(ex, fid);
   const list = focusList(ex);
   const cur = list.find(o => o.id === fid) || list[0];
   const show = ex.focus.show || 'e';
@@ -432,14 +449,27 @@ function levelNotice(ex, fid) {
     ${alts.length ? `<div class="alt-links">${alts.map(o => `<a href="${exHref(o.ex, o.focus)}">${EX[o.ex].name}${o.focus ? ` (${esc(focusLabel(EX[o.ex], o.focus))})` : ''}</a>`).join('')}</div>` : ''}</div>`;
 }
 // Correct and wrong position next to each other
-function dodontHTML(ex) {
-  const k = r3d(ex), w = ex.fig.bad.from === 's' ? 's' : 'e';
-  if (!k || !RENDERS_BAD.has(k)) return '';
-  const ok = `<img class="r3d" src="${imgSrc(k, w)}" alt="Correct position" loading="lazy">`;
-  const no = `<img class="r3d" src="${imgSrc(k, 'b')}" alt="Wrong: ${esc(ex.fig.bad.txt)}" loading="lazy">`;
-  return `<div class="dodont">
-      <figure class="ok"><div class="fig-box">${ok}</div><figcaption><b>${small(ICON.check, 14)}</b> Do this</figcaption></figure>
-      <figure class="no"><div class="fig-box">${no}</div><figcaption><b>${small(ICON.x, 14)}</b> Avoid: ${esc(ex.fig.bad.txt)}</figcaption></figure></div>`;
+// The right and the wrong way side by side, one pair for each common mistake. A tap makes the pair bigger.
+function dodontHTML(ex, fid = '') {
+  // with several pulley heights, only the mistakes of the chosen one
+  const G = ex.focus?.grid, kind = id => [G.first, ...ex.focus.options].find(o => o.id === (id || ''))?.h;
+  return (ex.form || []).filter(p => FORM_PICS.has(p.file) && (!G || kind(p.setup) === kind(fid))).map(p => {
+    const fig = (way, txt, icon) => `<figure class="${way}"><img src="img/ex/${p.file}-${way}.webp" alt="${way === 'ok' ? 'Right' : 'Wrong'}: ${esc(txt)}" loading="lazy" width="${p.wide ? 900 : 720}" height="${p.wide ? 522 : 900}"><figcaption><b>${small(icon, 15)}</b><span>${esc(txt)}</span></figcaption></figure>`;
+    return `<button class="dodont${p.wide ? ' wide' : ''}" data-act="form-big" aria-label="Make the pictures bigger or smaller">${fig('ok', p.ok, ICON.check)}${fig('no', p.no, ICON.x)}</button>`;
+  }).join('');
+}
+// The muscles on the 3D figure, from the front and from behind; the flat map where 3D isn't available
+const musclePic = (main, help) => `<div class="muspic" data-main="${main.join()}" data-help="${help.join()}"></div>`;
+function drawMuscles() {
+  for (const el of document.querySelectorAll('.muspic:empty')) {
+    const [main, help] = [el.dataset.main, el.dataset.help].map(x => x.split(',').filter(Boolean)), flat = () => { el.classList.add('flat'); el.innerHTML = bodyMap(main, help); };
+    if (!supported()) { flat(); continue; }
+    const c = document.createElement('canvas'), b = el.getBoundingClientRect(), q = Math.min(2, devicePixelRatio || 1) * 1.25;
+    c.width = Math.round(b.width * q); c.height = Math.round(b.height * q);
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Muscles worked, from the front and from behind');
+    el.innerHTML = '<span>Front</span><span>Back</span>'; el.prepend(c);
+    musclePicture(c, main, help).catch(flat);
+  }
 }
 // kcal for this exercise at the user's weight: per rep (or per minute of a hold or of cardio), for the
 // target sets and reps, and for what was logged last time.
@@ -465,7 +495,7 @@ function exerciseView(id, fid = '') {
   const d = withFocus(ex, fid);
   setTop(ex.name, { back: true });
   const last = lastPerf(id, '9999-12-31', ex.focus ? fid : undefined);
-  const dodont = ex.fig.bad ? dodontHTML(ex) : '';
+  const dodont = dodontHTML(ex, fid);
   view.innerHTML = `
     <div class="hero ${is3D(d) ? 'is3d' : ''}"><div class="fig-box" id="anim"></div>
       <div class="hero-ctl">
@@ -476,21 +506,22 @@ function exerciseView(id, fid = '') {
       </div>${r3d(d) ? `<button class="play grow" data-act="hero-grow" aria-label="Make the picture bigger">${ICON.grow}</button>` : ''}</div>
     ${r3d(d) ? camRow() : ''}
     <div class="ex-head"><h1>${ex.name}</h1>
-      <div>${fid ? `<span class="tag lvl">${esc(focusLabel(ex, fid))} focus</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Difficulty: ${ex.level}${db.levels?.[ex.id] ? ' (yours)' : ''}</button><span class="tag">${ex.reps}</span></div></div>
+      <div>${fid ? `<span class="tag lvl">${esc(focusTag(ex, fid))}</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Difficulty: ${ex.level}${db.levels?.[ex.id] ? ' (yours)' : ''}</button><span class="tag">${ex.reps}</span></div></div>
     ${levelNotice(ex, fid)}
     ${ex.focus ? focusSection(ex, fid) : ''}
-    <section class="sec"><h2>Muscles worked</h2>${bodyMap(d.pri, d.sec)}
-      <div class="legend"><div class="small muted">Main target</div>${legendRows(d.pri, 'is-pri')}
+    <section class="sec"><h2>Muscles worked</h2>${musclePic(d.pri, d.sec)}
+      <div class="legend list"><div class="small muted">Main target</div>${legendRows(d.pri, 'is-pri')}
       ${d.sec.length ? `<div class="small muted" style="margin-top:6px">Also works</div>${legendRows(d.sec, 'is-sec')}` : ''}</div></section>
     <section class="sec"><h2>Recommended weight</h2>${recHTML(ex, last)}</section>
     <section class="sec"><h2>${small(ICON.flame, 17)} Energy</h2>${energyHTML(ex, fid, last)}</section>
     ${ex.setup ? `<section class="sec"><h2>${small(ICON.sliders, 17)} How to set up the machine</h2><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}
-    <section class="sec"><h2>How to do it</h2><ol class="steps">${ex.steps.map(s => `<li>${s}</li>`).join('')}</ol></section>
-    <section class="sec"><h2>What to avoid</h2>${dodont}<ul class="avoid">${ex.avoid.map(s => `<li>${s}</li>`).join('')}</ul></section>
+    <section class="sec"><h2>How to do it</h2><ol class="steps">${d.steps.map(s => `<li>${s}</li>`).join('')}</ol></section>
+    <section class="sec"><h2>Right and wrong</h2>${dodont}<h3 class="sub">What to avoid</h3><ul class="avoid">${d.avoid.map(s => `<li>${s}</li>`).join('')}</ul></section>
     <section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>
     <div class="cta"><button class="btn primary" data-act="add-ex" data-id="${id}" data-focus="${fid}">${ICON.plus} Add to a workout</button></div>`;
   document.body.classList.add('has-cta');
   anim = heroAnim($('#anim'), d, heroOpts());
+  drawMuscles();
 }
 
 // ---------- calendar ----------
@@ -592,7 +623,7 @@ function itemHTML(date, it, idx) {
     : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). Goal: ${sg.why}.`
     : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>` : '';
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
-  const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="Focus">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>Focus: ${esc(o.label)}</option>`).join('')}</select>` : '';
+  const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
   return `<div class="item ${n && nDone === n ? 'complete' : ''}" data-idx="${idx}">
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${levelBadge(ex.id)}${focusSel}
@@ -1331,9 +1362,9 @@ function planItemRow(it, i, ctx) {
   const d = withFocus(ex, it.focus);
   const fl = it.focus ? focusLabel(ex, it.focus) : '';
   const edit = ctx === 'plan' || ctx === 'wk';
-  const focusSel = edit && ex.focus ? `<select class="focus-sel" data-pf="focus" aria-label="Focus">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>Focus: ${esc(o.label)}</option>`).join('')}</select>` : '';
+  const focusSel = edit && ex.focus ? `<select class="focus-sel" data-pf="focus" aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
   return `<div class="pi" data-i="${i}"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
-    <div class="t"><b>${ex.name}</b>${levelBadge(ex.id)}${fl && !edit ? `<span class="ftag">${esc(fl)} focus</span>` : ''}
+    <div class="t"><b>${ex.name}</b>${levelBadge(ex.id)}${fl && !edit ? `<span class="ftag">${esc(focusTag(ex, it.focus))}</span>` : ''}
       ${edit ? `${focusSel}<div class="ctl"><label>Sets</label><input data-pf="sets" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}">
         <label>Reps</label><input class="reps" data-pf="reps" value="${esc(it.reps)}"><span class="pkc">${small(ICON.flame, 12)} ≈ ${Math.round(exerciseKcal(it))} kcal</span></div>`
         : `<span class="small muted">${it.sets} × ${esc(it.reps)} · ≈ ${Math.round(exerciseKcal(it))} kcal · ${musclesOf(d.pri)}</span>`}
@@ -1495,7 +1526,7 @@ function statsView() {
     strength = `
     ${S.cardio.sessions ? `<section class="sec"><h2>Cardio in workouts</h2><div class="tiles tiles3">${[['Sessions', S.cardio.sessions], ['Minutes', S.cardio.minutes], [distUnit(), S.cardio.dist ? disp(S.cardio.dist) : '—']].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div></section>` : ''}
     ${groupsTrained.length ? `<section class="sec"><h2>Muscle areas</h2>
-      ${bodyMap(topMuscles, nextMuscles)}
+      ${musclePic(topMuscles, nextMuscles)}
       <div class="legend mus"><span><i class="m1"></i>Most trained</span><span><i class="m2"></i>Also trained</span></div>
       ${bars(groupsTrained.map(g => ({ label: g.name, v: g.sets, text: `${g.sets} sets` })), maxG)}
       ${notTrained.length ? `<p class="note">Not trained in this period: ${notTrained.join(', ')}.</p>` : ''}</section>` : ''}
@@ -1517,6 +1548,7 @@ function statsView() {
     ${strength}
     ${daysHTML}
     ${bodyHTML}`;
+  drawMuscles();
 }
 
 // ---------- profile ----------
@@ -1804,6 +1836,7 @@ const ACT = {
   },
   'cam-view'(b) { anim?.look(Number(b.dataset.v)); document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.toggle('on', x === b)); },
   'cam-zoom'(b) { anim?.zoom(Number(b.dataset.v)); },
+  'form-big'(b) { b.classList.toggle('big'); },
   'anim-show'(b) {
     anim?.show(Number(b.dataset.k));
     setPlayIcon(false);
