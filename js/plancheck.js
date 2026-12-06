@@ -305,7 +305,9 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   const intended = T.days.length;
 
   if (!train.length) {
-    add('info', 'No workouts planned this week.', `Your profile says ${intended} training day${intended === 1 ? '' : 's'} a week.`, planAction);
+    const skipped = days.filter(d => d.missed);
+    if (skipped.length) tip(`Not counted: ${skipped.map(d => `${d.label} (${dayLabel(d.date)})`).join(', ')}`, 'These past workouts have no sets ticked off. If you did one, open that day and tick your sets or tap "Finish workout", and it counts.');
+    add('info', skipped.length ? 'No workouts done or planned this week.' : 'No workouts planned this week.', `Your profile says ${intended} training day${intended === 1 ? '' : 's'} a week.`, planAction);
     return { score: 0, label: 'Nothing planned', sessions: 0, cardio: 0, findings: F };
   }
 
@@ -409,6 +411,8 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
     tip(`${totalCardio} min of cardio this week`, `Not needed to build muscle, and it doesn't hold back growth. For heart health the guideline is ${G.cardio[0]} min a week; walking counts.`, 'concurrent');
   }
 
+  const missed = days.filter(d => d.missed);
+  if (missed.length) tip(`Not counted: ${missed.map(d => `${d.label} (${dayLabel(d.date)})`).join(', ')}`, 'These past workouts have no sets ticked off. If you did one, open that day and tick your sets or tap "Finish workout", and it counts.');
   const acts = days.filter(d => d.act?.any);
   if (acts.length) good(`Also counted: ${acts.map(d => `${d.act.names.join(', ')} (${dayLabel(d.date)})`).join(', ')}.`);
 

@@ -82,6 +82,23 @@ export function planKcal(items, kg = bodyKg()) {
     return s + (ex.rec.cardio ? CARDIO_MET[it.ex] || 5 : LIFT_MET) * kg * (mid(exerciseTime(it)) / 60);
   }, 0);
 }
+// A day's workout as the week check and the planner count it, as plan items ({ex, focus, sets, reps}).
+// Today and later: the whole plan. Past or finished: only what was done, meaning the sets ticked off, or
+// everything if the workout was finished without ticking any. A past workout that wasn't done gives [].
+export function countedItems(date) {
+  const s = db.sessions[date];
+  if (!s?.items?.length) return [];
+  const plan = it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps });
+  if (date >= today() && !s.done) return s.items.map(plan);
+  if (!s.items.some(it => it.sets.some(x => x.done))) return s.done ? s.items.map(plan) : [];
+  return s.items.map(it => {
+    const sets = it.sets.filter(x => x.done), p = { ...plan(it), sets: sets.length };
+    // cardio: the minutes that were logged
+    if (EX[it.ex]?.rec.cardio && sets.length && sets.every(x => Number(x.r))) { p.sets = 1; p.reps = `${sets.reduce((n, x) => n + Number(x.r), 0)} min`; }
+    return p;
+  }).filter(p => p.sets);
+}
+export const missedWorkout = date => date < today() && !!db.sessions[date]?.items?.length && !countedItems(date).length;
 // What was actually done: sets ticked off (all of them if the workout was finished without ticking any)
 export function doneKcal(s, kg = bodyKg()) {
   if (!s?.items?.length) return 0;

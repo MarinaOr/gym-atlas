@@ -12,7 +12,7 @@ import { stats } from './stats.js';
 import { workoutTime, fmtRange, REST } from './timing.js';
 import { GOALS, GOAL_IDS, EMPHASIS, emphasisFor, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria } from './goals.js';
 import { buildWeek } from './weekplan.js';
-import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, planKcal, doneKcal, dayKcal, weekKcal, fmtKcal, bodyKg } from './energy.js';
+import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, planKcal, doneKcal, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, recWeight, bandRec, PER_LABEL,
@@ -931,7 +931,7 @@ const DAY_SHORT = d => parseISO(d).toLocaleDateString(undefined, { weekday: 'sho
 function weekDays(start) {
   return [0, 1, 2, 3, 4, 5, 6].map(n => {
     const date = addDays(start, n), s = getSession(date);
-    return { date, label: s?.name || '', act: dayEffect(date), done: !!s?.done, items: (s?.items || []).map(it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps })) };
+    return { date, label: s?.name || '', act: dayEffect(date), done: !!s?.done, missed: missedWorkout(date), items: countedItems(date) };
   });
 }
 // Suggestions only ever change days from today on that aren't finished.
@@ -964,13 +964,13 @@ function weekSheet(start) {
       body.innerHTML = `<div class="week-nav"><button class="icon-btn" data-s="prev" aria-label="Previous week">${ICON.back}</button>
           <b>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(end, { day: 'numeric', month: 'short' })}</b>
           <button class="icon-btn" data-s="next" aria-label="Next week">${ICON.next}</button></div>
-        <div class="week-strip">${days.map(d => `<div class="${d.items.length || d.act.any ? 'on' : ''} ${d.date < today() || d.done ? 'past' : ''}"><span>${DAY_SHORT(d.date)}</span><b>${[d.items.length && esc(d.label), ...d.act.names.map(esc)].filter(Boolean).join(' + ') || 'Rest'}</b></div>`).join('')}</div>
+        <div class="week-strip">${days.map(d => `<div class="${d.items.length || d.act.any ? 'on' : ''} ${d.date < today() || d.done ? 'past' : ''}"><span>${DAY_SHORT(d.date)}</span><b>${[d.items.length && esc(d.label), ...d.act.names.map(esc)].filter(Boolean).join(' + ') || (d.missed ? 'Not done' : 'Rest')}</b></div>`).join('')}</div>
         ${scoreHTML(r, `Goal: ${GOALS[T.goal].label}${db.profile.goal ? '' : ' (not set)'} · ${r.sessions} active day${r.sessions === 1 ? '' : 's'}`)}
         ${weekKcalHTML(start, T)}
         ${db.profile.goal ? '' : `<p class="note"><a href="#/me" data-s="close" style="color:var(--accent)">Set your goal and training days in the profile</a> to judge the week against them. Until then it uses general-fitness targets.</p>`}
         ${criteriaHTML(T)}
         ${findingsHTML(r.findings)}
-        <p class="note">Suggestions only change days from today on that aren't finished. Past workouts stay as they are.</p>
+        <p class="note">Suggestions only change days from today on that aren't finished. Past workouts stay as they are, and count only for the sets you did.</p>
         <a class="btn block" href="#/week/${start}" data-s="close">${small(ICON.spark)} Plan this week for my goal</a>`;
     };
     body.addEventListener('click', e => {
@@ -1007,10 +1007,10 @@ const wkTargets = () => { const T = targetsFor(db.profile); return WK.days ? { .
 function weekPlans(start) {
   const T = wkTargets();
   const equip = !WK.equip || WK.equip.length === ALL_EQ.length ? null : WK.equip;
-  const key = JSON.stringify([start, WK.seed, equip, WK.restCardio, db.profile, T.days]);
+  const key = JSON.stringify([start, WK.seed, equip, WK.restCardio, db.profile, T.days, today(), [0, 1, 2, 3, 4, 5, 6].map(n => countedItems(addDays(start, n)))]);
   if (WK.key !== key) {
     const base = { T, equip, seed: WK.seed, maxLevel: userLevel(), addDays, restCardio: WK.restCardio };
-    const items = d => { const x = getSession(d); return x && x.items.length ? x.items.map(it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps })) : null; };
+    const items = d => { const x = countedItems(d); return x.length ? x : null; };
     WK.plan = buildWeek({ ...base, start, today: today(), existing: items, extra: dayEffect });
     // the same week with nothing planned yet: used for the weeks after this one
     WK.template = buildWeek({ ...base, start, today: start, existing: () => null });
@@ -1046,7 +1046,7 @@ function weekPlanView(startArg) {
           <button class="btn sm ghost danger" data-act="wk-skip">Skip this day</button></div></div>`;
     }
     if (x?.skipped) return `<div class="wk-day rest" data-wkd="${d.date}"><b>${DAY_LONG(d.date)}</b><span class="small muted">Skipped · <button class="link" data-act="wk-restore">Restore ${esc(x.name)}</button></span></div>`;
-    if (cur && cur.items.length) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">${cur.done ? 'Done' : 'Already planned'}</span></div><div class="small muted">${esc(cur.name)} · kept as it is</div>${acts}</div>`;
+    if (cur && cur.items.length) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">${cur.done ? 'Done' : d.missed ? 'Not done' : d.date < t ? 'Past' : 'Already planned'}</span></div><div class="small muted">${esc(cur.name)} · ${d.missed ? 'not counted' : 'kept as it is'}</div>${acts}</div>`;
     if (acts) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">Activity</span></div>${acts}</div>`;
     if (x?.keep) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">Past</span></div><div class="small muted">${esc(x.name)} day · already over</div></div>`;
     return `<div class="wk-day rest"><b>${DAY_LONG(d.date)}</b><span class="small muted">Rest</span></div>`;
