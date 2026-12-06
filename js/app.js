@@ -9,7 +9,7 @@ import { evaluate, evaluateWeek } from './plancheck.js';
 import './setup.js';
 import { RENDERS, RENDERS_BAD } from './renders.js';
 import './faults.js';
-import { stats } from './stats.js';
+import { stats, PERIODS } from './stats.js';
 import { workoutTime, fmtRange, REST } from './timing.js';
 import { GOALS, GOAL_IDS, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
 import { buildWeek, shapeFor, orderFor } from './weekplan.js';
@@ -652,8 +652,8 @@ function daySummary(date) {
   const t = workoutTime(s.items), n = setsOf(s), d = setsDone(s);
   const done = doneKcal(s), all = planKcal(s.items);
   return `<div class="day-sum">
-      <div class="ds"><span>${small(ICON.clock, 15)} Time</span><b>${fmtRange(t.lo, t.hi)}</b></div>
-      <div class="ds"><span>${small(ICON.flame, 15)} Energy</span><b>${done ? `≈ ${Math.round(done)}<small> / ${Math.round(all)} kcal</small>` : `≈ ${fmtKcal(all)}`}</b></div>
+      <div class="ds"><span>${small(ICON.clock, 15)} Time</span><b>${fmtRange(t.lo, t.hi).split(' – ').map(x => `<span class="nw">${x}</span>`).join(' <span class="nw">–</span> ')}</b></div>
+      <div class="ds"><span>${small(ICON.flame, 15)} Energy</span><b>${done ? `<span class="nw">≈ ${Math.round(done)}</span> <small class="nw">/ ${Math.round(all)} kcal</small>` : `<span class="nw">≈ ${Math.round(all / 10) * 10}</span> <small class="nw">kcal</small>`}</b></div>
       <div class="ds"><span>${small(ICON.check, 15)} Sets</span><b>${d}<small> / ${n}</small></b></div>
       <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${d}" aria-label="Sets done"><span style="width:${n ? (d / n) * 100 : 0}%"></span></div>
       <button class="link-btn ds-more" data-act="kcal-info">How these are estimated ${small(ICON.info, 14)}</button></div>`;
@@ -1437,74 +1437,90 @@ function genView() {
 const genChanged = () => { GEN.items = null; GEN.name = ''; keepScroll(genView); };
 
 // ---------- stats dashboard ----------
-let STATS_DAYS = 28;
 const bars = (rows, max, cls = '') => rows.map(r => `<div class="bar-row ${cls}"><span class="bar-l">${r.label}</span>
   <span class="bar-t"><span style="width:${max ? Math.max(2, (r.v / max) * 100) : 0}%"></span></span><span class="bar-v">${r.text ?? r.v}</span></div>`).join('');
+const kShort = k => (k >= 1000 ? `${(k / 1000).toFixed(k >= 10000 ? 0 : 1)}k` : String(Math.round(k / 10) * 10));
+const hmin = m => { m = Math.round(m); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}` : ''}`; };
+const BUCKET_WORD = { day: 'day', week: 'week', month: 'month', year: 'year' };
+// Stacked bars per day/week/month: workouts (red) and other activities (blue)
+function stackBars(S, wKey, aKey, fmt) {
+  const B = S.buckets, max = Math.max(1, ...B.map(b => b[wKey] + b[aKey])), thin = B.length > 12;
+  return `<div class="sbars" style="grid-template-columns:repeat(${B.length},minmax(0,1fr))">${B.map((b, i) => {
+    const v = b[wKey] + b[aKey];
+    const tip = `${b.start === b.end ? fmtDate(b.start) : `${fmtDate(b.start, { day: 'numeric', month: 'short' })} – ${fmtDate(b.end, { day: 'numeric', month: 'short' })}`}: ${fmt(b[wKey])} workouts, ${fmt(b[aKey])} other`;
+    return `<div class="sb ${b.now ? 'now' : ''} ${b.future ? 'future' : ''}" title="${esc(tip)}"><div class="tr">
+        <b>${v ? fmt(v) : ''}</b><span class="col" style="height:${v ? Math.max(3, (v / max) * 82) : 0}%">${b[aKey] ? `<i class="o" style="flex:${b[aKey]}"></i>` : ''}${b[wKey] ? `<i class="w" style="flex:${b[wKey]}"></i>` : ''}</span></div>
+      <small>${thin && i % 2 && !b.now ? '' : b.label}</small></div>`;
+  }).join('')}</div>`;
+}
+const legend = (S, both = S.activities > 0) => both ? `<div class="legend"><span><i class="w"></i>Workouts</span><span><i class="o"></i>Other activities</span></div>` : '';
 function statsView() {
   setTop('Progress');
-  const S = stats(STATS_DAYS);
-  const periods = [[28, '4 weeks'], [91, '3 months'], [365, 'Year'], [0, 'All time']];
-  const head = `<div class="chips wrap" style="margin-bottom:10px">${periods.map(([d, l]) => `<button class="chip ${(STATS_DAYS || 0) === d ? 'on' : ''}" data-act="stats-period" data-v="${d}">${l}</button>`).join('')}</div>`;
-  const from = STATS_DAYS ? addDays(today(), -STATS_DAYS + 1) : '0000-00-00';
-  const acts = Object.entries(db.activities || {}).filter(([d]) => d >= from && d <= today()).flatMap(([, l]) => l);
-  const byName = {};
-  for (const a of acts) { const k = byName[activityName(a)] = byName[activityName(a)] || { label: `${kindOf(a).emoji} ${esc(activityName(a))}`, n: 0, v: 0, kcal: 0 }; k.n++; k.v += a.min; k.kcal += activityKcal(a); }
-  const actRows = Object.values(byName).sort((a, b) => b.v - a.v).slice(0, 8).map(x => ({ ...x, text: `${x.n}× · ${x.v} min` }));
-  const kw = S.perWeek.map(w => ({ week: w.week, k: weekKcal(w.week).done })), maxK = Math.max(1, ...kw.map(w => w.k));
-  const energy = `${kw.some(w => w.k) ? `<section class="sec"><h2>Estimated kcal per week</h2>
-      <div class="week-bars kc">${kw.map((w, i) => `<div class="wb ${i === kw.length - 1 ? 'now' : ''}"><span style="height:${(w.k / maxK) * 100}%"></span><b>${w.k ? (w.k >= 1000 ? (w.k / 1000).toFixed(1) + 'k' : Math.round(w.k / 10) * 10) : ''}</b><i>${parseISO(w.week).getDate()}/${parseISO(w.week).getMonth() + 1}</i></div>`).join('')}</div>
-      <div class="small muted" style="margin-top:6px">Workouts and other activities, last 12 weeks. <button class="link" data-act="kcal-info">How?</button></div></section>` : ''}
-    ${actRows.length ? `<section class="sec"><h2>Other activities</h2>${bars(actRows, Math.max(...actRows.map(x => x.v)), 'wide')}</section>` : ''}`;
-  if (!S.workouts && acts.length) { view.innerHTML = head + energy; return; }
-  if (!S.workouts) {
-    view.innerHTML = head + `<div class="empty">${ICON.spark}<p>No finished workouts in this period yet.<br>Tick off your sets during a workout and your statistics appear here.</p><a class="btn primary" href="#/day/${today()}">Go to today's workout</a></div>`;
+  const period = PERIODS.some(x => x.id === db.profile.statsPeriod) ? db.profile.statsPeriod : '4w';
+  const S = stats(period);
+  const fd = (d, y) => fmtDate(d, { day: 'numeric', month: 'short', ...(y ? { year: 'numeric' } : {}) });
+  const rangeTxt = period === 'week' ? `${fd(S.from)} – ${fd(addDays(S.from, 6), true)}` : `${fd(S.from, S.from.slice(0, 4) !== S.to.slice(0, 4))} – today`;
+  const head = `<div class="pseg" role="radiogroup" aria-label="Period">${PERIODS.map(x => `<button role="radio" aria-checked="${x.id === period}" class="${x.id === period ? 'on' : ''}" data-act="stats-period" data-v="${x.id}" aria-label="${x.label}" title="${x.label}">${x.short}</button>`).join('')}</div>
+    <div class="small muted range-txt"><b>${PERIODS.find(x => x.id === period).label}</b> · ${rangeTxt}</div>`;
+  if (!S.sessions) {
+    view.innerHTML = head + `<div class="empty">${ICON.spark}<p>Nothing logged in this period yet.<br>Tick off your sets during a workout, or log another activity on a day, and your statistics appear here.</p><a class="btn primary" href="#/day/${today()}">Go to today's workout</a></div>`;
     return;
   }
-  const big = n => (n >= 10000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
+  const W = BUCKET_WORD[S.unit], A = S.avg;
+  const tile = (k, v, sub = '') => `<div class="tile"><span>${k}</span><b>${v}</b>${sub ? `<em>${sub}</em>` : ''}</div>`;
   const tiles = [
-    ['Workouts', S.workouts], ['Per week', S.perWeekAvg.toFixed(1)], ['Week streak', `${S.streak} ${small(ICON.flame, 17)}`],
-    ['Sets', S.sets], ['Reps', big(S.reps)], [`${unit()} lifted`, big(unit() === 'lb' ? S.volume * 2.20462 : S.volume)],
+    tile('Sessions', S.sessions, A ? `≈ ${A.sessions.toFixed(1)} a week` : S.activities ? `${S.workouts} gym · ${S.activities} other` : 'workouts'),
+    tile('Active days', S.activeDays, `of ${S.days} day${S.days === 1 ? '' : 's'}`),
+    tile('Week streak', `${S.streak} ${small(ICON.flame, 17)}`, S.streak === 1 ? 'week' : 'weeks in a row'),
+    tile('kcal burned', `≈ ${kShort(S.kcal.total)}`, A ? `≈ ${kShort(A.kcal)} a week` : `≈ ${kShort(S.kcal.total / S.sessions)} a session`),
+    tile('Time active', hmin(S.minutes.total), A ? `≈ ${hmin(A.min)} a week` : `≈ ${hmin(S.minutes.total / S.sessions)} a session`),
+    tile('Sets', S.sets, S.volume ? `${kShort(unit() === 'lb' ? S.volume * 2.20462 : S.volume)} ${unit()} lifted` : 'strength'),
   ];
-  const maxWeek = Math.max(1, ...S.perWeek.map(w => w.n));
-  const groupsTrained = S.groups.filter(g => g.sets > 0);
-  const maxG = Math.max(1, ...groupsTrained.map(g => g.sets));
-  const topMuscles = S.muscles.slice(0, 4).map(x => x.m), nextMuscles = S.muscles.slice(4, 10).map(x => x.m);
-  const notTrained = S.groups.filter(g => !g.sets).map(g => g.name);
-  const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const maxD = Math.max(1, ...S.weekday);
-  const b = latestBody(), first = db.body?.length ? db.body.find(x => x.date >= addDays(today(), -(STATS_DAYS || 9999))) : null;
-  view.innerHTML = head + `
-    <div class="tiles tiles3">${tiles.map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
-
-    ${S.cardio.sessions ? `<section class="sec"><h2>Cardio</h2><div class="tiles tiles3">${[['Sessions', S.cardio.sessions], ['Minutes', S.cardio.minutes], [distUnit(), S.cardio.dist ? disp(S.cardio.dist) : '—']].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div></section>` : ''}
-    <section class="sec"><h2>Workouts per week</h2>
-      <div class="week-bars">${S.perWeek.map((w, i) => `<div class="wb ${i === S.perWeek.length - 1 ? 'now' : ''}"><span style="height:${(w.n / maxWeek) * 100}%"></span><b>${w.n || ''}</b><i>${parseISO(w.week).getDate()}/${parseISO(w.week).getMonth() + 1}</i></div>`).join('')}</div>
-      <div class="small muted" style="margin-top:6px">Last 12 weeks (week starting date).</div></section>
-    ${energy}
-
-    <section class="sec"><h2>Muscle areas</h2>
+  const avgNote = A ? ` Averages count from ${A.weeks * 7 < S.days ? 'your first session' : 'the start of the period'}${A.weeks < 4 ? `, ${A.weeks.toFixed(1)} weeks so far` : ''}.` : '';
+  const sessionsHTML = `<section class="sec"><h2>Sessions per ${W}</h2>${legend(S)}
+      ${stackBars(S, 'workouts', 'activities', n => String(n))}
+      <div class="small muted chart-note">Workouts${S.activities ? ` (${S.workouts}) and other activities (${S.activities})` : ''}${S.unit === 'week' ? ', by week starting' : ''}.${A ? ` Average ≈ ${A.sessions.toFixed(1)} sessions a week.` : ''}</div></section>`;
+  const energyHTML = `<section class="sec"><h2>kcal burned per ${W}</h2>${legend(S, S.kcal.activities > 0)}
+      ${stackBars(S, 'kcalW', 'kcalA', kShort)}
+      <div class="small muted chart-note">≈ ${fmtKcal(S.kcal.workouts)} in workouts${S.kcal.activities ? ` and ${fmtKcal(S.kcal.activities)} in other activities` : ''}.${A ? ` Average ≈ ${fmtKcal(A.kcal)} a week.` : ''}${avgNote} <button class="link" data-act="kcal-info">How is this estimated?</button></div></section>`;
+  const actRows = S.otherActivities.slice(0, 8).map(x => ({ label: `${kindOf(x.a).emoji} ${esc(activityName(x.a))}`, v: x.min, text: `${x.n}× · ${hmin(x.min)} · ≈ ${kShort(x.kcal)} kcal` }));
+  const actHTML = actRows.length ? `<section class="sec"><h2>Other activities</h2>${bars(actRows, Math.max(...actRows.map(x => x.v)), 'wide')}</section>` : '';
+  const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], maxD = Math.max(1, ...S.weekday);
+  const daysHTML = period === 'week' ? '' : `<section class="sec"><h2>Active days by weekday</h2>
+      <div class="week-bars dow">${S.weekday.map((n, i) => `<div class="wb"><span style="height:${(n / maxD) * 100}%"></span><b>${n || ''}</b><i>${DOW[i]}</i></div>`).join('')}</div></section>`;
+  const b = latestBody(), first = db.body?.length ? db.body.find(x => x.date >= S.from) : null;
+  const bodyHTML = b ? `<section class="sec"><h2>Body</h2><div class="tiles">${[['Weight', fmtW(b.weight)], ['Body fat', b.fat != null ? b.fat + '%' : '—'], ['Lean mass', leanMass(b) ? fmtW(leanMass(b)) : '—'], ['In period', first && first !== b ? `${b.weight - first.weight > 0 ? '+' : ''}${disp(b.weight - first.weight)} ${unit()}` : '—']].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
+      <a class="btn sm" style="margin-top:10px" href="#/me">Body composition details</a></section>` : '';
+  let strength = '';
+  if (S.workouts) {
+    const groupsTrained = S.groups.filter(g => g.sets > 0), maxG = Math.max(1, ...groupsTrained.map(g => g.sets));
+    const topMuscles = S.muscles.slice(0, 4).map(x => x.m), nextMuscles = S.muscles.slice(4, 10).map(x => x.m);
+    const notTrained = S.groups.filter(g => !g.sets).map(g => g.name);
+    strength = `
+    ${S.cardio.sessions ? `<section class="sec"><h2>Cardio in workouts</h2><div class="tiles tiles3">${[['Sessions', S.cardio.sessions], ['Minutes', S.cardio.minutes], [distUnit(), S.cardio.dist ? disp(S.cardio.dist) : '—']].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div></section>` : ''}
+    ${groupsTrained.length ? `<section class="sec"><h2>Muscle areas</h2>
       ${bodyMap(topMuscles, nextMuscles)}
-      <div class="small muted" style="margin:6px 0 10px;text-align:center">Orange = most trained · light = also trained</div>
+      <div class="legend mus"><span><i class="m1"></i>Most trained</span><span><i class="m2"></i>Also trained</span></div>
       ${bars(groupsTrained.map(g => ({ label: g.name, v: g.sets, text: `${g.sets} sets` })), maxG)}
-      ${notTrained.length ? `<p class="note">Not trained in this period: ${notTrained.join(', ')}.</p>` : ''}</section>
-
+      ${notTrained.length ? `<p class="note">Not trained in this period: ${notTrained.join(', ')}.</p>` : ''}</section>` : ''}
     <section class="sec"><h2>Progression</h2>
       ${S.progress.length ? S.progress.slice(0, 8).map(p => `<a class="prog" href="#/ex/${p.id}">
           <div class="prog-t"><b>${EX[p.id].name}</b><span>${fmtW(p.first)} → ${fmtW(p.last)} · best estimated 1-rep max ${fmtW(p.best)}</span></div>
           <div class="prog-spark">${chartSVG(p.points.map(x => ({ y: x.top })), () => '')}</div>
           <span class="prog-ch ${p.change > 0 ? 'up' : p.change < 0 ? 'down' : ''}">${p.change > 0 ? '+' : ''}${Math.round(p.change * 100)}%</span></a>`).join('')
-        : '<p class="small muted" style="margin:0">Log the same exercise on two or more days to see your progress.</p>'}</section>
-
+        : `<p class="small muted" style="margin:0">Log the same exercise on two or more days${period === 'week' ? ' (or pick a longer period)' : ''} to see your progress.</p>`}</section>
     ${S.prs.length ? `<section class="sec"><h2>Personal records 🏆</h2>${S.prs.slice(0, 6).map(r => `<div class="hist-item"><span><b>${EX[r.id].name}</b><br><span class="muted small">${fmtDate(r.date)}</span></span><span>${fmtW(r.kg)} <span class="muted small">(was ${fmtW(r.prev)})</span></span></div>`).join('')}</section>` : ''}
-
-    <section class="sec"><h2>Most-used exercises</h2>
-      ${bars(S.exercises.slice(0, 8).map(x => ({ label: EX[x.id].name, v: x.sets, text: `${x.sessions}× · ${x.sets} sets` })), Math.max(1, ...S.exercises.map(x => x.sets)), 'wide')}</section>
-
-    <section class="sec"><h2>Training days</h2>
-      <div class="week-bars dow">${S.weekday.map((n, i) => `<div class="wb"><span style="height:${(n / maxD) * 100}%"></span><b>${n || ''}</b><i>${DOW[i]}</i></div>`).join('')}</div></section>
-
-    ${b ? `<section class="sec"><h2>Body</h2><div class="tiles">${[['Weight', fmtW(b.weight)], ['Body fat', b.fat != null ? b.fat + '%' : '—'], ['Lean mass', leanMass(b) ? fmtW(leanMass(b)) : '—'], ['Since', first && first !== b ? `${b.weight - first.weight > 0 ? '+' : ''}${disp(b.weight - first.weight)} ${unit()}` : '—']].map(([k, v]) => `<div class="tile"><span>${k}</span><b>${v}</b></div>`).join('')}</div>
-      <a class="btn sm" style="margin-top:10px" href="#/me">Body composition details</a></section>` : ''}`;
+    ${S.exercises.length ? `<section class="sec"><h2>Most-used exercises</h2>
+      ${bars(S.exercises.slice(0, 8).map(x => ({ label: EX[x.id].name, v: x.sets, text: `${x.sessions}× · ${x.sets} sets` })), Math.max(1, ...S.exercises.map(x => x.sets)), 'wide')}</section>` : ''}`;
+  }
+  view.innerHTML = head + `
+    <div class="tiles tiles3 stat-tiles">${tiles.join('')}</div>
+    ${sessionsHTML}
+    ${energyHTML}
+    ${actHTML}
+    ${strength}
+    ${daysHTML}
+    ${bodyHTML}`;
 }
 
 // ---------- profile ----------
@@ -1969,7 +1985,7 @@ const ACT = {
       });
     });
   },
-  'stats-period'(b) { STATS_DAYS = Number(b.dataset.v) || null; statsView(); },
+  'stats-period'(b) { db.profile.statsPeriod = b.dataset.v; save(); statsView(); },
   'toggle-sets'(b) {
     const idx = curItem(b), key = `${curDate}|${idx}`;
     OPEN_SETS.has(key) ? OPEN_SETS.delete(key) : OPEN_SETS.add(key);

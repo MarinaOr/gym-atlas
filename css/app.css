@@ -666,11 +666,12 @@ body { -webkit-font-smoothing: antialiased; }
 
 /* workout day */
 .day-head .t b { font-size: 16px; }
-.day-sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; }
+.day-sum { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.25fr) minmax(0, .75fr); gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 12px; margin-bottom: 12px; }
 .ds { display: grid; gap: 2px; min-width: 0; }
-.ds span { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--dim); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
-.ds span svg { color: var(--accent); }
-.ds b { font-size: 17px; white-space: nowrap; }
+.ds > span { display: flex; align-items: center; gap: 4px; font-size: 11.5px; color: var(--dim); font-weight: 650; text-transform: uppercase; letter-spacing: .04em; }
+.ds > span svg { color: var(--accent); }
+.ds b { font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+.ds b .nw { white-space: nowrap; }
 .ds b small { font-size: 12px; color: var(--muted); font-weight: 600; }
 .day-sum .progress { grid-column: 1 / -1; margin-top: 2px; }
 .day-sum .ds-more { grid-column: 1 / -1; justify-self: start; font-size: 12.5px; color: var(--muted); }
@@ -728,6 +729,34 @@ body { -webkit-font-smoothing: antialiased; }
 .cal .d .w { color: var(--accent2); }
 .toast a { color: color-mix(in srgb, var(--accent) 60%, #fff); }
 :root[data-theme="light"] .toast a { color: #ffb3b6; }
+
+/* Progress: period picker, tiles with a second line, stacked bars */
+.pseg { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+.pseg button { padding: 8px 4px; border-radius: 9px; font-weight: 650; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.pseg button.on { background: var(--brand); color: var(--on-brand); }
+.range-txt { margin: 8px 2px 12px; }
+.range-txt b { color: var(--text); font-weight: 650; }
+.stat-tiles .tile { display: grid; gap: 1px; align-content: start; padding: 10px 6px; }
+.tile em { font-style: normal; font-size: 11px; color: var(--muted); line-height: 1.3; }
+.sbars { display: grid; gap: 4px; height: 140px; }
+.sb { display: grid; grid-template-rows: 1fr auto; min-width: 0; text-align: center; gap: 3px; }
+.sb .tr { display: flex; flex-direction: column; justify-content: flex-end; align-items: stretch; min-height: 0; }
+.sb .tr b { font-size: 10.5px; line-height: 1.3; color: var(--text); white-space: nowrap; overflow: visible; }
+.sb .col { display: flex; flex-direction: column; border-radius: 5px 5px 2px 2px; overflow: hidden; }
+.sb .col i { display: block; min-height: 2px; }
+.sb .col .w, .legend i.w { background: var(--accent); }
+.sb .col .o, .legend i.o { background: var(--info); }
+.sb:not(.now) .col { opacity: .72; }
+.sb.future .tr { background: repeating-linear-gradient(0deg, transparent 0 6px, color-mix(in srgb, var(--line) 50%, transparent) 6px 7px); border-radius: 5px; }
+.sb small { font-size: 9.5px; color: var(--dim); white-space: nowrap; min-height: 12px; }
+.sb.now small { color: var(--text); font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--muted); margin: -2px 0 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.legend.mus { justify-content: center; margin: 8px 0 12px; }
+.legend i.m1 { background: var(--mus-pri); }
+.legend i.m2 { background: var(--mus-sec); }
+.chart-note { margin-top: 8px; line-height: 1.45; }
 
 /* ---------- 3D viewer ---------- */
 .hero .fig-box, .rt-card .fig-box { position: relative; background: #17181c; }
