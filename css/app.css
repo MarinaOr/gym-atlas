@@ -541,3 +541,14 @@ button.link { color: var(--accent); font: inherit; text-decoration: underline; p
 .down-sug, .down-sug b { color: #ffb84a; }
 .opt .lv-kg { font-size: 17px; white-space: nowrap; }
 .setup-link + .setup-link { margin-left: 6px; }
+
+/* goal per area (profile) */
+.areas { margin-top: 10px; }
+.area-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; padding: 9px 0; border-top: 1px solid var(--line); }
+.area-row:first-child { border-top: 0; }
+.area-t { display: flex; flex-direction: column; min-width: 0; flex: 1 1 120px; }
+.area-t b { font-size: 14.5px; }
+.area-t span { font-size: 12.5px; color: var(--muted); }
+.area-row.grow .area-t b { color: var(--accent); }
+.area-row .seg button { padding: 6px 10px; font-size: 12.5px; }
+.area-row.grow .seg button.on { color: var(--accent); }
