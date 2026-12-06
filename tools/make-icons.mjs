@@ -27,7 +27,7 @@ const rr = (x, y, x0, y0, x1, y1, r) => {
   const cx = Math.max(x0 + r, Math.min(x, x1 - r)), cy = Math.max(y0 + r, Math.min(y, y1 - r));
   return (x - cx) ** 2 + (y - cy) ** 2 <= r * r && x >= x0 && x <= x1 && y >= y0 && y <= y1;
 };
-const BG = [14, 16, 20], ACC = [255, 106, 61], BAR = [201, 209, 223];
+const BG = [156, 26, 33], ACC = [255, 255, 255], BAR = [246, 196, 199];   // dark red brand, white dumbbell
 function colorAt(x, y, maskable) {
   // shapes in unit square, top-most first
   const k = maskable ? 0.8 : 1, X = 0.5 + (x - 0.5) / k, Y = 0.5 + (y - 0.5) / k;
