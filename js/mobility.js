@@ -75,7 +75,7 @@ export const MOVES = [
     steps: ['Face a wall or rack and hold it with both hands.', 'Swing one leg across in front of you, then out to the side.', 'Keep your hips facing forward, then switch legs.'],
     fig: {
       v: 'front',
-      s: { P: [112, 80], t: -90, A1: [104, 158], A2: [100, 150], W1: [80, 60], W2: [144, 60], ft2: 120 },
+      s: { P: [112, 80], t: -90, A1: [104, 158], A2: [100, 150], W1: ['P1', -8, -6], W2: ['P2', 8, -6], ft2: 120 },
       e: { A2: [166, 136], ft2: 60 },
     },
   },
@@ -168,7 +168,7 @@ export const MOVES = [
     pri: ['chest_mid', 'delt_front'], sec_m: ['biceps', 'chest_upper'],
     steps: ['Place your forearm or hand on a door frame or rack at shoulder height.', 'Step forward with the same-side foot and turn your chest away.', 'Keep your shoulder down, away from your ear.'],
     fig: {
-      s: { P: [108, 80], t: -90, A1: [124, 158], A2: [100, 158], W1: ['S', -50, -2] },
+      s: { P: [108, 80], t: -90, A1: [124, 158], A2: [100, 158], W1: ['S', -50, -2], W2: ['S', 3, 53] },
       e: { P: [112, 81], t: -84, W1: ['S', -50, 4] },
       props: [{ k: 'rect', x: 50, y: 0, w: 10, h: 164, rx: 0, c: 'p2' }],
     },

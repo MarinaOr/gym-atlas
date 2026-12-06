@@ -2,7 +2,7 @@
 
 An installable Android web app (PWA) for the gym:
 
-- **101 exercises** (including machines like pec deck, reverse pec deck, machine row, shoulder press, hip thrust and kickback machines, and bar work: pull-ups, chin-ups, negatives, scapular pull-ups, dead hang, hanging knee/leg/oblique raises and toes-to-bar, and cardio: treadmill, bike, elliptical, rowing machine, stair climber, jump rope) with 3D images of the start and end position (switch to the animated drawing on any exercise page), front/back muscle maps, step-by-step form cues and a "what to avoid" list with a correct-vs-wrong picture side by side for every exercise.
+- **101 exercises** (including machines like pec deck, reverse pec deck, machine row, shoulder press, hip thrust and kickback machines, and bar work: pull-ups, chin-ups, negatives, scapular pull-ups, dead hang, hanging knee/leg/oblique raises and toes-to-bar, and cardio: treadmill, bike, elliptical, rowing machine, stair climber, jump rope) with a moving 3D figure that shows the whole movement: turn it, zoom in on the target muscles, hands or feet, slow it down, or move through it with a slider (or switch to the drawing), front/back muscle maps, step-by-step form cues and a "what to avoid" list with a correct-vs-wrong picture side by side for every exercise.
 - **Browse by muscle group → specific muscle** (e.g. Glutes → upper/side glute vs lower/main glute) or **by equipment** (barbell, dumbbells, machine, cable, floor, bench, band…).
 - **Focus options** for 12 exercises (e.g. Bulgarian split squat: glutes vs quads, cable crossover: upper/mid/lower chest, dips: chest vs triceps). Each option has its own illustrated position, muscle map and setup cues, and is remembered in plans, workouts and history.
 - **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex, experience and the difficulty of the exercise, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
@@ -56,17 +56,17 @@ Everything lives in `js/data.js`:
 
 A `fig` describes two poses (`s` start, `e` end). Each pose gives the pelvis position `P`, torso angle `t` (−90 = upright, 180 = lying on the back), and where the hands (`W1`) and ankles (`A1`) or toes (`T1`) should be. Arms and legs are solved automatically, so the animation keeps limb lengths constant. `bad` adds the "don't do this" picture.
 
-## 3D images
+## 3D figure
 
-The 3D images are rendered in Blender 5 (free) with the MPFB add-on, from the same poses as the drawings:
+Exercise pages and the warm-up and stretching pages play the whole movement with a small WebGL viewer (no libraries). The figure can be turned and zoomed, and the poses come from the same data as the drawings:
 
-```
-node tools/export-poses.mjs
-blender -b --gpu-backend opengl -P tools/blender/render.py -- [exercise ids, comma separated] --out img/ex
-node tools/list-renders.mjs
-```
+- `js/data.js` / `js/mobility.js`: the start and end pose as a flat drawing.
+- `js/detail3d.js`: what a drawing can't show: grip width, hand position, elbow flare, stance, pedals, extra equipment.
+- `js/body3d.js`: turns both into a 3D pose for any moment. `js/viewer3d.js` draws it.
 
-Leave out the ids to render everything (about 25 minutes). An exercise without images falls back to the drawing.
+After changing a pose, remake the still pictures (thumbnails, right and wrong positions, and the fallback for phones without WebGL 2): run `node tools/serve.mjs`, open http://localhost:5391/tools/stills.html, press the button, then run `node tools/list-renders.mjs` and raise the IMAGES version in `sw.js`.
+
+The body (`img/body.bin`, `js/body-rig.js`) is the MakeHuman base mesh (CC0), exported from Blender with the MPFB add-on by `tools/blender/export_model.py`. Poses were compared with the start and end photos of the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) for the 90 exercises with a similar photo there.
 
 ## Where the week check comes from
 
@@ -103,6 +103,8 @@ Sets are counted the way the volume studies count them: fully for the main muscl
 | `js/faults.js` | The common mistake shown for each exercise |
 | `js/scale.js` | Smart-scale CSV and screenshot import |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and install metadata |
-| `img/ex/`, `js/renders.js` | 3D images (start and end of every exercise and focus option) and the list of which exist |
+| `js/viewer3d.js`, `js/body3d.js`, `js/detail3d.js` | 3D viewer, poser and per-exercise 3D details (see "3D figure") |
+| `img/body.bin`, `js/body-rig.js` | The 3D body and its skeleton |
+| `img/ex/`, `js/renders.js` | Still 3D pictures and the list of which exist |
 | `tools/` | Dev server, icon generator, illustration gallery |
-| `tools/blender/`, `tools/export-poses.mjs`, `tools/list-renders.mjs` | 3D image pipeline (see "3D images") |
+| `tools/stills.html`, `tools/list-renders.mjs`, `tools/blender/` | Still pictures and the body export (see "3D figure") |

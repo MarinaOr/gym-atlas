@@ -69,6 +69,17 @@ function torso(p, front) {
   return J;
 }
 
+// A limb halfway between two poses: the hip/shoulder and knee/elbow angles turn at the same pace, so
+// hands and feet travel in arcs like real joints and a straight arm stays straight on the way.
+const ang = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+const near = d => Math.atan2(Math.sin(d), Math.cos(d));
+function swing(root, A, B, names, a, b, k) {
+  const [r0, m0, e0] = names.map(n => A[n]), [r1_, m1, e1] = names.map(n => B[n]);
+  const u0 = ang(r0, m0), u1 = ang(r1_, m1), f0 = near(ang(m0, e0) - u0), f1 = near(ang(m1, e1) - u1);
+  const u = u0 + near(u1 - u0) * k, v = u + mix(f0, f1, k);
+  return [root[0] + Math.cos(u) * a + Math.cos(v) * b, root[1] + Math.sin(u) * a + Math.sin(v) * b];
+}
+const sameRef = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const TG = ['W1', 'W2', 'A1', 'A2', 'T1', 'T2'];
 function mk(spec, front) {
   const o = { ...spec };
@@ -85,17 +96,26 @@ function mk(spec, front) {
   return o;
 }
 
-function blend(s, e, k) {
+function blend(s, e, k, front) {
   if (k <= 0) return s;
   if (k >= 1) return e;
   const o = { P: mix2(s.P, e.P, k), t: mix(s.t, e.t, k), sc: {} };
   for (const key of ['sp', 'h', 'shr', 'ft1', 'ft2']) o[key] = mix(s[key], e[key], k);
   for (const key of Object.keys(s.sc)) o.sc[key] = mix(s.sc[key], e.sc[key], k);
   for (const key of ['eb1', 'eb2', 'kb1', 'kb2']) o[key] = k < 0.5 ? s[key] : e[key];
+  o.shr = mix(s.shr, e.shr, k);
+  const k0 = k;
   for (const key of TG) {
     const a = s[key], b = e[key];
+    k = key[0] === 'W' && s.lag ? Math.max(0, (k0 - s.lag) / (1 - s.lag)) : k0;      // arms that start pulling later (rowing)
     if (!a || !b) { o[key] = a || b; continue; }
-    if (a.j && b.j && a.j === b.j && a.l === b.l) o[key] = { j: a.j, l: a.l, dx: mix(a.dx, b.dx, k), dy: mix(a.dy, b.dy, k) };
+    // a hand or foot that stays put (or stays on the same spot of the body) keeps its target; the others swing
+    if (!s.line && !sameRef(a, b) && key[0] !== 'T') {
+      if (!s._K) { s._K = solve(s, front); e._K = solve(e, front); }
+      const i = key[1], arm = key[0] === 'W', J = o._J || (o._J = torso(o, front)), c = o.sc;
+      o[key] = { abs: arm ? swing(J['S' + i], s._K, e._K, ['S' + i, 'E' + i, 'W' + i], L.ua * c.ua, L.fa * c.fa, k)
+        : swing(J['P' + i], s._K, e._K, ['P' + i, 'K' + i, 'A' + i], L.th * c.th, L.sh * c.sh, k) };
+    } else if (a.j && b.j && a.j === b.j && a.l === b.l) o[key] = { j: a.j, l: a.l, dx: mix(a.dx, b.dx, k), dy: mix(a.dy, b.dy, k) };
     else o[key] = { abs: mix2(at(a, s._J), at(b, e._J), k) };
   }
   return o;
@@ -275,6 +295,8 @@ function compile(ex) {
   const f = ex.fig, front = f.v === 'front';
   const e = { ...f.s, ...(f.e || {}) };
   const c = { front, s: mk(f.s, front), e: mk(e, front), vb: f.vb || [0, 0, 240, 180] };
+  c.s.lag = f.lag || 0;
+  c.s.line = f.path === 'line';      // feet or hands pushing a sled on rails: straight path
   if (f.bad) c.bad = mk({ ...(f.bad.from === 's' ? f.s : e), ...f.bad.o }, front);
   cache.set(ex.id, c);
   return c;
@@ -289,7 +311,7 @@ export function hlFor(ex, MUSCLES) {
 }
 export function render(ex, k, hl) {
   const c = compile(ex);
-  const pose = k === 'bad' ? c.bad : blend(c.s, c.e, k);
+  const pose = k === 'bad' ? c.bad : blend(c.s, c.e, k, c.front);
   return drawJ(solve(pose, c.front), ex.fig, hl, c.vb);
 }
 const svgCache = new Map();
@@ -304,11 +326,12 @@ export function figSVG(ex, hl, which = 'thumb') {
 }
 
 // Joint positions and resolved equipment for one moment of an exercise (k: 0 start … 1 end, or 'bad').
-// Used by tools/export-poses.mjs to pose the 3D model in Blender.
+// Used by body3d.js to pose the 3D figure.
 const JOINTS = ['P', 'N', 'S', 'H', 'S1', 'S2', 'P1', 'P2', 'E1', 'W1', 'E2', 'W2', 'K1', 'A1', 'T1', 'K2', 'A2', 'T2'];
-export function sceneData(ex, k) {
+export function sceneData(ex, k, exact = false) {
+  const r1 = exact ? n => n : n => Math.round(n * 10) / 10;
   const c = compile(ex);
-  const pose = k === 'bad' ? c.bad : blend(c.s, c.e, k);
+  const pose = k === 'bad' ? c.bad : blend(c.s, c.e, k, c.front);
   const J = solve(pose, c.front);
   const joints = Object.fromEntries(JOINTS.map(n => [n, J[n].map(r1)]));
   const P = r => (r == null ? r : pt(r, J).map(r1));
@@ -325,7 +348,7 @@ export function sceneData(ex, k) {
     if (pr.k === 'handle' && pr.at == null) o.at = P('W1');
     return o;
   });
-  return { view: c.front ? 'front' : 'side', t: pose.t, sp: pose.sp, h: pose.h, sc: pose.sc, ft1: pose.ft1, ft2: pose.ft2, joints, props, vb: c.vb, nofloor: !!ex.fig.nofloor };
+  return { view: c.front ? 'front' : 'side', t: pose.t, sp: pose.sp, h: pose.h, shr: pose.shr, sc: pose.sc, ft1: pose.ft1, ft2: pose.ft2, joints, props, vb: c.vb, nofloor: !!ex.fig.nofloor };
 }
 
 // Animated figure: loops start -> end -> start.

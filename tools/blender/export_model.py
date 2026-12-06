@@ -1,0 +1,87 @@
+# Writes the mannequin used by the app's 3D viewer: img/body.bin (mesh, skin weights,
+# muscle and clothing masks) and js/body-rig.js (rest positions of the bones).
+#
+#   blender -b -P tools/blender/export_model.py
+#
+# The body comes from the MPFB add-on (MakeHuman base mesh, CC0). Only needed again when the body changes.
+import bpy, json, os, struct, addon_utils
+from array import array
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+mpfb = [m.__name__ for m in addon_utils.modules() if m.__name__.endswith('mpfb')][0]
+HumanService = __import__(mpfb + '.services.humanservice', fromlist=['x']).HumanService
+TargetService = __import__(mpfb + '.services.targetservice', fromlist=['x']).TargetService
+for o in list(bpy.data.objects):
+    bpy.data.objects.remove(o, do_unlink=True)
+macro = TargetService.get_default_macro_info_dict()
+macro.update({'muscle': 0.68, 'weight': 0.45, 'proportions': 0.7, 'height': 0.5, 'gender': 0.5})
+body = HumanService.create_human(macro_detail_dict=macro)
+rig = HumanService.add_builtin_rig(body, 'game_engine')
+bpy.context.view_layer.update()
+B = rig.data.bones
+names = [b.name for b in B if b.name != 'Root']
+
+me = body.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+gname = {g.index: g.name for g in body.vertex_groups}
+
+def smooth(e0, e1, x):
+    t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+def band(lo, hi, x, soft=0.02):
+    return smooth(lo - soft, lo + soft, x) * (1 - smooth(hi - soft, hi + soft, x))
+def part_mask(part, w, c, n):
+    g = lambda *ns: min(1.0, sum(w.get(x, 0.0) for x in ns))
+    ax, z = abs(c.x), c.z
+    front, back = smooth(-0.05, -0.35, n.y), smooth(0.05, 0.35, n.y)
+    if part == 'thigh': return g('thigh')
+    if part == 'shin': return g('calf')
+    if part == 'ua': return g('upperarm')
+    if part == 'fa': return g('lowerarm')
+    if part == 'glute': return g('pelvis', 'thigh') * back * band(0.76, 0.98, z)
+    if part == 'chest': return g('spine_03', 'spine_02') * front * band(1.13, 1.36, z) * (1 - g('upperarm'))
+    if part == 'abs': return g('spine_01', 'spine_02', 'spine_03', 'pelvis') * front * band(0.9, 1.16, z) * (1 - smooth(0.11, 0.14, ax))
+    if part == 'obl': return g('spine_01', 'spine_02', 'pelvis') * smooth(0.45, 0.7, abs(n.x)) * band(0.92, 1.18, z)
+    if part == 'lats': return g('spine_02', 'spine_03') * smooth(0.0, 0.25, n.y) * smooth(0.06, 0.09, ax) * band(1.02, 1.3, z) * (1 - g('upperarm'))
+    if part == 'midback': return g('spine_03') * back * (1 - smooth(0.1, 0.13, ax)) * band(1.14, 1.4, z)
+    if part == 'lowback': return g('spine_01', 'spine_02', 'pelvis') * back * (1 - smooth(0.1, 0.13, ax)) * band(0.95, 1.12, z)
+    if part == 'traps': return g('neck_01', 'clavicle', 'spine_03') * smooth(-0.1, 0.2, n.y) * band(1.33, 1.5, z) * (1 - g('head'))
+    if part == 'delt': return g('upperarm', 'clavicle') * smooth(0.13, 0.16, ax) * smooth(1.18, 1.24, z)
+    return 0.0
+ARM_KEYS = ('arm', 'hand', 'thumb', 'index', 'middle', 'ring', 'pinky')
+def cloth_mask(w, c):
+    armw = min(1.0, sum(v for k, v in w.items() if any(s in k for s in ARM_KEYS)))
+    headw = min(1.0, w.get('head', 0.0) + w.get('neck_01', 0.0))
+    return smooth(0.68, 0.71, c.z) * (1 - smooth(1.34, 1.37, c.z)) * (1 - armw) * (1 - headw)
+
+PARTS = ['cloth', 'thigh', 'shin', 'ua', 'fa', 'glute', 'chest', 'abs', 'obl', 'lats', 'midback', 'lowback', 'traps', 'delt']
+SCALE = 16000.0     # int16 units per metre (the body fits in +-2 m)
+pos, idx, wgt, masks = array('h'), array('B'), array('B'), array('B')
+for v in me.vertices:
+    pos.extend(int(round(c * SCALE)) for c in v.co)
+    full = sorted(((g.weight, gname.get(g.group, '')) for g in v.groups if gname.get(g.group, '') in names), reverse=True)
+    top = full[:4] or [(1.0, 'pelvis')]
+    tot = sum(w for w, _ in top)
+    q = [int(round(w / tot * 255)) for w, _ in top]
+    q[0] += 255 - sum(q)
+    ids = [names.index(n) for _, n in top]
+    while len(q) < 4: q.append(0); ids.append(0)
+    idx.extend(ids); wgt.extend(q)
+    base = {}
+    for w, n in full:
+        k = n[:-2] if n[-2:] in ('_l', '_r') else n
+        base[k] = base.get(k, 0.0) + w
+    masks.extend(int(round(255 * (cloth_mask(base, v.co) if p == 'cloth' else part_mask(p, base, v.co, v.normal)))) for p in PARTS)
+quads = array('H')
+for p in me.polygons:
+    vs = list(p.vertices)
+    quads.extend(vs if len(vs) == 4 else vs[:3] + [vs[2]])
+nv, nf = len(me.vertices), len(me.polygons)
+with open(os.path.join(ROOT, 'img', 'body.bin'), 'wb') as f:
+    f.write(struct.pack('<4I', nv, nf, len(PARTS), 0))
+    for a in (pos, quads, idx, wgt, masks): a.tofile(f)
+r = lambda v: [round(c, 4) for c in v]
+bones = [[b.name, names.index(b.parent.name) if b.parent and b.parent.name in names else -1, r(b.head_local), r(b.tail_local)] for b in B if b.name in names]
+with open(os.path.join(ROOT, 'js', 'body-rig.js'), 'w', encoding='utf-8', newline='\n') as f:
+    f.write('// Generated by tools/blender/export_model.py: rest skeleton of the mannequin in img/body.bin.\n// Metres, Z up, the person faces -Y. Each bone: [name, parent index, head, tail].\n')
+    f.write(f'export const POS_SCALE = {int(SCALE)};\nexport const PARTS = {json.dumps(PARTS)};\nexport const BONES = [\n' + ''.join(f'  {json.dumps(b)},\n' for b in bones) + '];\n')
+print('MODEL', nv, 'verts', nf, 'faces', len(bones), 'bones')

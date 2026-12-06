@@ -1,6 +1,6 @@
 // Tiny static file server for local development: node tools/serve.mjs [port]
 import { createServer } from 'node:http';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -17,6 +17,16 @@ createServer(async (req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     let file = normalize(join(root, path));
     if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
+    // tools/stills.html saves its pictures here (this computer and this page only)
+    if (req.method === 'PUT') {
+      const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && req.headers.origin === `http://localhost:${port}`;
+      if (!local || !/^\/img\/ex\/[a-z0-9-]+\.webp$/.test(path)) { res.writeHead(403).end(); return; }
+      const parts = [];
+      for await (const c of req) parts.push(c);
+      await writeFile(file, Buffer.concat(parts));
+      res.writeHead(204).end();
+      return;
+    }
     if ((await stat(file).catch(() => null))?.isDirectory()) file = join(file, 'index.html');
     const body = await readFile(file);
     res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });

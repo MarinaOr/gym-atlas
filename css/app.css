@@ -541,3 +541,24 @@ button.link { color: var(--accent); font: inherit; text-decoration: underline; p
 .down-sug, .down-sug b { color: #ffb84a; }
 .opt .lv-kg { font-size: 17px; white-space: nowrap; }
 .setup-link + .setup-link { margin-left: 6px; }
+
+/* ---------- 3D viewer ---------- */
+.hero .fig-box, .rt-card .fig-box { position: relative; background: #17181c; }
+canvas.v3d { display: block; position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .25s; }
+canvas.v3d.on { opacity: 1; }
+.hero canvas.v3d { cursor: grab; }
+.hero canvas.v3d:active { cursor: grabbing; }
+img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.hero-ctl { gap: 10px; }
+.hero-ctl .play { flex: none; }
+.hero .pos, .hero .slow, .hero .grow { display: none; }
+.hero.is3d .pos { display: block; flex: 1; min-width: 0; height: 32px; accent-color: var(--accent); }
+.hero.is3d .slow { display: block; flex: none; min-width: 42px; height: 32px; border-radius: 10px; background: rgba(23, 26, 33, .85); border: 1px solid var(--line); font-weight: 700; font-size: 13px; color: var(--muted); }
+.hero .slow[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+.hero.is3d #anim-seg { display: none; }
+.hero.is3d .grow { display: grid; position: absolute; top: 10px; left: 10px; width: 34px; height: 34px; }
+.hero.big .fig-box { aspect-ratio: auto; height: 74vh; max-height: none; }
+.cam-row { display: none; margin-top: 10px; }
+.hero.is3d + .cam-row { display: block; }
+.cam-2 { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.cam-row .note { margin: 8px 0 0; }

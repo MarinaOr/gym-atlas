@@ -1,6 +1,7 @@
 import { EXERCISES, EX, MUSCLES, GROUPS, EQUIP, focusList, focusLabel, withFocus } from './data.js';
 import { figSVG, hlFor, animate } from './figure.js';
 import { bodyMap } from './bodymap.js';
+import { play3D, supported } from './viewer3d.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import { routine, totalMin, MOVE } from './mobility.js';
@@ -62,11 +63,40 @@ function animate3d(host, k, name) {
   };
 }
 // Hero picture: 3D when available (with a switch to the drawing), else the drawing animation.
-let VIEW_2D = false;
-function heroAnim(host, d) {
+let VIEW_2D = false, CAN_3D = null;
+// The moving 3D figure (viewer3d.js). Without WebGL the start and end pictures alternate instead.
+// opts: controls (turn and zoom by touch), onFrame, onMove.
+function heroAnim(host, d, opts = {}) {
   const k = r3d(d);
-  return k && !VIEW_2D ? animate3d(host, k, d.name) : animate(host, d, hlFor(d, MUSCLES));
+  if (!k || VIEW_2D) return animate(host, d, hlFor(d, MUSCLES));
+  CAN_3D = CAN_3D ?? supported();
+  if (!CAN_3D) return animate3d(host, k, d.name);
+  // a warm-up move can borrow an exercise's figure
+  const [id, fid] = (d.use || '').split('@'), src = d.use ? withFocus(EX[id], fid) : d;
+  host.innerHTML = `<img class="v3d-wait" src="${imgSrc(k, 's')}" alt="">`;
+  let cur = play3D(host, src, Object.keys(hlFor(src, MUSCLES)), {
+    ...opts, onError() { CAN_3D = false; if (host.isConnected) { host.innerHTML = ''; cur = animate3d(host, k, d.name); opts.onError?.(); } },
+  });
+  return new Proxy({}, { get: (_, n) => { const v = cur[n]; return typeof v === 'function' ? v.bind(cur) : v === undefined && n !== 'position' ? () => {} : v; } });
 }
+const is3D = d => !!r3d(d) && !VIEW_2D && CAN_3D !== false;
+// Controls under the 3D figure
+const SPOTS = [['all', 'Whole body'], ['target', 'Target muscles'], ['grip', 'Hands'], ['feet', 'Legs & feet']];
+const VIEWS = [[0, 'Front'], [90, 'Side'], [180, 'Back']];
+const camRow = () => `<div class="cam-row"><div class="chips">${SPOTS.map(([v, l]) => chip('cam-spot', v, l, v === 'all')).join('')}</div>
+    <div class="cam-2"><div class="seg" id="cam-view">${VIEWS.map(([v, l]) => `<button data-act="cam-view" data-v="${v}">${l}</button>`).join('')}</div>
+      <div class="seg"><button data-act="cam-zoom" data-v="1.35" aria-label="Zoom out">−</button><button data-act="cam-zoom" data-v="0.74" aria-label="Zoom in">+</button></div></div>
+    <p class="note">Drag to turn, pinch or double-tap to zoom. Move the slider to follow the movement at your own pace.</p></div>`;
+function heroOpts() {
+  const sl = $('#anim-pos');
+  return {
+    controls: true,
+    onFrame(p) { if (sl && document.activeElement !== sl) sl.value = Math.round(p * 1000); else if (sl && anim?.playing) sl.value = Math.round(p * 1000); },
+    onMove() { document.querySelectorAll('[data-act="cam-spot"], [data-act="cam-view"]').forEach(x => x.classList.remove('on')); },
+    onError() { $('.hero')?.classList.remove('is3d'); },
+  };
+}
+const setPlayIcon = on => { const p = $('.hero .play'); if (p) { p.innerHTML = on ? ICON.pause : ICON.play; p.setAttribute('aria-label', on ? 'Pause' : 'Play'); } };
 const exHref = (id, fid) => `#/ex/${id}${fid ? '/' + fid : ''}`;
 const musclesOf = ms => ms.map(m => MUSCLES[m].name).join(' · ');
 const LEVEL_NAME = ['Beginner', 'Intermediate', 'Advanced'];
@@ -79,6 +109,7 @@ const ICON = {
   back: I('<path d="m15 18-6-6 6-6"/>'),
   next: I('<path d="m9 18 6-6-6-6"/>'),
   play: I('<path d="M7 4v16l13-8z" fill="currentColor"/>'),
+  grow: I('<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/>'),
   pause: I('<path d="M7 4h3v16H7zM14 4h3v16h-3z" fill="currentColor"/>'),
   check: I('<path d="M5 12.5 10 17 19 7"/>', 'stroke-width="3"'),
   plus: I('<path d="M12 5v14M5 12h14"/>'),
@@ -309,11 +340,14 @@ function exerciseView(id, fid = '') {
   const last = lastPerf(id, '9999-12-31', ex.focus ? fid : undefined);
   const dodont = ex.fig.bad ? dodontHTML(ex) : '';
   view.innerHTML = `
-    <div class="hero"><div class="fig-box" id="anim"></div>
+    <div class="hero ${is3D(d) ? 'is3d' : ''}"><div class="fig-box" id="anim"></div>
       <div class="hero-ctl">
         <button class="play" data-act="anim-toggle" aria-label="Pause">${ICON.pause}</button>
+        <input class="pos" id="anim-pos" type="range" min="0" max="999" value="0" aria-label="Moment of the movement">
+        <button class="slow" id="anim-slow" data-act="anim-slow" aria-pressed="false">½×</button>
         <div class="seg" id="anim-seg"><button data-act="anim-show" data-k="0">Start</button><button data-act="anim-show" data-k="1">End</button></div>
-      </div>${r3d(d) ? `<div class="seg view-seg"><button class="${VIEW_2D ? '' : 'on'}" data-act="view-mode" data-v="3d">3D</button><button class="${VIEW_2D ? 'on' : ''}" data-act="view-mode" data-v="2d">Drawing</button></div>` : ''}</div>
+      </div>${r3d(d) ? `<div class="seg view-seg"><button class="${VIEW_2D ? '' : 'on'}" data-act="view-mode" data-v="3d">3D</button><button class="${VIEW_2D ? 'on' : ''}" data-act="view-mode" data-v="2d">Drawing</button></div><button class="play grow" data-act="hero-grow" aria-label="Make the picture bigger">${ICON.grow}</button>` : ''}</div>
+    ${r3d(d) ? camRow() : ''}
     <div class="ex-head"><h1>${ex.name}</h1>
       <div>${fid ? `<span class="tag lvl">${esc(focusLabel(ex, fid))} focus</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">Difficulty: ${ex.level}${db.levels?.[ex.id] ? ' (yours)' : ''} ✎</button><span class="tag">${ex.reps}</span></div></div>
     ${levelNotice(ex, fid)}
@@ -328,7 +362,7 @@ function exerciseView(id, fid = '') {
     <section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>
     <div class="cta"><button class="btn primary" data-act="add-ex" data-id="${id}" data-focus="${fid}">${ICON.plus} Add to a workout</button></div>`;
   document.body.classList.add('has-cta');
-  anim = heroAnim($('#anim'), d);
+  anim = heroAnim($('#anim'), d, heroOpts());
 }
 
 // ---------- calendar ----------
@@ -842,7 +876,7 @@ function moveSheet(id) {
       <ol class="steps">${m.steps.map(x => `<li>${x}</li>`).join('')}</ol>
       <p class="small muted">Targets: ${musclesOf(m.pri)}${m.sec_m.length ? ` · also ${musclesOf(m.sec_m)}` : ''}</p>
       <p class="note">${m.kind === 'stretch' ? 'Stretch to mild tension, not pain, and breathe slowly.' : 'Move smoothly and gradually increase the range.'}</p></div>`,
-  el => animate(el.querySelector('[data-s="anim"]'), m, hlFor(m, MUSCLES)));
+  el => heroAnim(el.querySelector('[data-s="anim"]'), m, { controls: true }));
 }
 function routinePreview(items) {
   const w = routine(items, 'warmup'), s = routine(items, 'stretch');
@@ -1569,21 +1603,35 @@ const ACT = {
   'lib-clear'() { LS.group = 'all'; LS.sub = 'all'; LS.equip = []; LS.q = ''; libraryView(); },
   'anim-toggle'(b) {
     if (!anim) return;
-    if (anim.playing) { anim.pause(); b.innerHTML = ICON.play; b.setAttribute('aria-label', 'Play'); }
-    else { anim.play(); b.innerHTML = ICON.pause; b.setAttribute('aria-label', 'Pause'); $('#anim-seg').querySelectorAll('button').forEach(x => x.classList.remove('on')); }
+    if (anim.playing) { anim.pause(); setPlayIcon(false); }
+    else { anim.play(); setPlayIcon(true); $('#anim-seg').querySelectorAll('button').forEach(x => x.classList.remove('on')); }
   },
   'view-mode'(b) {
     VIEW_2D = b.dataset.v === '2d';
     anim?.stop();
-    const [, , id, fid] = location.hash.split('/');
-    anim = heroAnim($('#anim'), withFocus(EX[id], fid || ''));
+    const [, , id, fid] = location.hash.split('/'), d = withFocus(EX[id], fid || '');
+    $('#anim').innerHTML = '';
+    anim = heroAnim($('#anim'), d, heroOpts());
+    $('.hero').classList.toggle('is3d', is3D(d));
+    document.querySelectorAll('[data-act="cam-spot"]').forEach(x => x.classList.toggle('on', x.dataset.v === 'all'));
+    document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.remove('on'));
+    $('#anim-slow').setAttribute('aria-pressed', 'false');
     b.parentElement.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-    const p = $('.play'); p.innerHTML = ICON.pause; p.setAttribute('aria-label', 'Pause');
+    setPlayIcon(true);
     $('#anim-seg').querySelectorAll('button').forEach(x => x.classList.remove('on'));
   },
+  'anim-slow'(b) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); anim?.speed(on ? 0.5 : 1); },
+  'hero-grow'() { $('.hero').classList.toggle('big'); $('.hero').scrollIntoView({ block: 'nearest' }); },
+  'cam-spot'(b) {
+    anim?.focus(b.dataset.v);
+    document.querySelectorAll('[data-act="cam-spot"]').forEach(x => x.classList.toggle('on', x === b));
+    if (b.dataset.v === 'all') document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.remove('on'));
+  },
+  'cam-view'(b) { anim?.look(Number(b.dataset.v)); document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.toggle('on', x === b)); },
+  'cam-zoom'(b) { anim?.zoom(Number(b.dataset.v)); },
   'anim-show'(b) {
     anim?.show(Number(b.dataset.k));
-    const p = $('.play'); p.innerHTML = ICON.play; p.setAttribute('aria-label', 'Play');
+    setPlayIcon(false);
     $('#anim-seg').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
   },
   focus(b) {
@@ -2155,6 +2203,7 @@ view.addEventListener('change', e => {
 });
 view.addEventListener('change', refreshKcal);
 view.addEventListener('input', e => {
+  if (e.target.id === 'anim-pos') { anim?.seek(Number(e.target.value) / 1000); setPlayIcon(false); return; }
   if (e.target.id === 'day-name') { getSession(curDate).name = e.target.value; save(); }
   if (e.target.id === 'plan-name') { getTemplate(e.target.dataset.plan).name = e.target.value; save(); }
   if (e.target.id === 'gen-name') GEN.name = e.target.value;

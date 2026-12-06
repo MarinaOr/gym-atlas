@@ -1,0 +1,44 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Gym Atlas: make the still pictures</title>
+<base href="/">
+<style>body { background: #111; color: #ddd; font: 14px system-ui; padding: 20px } canvas { width: 480px; display: block; margin-top: 12px }</style>
+<h1>Still pictures</h1>
+<p>Draws the start (-s), end (-e) and wrong (-b) picture of every exercise with the app's own 3D viewer and saves them in img/ex
+  (needs <code>node tools/serve.mjs</code>). Then run <code>node tools/list-renders.mjs</code>.</p>
+<p><button id="go">Make all pictures</button> <label>Only these ids: <input id="only" placeholder="bench-press,back-squat"></label> <span id="log"></span></p>
+<canvas id="show" width="960" height="720"></canvas>
+<script type="module">
+  import { EX, EXERCISES, MUSCLES, withFocus } from '/js/data.js';
+  import { MOVES } from '/js/mobility.js';
+  import '/js/faults.js';
+  import { hlFor } from '/js/figure.js';
+  import { load, still } from '/js/viewer3d.js';
+  const W = 960, H = 720, $ = id => document.getElementById(id);
+  async function make(only) {
+    await load();
+    const jobs = [];
+    const add = (ex, bad) => { for (const w of ['s', 'e', ...(bad && ex.fig.bad ? ['b'] : [])]) jobs.push([ex, w]); };
+    for (const e of EXERCISES) { add(e, true); for (const o of e.focus?.options || []) add(withFocus(e, o.id), false); }
+    for (const m of MOVES.filter(m => !m.use)) add(m, false);
+    const list = jobs.filter(([ex]) => !only || only.includes(ex.id) || only.includes(ex.id.split('@')[0]));
+    // drawn at double size and scaled down, for clean edges
+    const big = document.createElement('canvas'); big.width = W * 2; big.height = H * 2;
+    const ctx = $('show').getContext('2d'); ctx.imageSmoothingQuality = 'high';
+    let n = 0, bytes = 0;
+    for (const [ex, w] of list) {
+      // the right and the wrong picture are shown side by side, so they share one framing
+      const bad = ex.fig.bad, pair = bad && jobs.some(([x, y]) => x === ex && y === 'b') ? (bad.from === 's' ? 's' : 'e') : null, k = { s: 0, e: 1, b: 'bad' }[w];
+      still(big, ex, Object.keys(hlFor(ex, MUSCLES)), k, {}, w === pair || w === 'b' ? [pair === 's' ? 0 : 1, 'bad'] : [k]);
+      ctx.drawImage(big, 0, 0, W, H);
+      const blob = await new Promise(r => $('show').toBlob(r, 'image/webp', 0.82));
+      const res = await fetch(`/img/ex/${ex.id.replace('@', '--')}-${w}.webp`, { method: 'PUT', body: blob });
+      if (!res.ok) throw new Error(`${ex.id}-${w}: ${res.status}`);
+      bytes += blob.size;
+      $('log').textContent = `${++n} / ${list.length} · ${(bytes / 1e6).toFixed(1)} MB`;
+    }
+    return { n, bytes };
+  }
+  $('go').onclick = () => make($('only').value.trim() ? $('only').value.split(',').map(x => x.trim()) : null).then(() => { $('log').textContent += ' · done'; }, e => { $('log').textContent = e.message; });
+  window.makeStills = make;
+</script>
