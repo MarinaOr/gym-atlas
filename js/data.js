@@ -154,8 +154,8 @@ export const EXERCISES = [
       'Rotating the hip open at the top.',
     ],
     fig: {
-      s: { P: [104, 81], t: -58, A1: [110, 152], A2: [114, 158], W1: [166, 62], ft1: 20 },
-      e: { A1: [42, 112], ft1: 60 },
+      s: { P: [104, 81], t: -58, A1: [110, 152], A2: [114, 158], W1: [166, 62], ft1: 20, ft2: 0 },
+      e: { A1: [47, 125], ft1: 50 },
       props: [{ k: 'rect', x: 168, y: 14, w: 8, h: 150, c: 'p2' }, { k: 'cable', from: [168, 150], to: 'A1' }],
     },
   },
@@ -2088,11 +2088,11 @@ export const EXERCISES = [
     },
   },
   {
-    id: 'cable-hip-abduction', name: 'Standing Cable Hip Abduction', eq: ['cable'], level: 'Beginner',
+    id: 'cable-hip-abduction', name: 'Cable Hip Abduction', eq: ['cable'], level: 'Beginner',
     pri: ['glute_med'], sec: ['abductors', 'glute_max'], reps: '3 × 12–15 each leg',
     rec: { std: [0.05, 0.1, 0.16], per: 'stack' },
     steps: [
-      'Attach an ankle strap to a low pulley and stand side-on, strap on the outside leg.',
+      'Attach an ankle strap to a low pulley and stand side-on, strap on the leg farther from the machine.',
       'Hold the machine for balance and stand tall on the inside leg.',
       'Lift the strapped leg out to the side, toes pointing forward.',
       'Return slowly until the feet are close together.',
@@ -2480,6 +2480,80 @@ const FOCUS = {
     ],
   },
 };
+// ---------- cable glute variations: main glute (kickback, pull-through) and side glute (hip abduction) ----------
+// work: how hard each area works, 1 to 3. fx: what the variation does to the body.
+const link = (id, txt) => `<a href="https://pubmed.ncbi.nlm.nih.gov/${id}/" target="_blank" rel="noopener">${txt}</a>`;
+const ALL_4 = { P: [78, 112], t: -2, A1: [40, 156], A2: [42, 156], ft1: 180, ft2: 180, W1: [124, 160] };
+FOCUS['cable-kickback'] = {
+  word: 'Variation', base: 'Straight back', baseCues: ['Strap around the ankle, pulley at the bottom.', 'Hold the frame and lean forward a little, standing knee soft.', 'Leg goes straight back and stops when the hip is open.'],
+  baseWork: { main: 3, side: 1, hams: 2, back: 1 }, baseFx: 'The classic one. The main glute pushes the leg back and the hamstrings help. The pull is strongest at the end, when the glute is squeezed.',
+  areas: { main: 'Main glute', side: 'Side glute', hams: 'Hamstrings', back: 'Lower back' },
+  note: `The bars are an estimate. No study we know of compares these five on a cable. What they are based on, all measured without a cable: with the leg 30° out, the main glute worked most and the hamstrings less (${link(23312068, 'Kang et al. 2013')}); movements with the leg going out use the upper part of the glute more (${link(27494053, 'Selkowitz et al. 2016')}); and with the knee bent to 90° the glute did more compared with the hamstrings than at 60° or 120° (${link(42249789, 'Song & Jeon 2026')}).`,
+  options: [
+    { id: 'out', label: 'Back and out (30°)', pri: ['glute_max', 'glute_med'], sec: ['hams_bf'], work: { main: 3, side: 2, hams: 1, back: 1 },
+      fx: 'The leg follows the direction of the glute fibres. The upper and side glute work more, and the hamstrings less than straight back.',
+      cues: ['Same set-up as straight back, strap around the ankle.', 'Kick back and out at about 30°, like the 5 or 7 on a clock.', 'Toes turned out a little. Both hip bones keep facing the machine.'],
+      e: { A1: [50, 127], ft1: 46 } },
+    { id: 'bent', label: 'Bent over', pri: ['glute_max'], sec: ['hams_bf', 'glute_med', 'lower_back'], work: { main: 3, side: 1, hams: 2, back: 2 },
+      fx: 'Your hip starts more bent, so the glute works from a longer stretch and through a bigger range. Your lower back has to hold you flat.',
+      cues: ['Step back and bend forward until your upper body is almost level. Hold the frame at hip height.', 'Let the leg come forward under you for the stretch.', 'Push back until the leg is in line with your body, not higher.'],
+      s: { P: [92, 84], t: -20, A1: [112, 149], A2: [104, 158], W1: [164, 90], ft1: 10, ft2: 0 }, e: { A1: [21, 112], ft1: 78 } },
+    { id: 'knee', label: 'Bent knee, strap above the knee', pri: ['glute_max'], sec: ['glute_med', 'hams_bf'], work: { main: 3, side: 1, hams: 1, back: 1 },
+      fx: 'With the knee bent, the hamstrings are short and can help less, so more is left for the glute. The strap is closer to your hip, so you can use more weight.',
+      cues: ['Put the strap just above your knee, not around the ankle.', 'Keep the knee bent at about 90° the whole time.', 'Start with the knee in front of you, then push the thigh back.'],
+      steps: ['Put the strap just above your knee, face the low pulley and hold the frame.', 'Lean forward a little and lift the knee in front of you, bent at about 90°.', 'Push the thigh back by squeezing the glute, as if you press the sole of your foot to the wall behind you.', 'Pause, then let the knee come forward slowly.'],
+      s: { P: [100, 82], t: -56, A1: [94, 140], A2: [108, 158], ft1: 40, ft2: 0 }, e: { A1: [48, 78], ft1: 140 } },
+    { id: 'floor', label: 'On all fours', pri: ['glute_max'], sec: ['hams_bf', 'glute_med', 'obliques'], work: { main: 3, side: 1, hams: 2, back: 1 },
+      fx: 'No standing leg and no balance to think about. Hands and knee hold you, so it is easier to keep your back still. The hip moves through a long range.',
+      cues: ['Mat on the floor, facing the low pulley, strap around the ankle.', 'Hands under your shoulders, knees under your hips.', 'Kick back until the leg is level with your body, not higher.'],
+      steps: ['Kneel on all fours facing the low pulley, strap around one ankle.', 'Brace your stomach and draw the strapped knee a little toward your chest.', 'Push the leg straight back until it is level with your body, squeezing the glute.', 'Pause, then bring the knee back in slowly.'],
+      s: { ...ALL_4, A1: [56, 148] }, e: { ...ALL_4, A1: [1, 106], ft1: 92 }, props: [{ k: 'rect', x: 188, y: 14, w: 8, h: 150, c: 'p2' }, { k: 'mat', x: 20, w: 124 }] },
+  ],
+};
+FOCUS['pull-through'] = {
+  show: 's',
+  word: 'Variation', base: 'Soft knees', baseCues: ['Feet a bit wider than your hips, knees slightly bent.', 'Push the hips back until you feel the back of your thighs.'],
+  baseWork: { main: 3, inner: 1, hams: 2, back: 1 }, baseFx: 'Glutes and hamstrings share the work. The cable pulls you back, not down, so your lower back carries less than with a barbell.',
+  areas: { main: 'Main glute', hams: 'Hamstrings', inner: 'Inner thigh', back: 'Lower back' },
+  note: 'The bars are an estimate from the position of the legs and the way the cable pulls; no study we know of compares these three on a cable.',
+  options: [
+    { id: 'wide', label: 'Wide stance, toes out', pri: ['glute_max', 'adductors'], sec: ['hams_st', 'glute_med', 'lower_back'], work: { main: 3, inner: 2, hams: 1, back: 1 },
+      fx: 'The hips open to the side, so the inner thighs help the glutes, and the hamstrings stretch less.',
+      cues: ['Feet clearly wider than your shoulders, toes turned out about 30°.', 'Knees point the same way as your toes.', 'More room for the rope between your legs.'],
+      s: { P: [98, 98], t: -32 }, e: { P: [112, 86] } },
+    { id: 'hams', label: 'Legs almost straight', pri: ['hams_bf', 'hams_st', 'glute_max'], sec: ['lower_back'], work: { main: 2, inner: 1, hams: 3, back: 2 },
+      fx: 'Straighter knees stretch the hamstrings more, so they do more of the work. The lower back also works harder to stay flat.',
+      cues: ['Feet hip-width apart, knees only just unlocked.', 'Push the hips far back and stop when the back of your thighs is fully stretched.', 'Use a little less weight than with soft knees.'],
+      s: { P: [92, 85], t: -16, W1: [94, 108] } },
+  ],
+};
+FOCUS['cable-hip-abduction'] = {
+  word: 'Variation', base: 'Straight to the side', baseCues: ['Strap around the ankle of the leg farther from the machine.', 'Stand tall, toes pointing forward.', 'The cable passes in front of your standing leg.'],
+  baseWork: { side: 3, main: 1, tfl: 2, stand: 2 }, baseFx: 'The side glute lifts the leg, and the muscle at the front of the outer hip (TFL) helps. The side glute of your standing leg works too, to keep your hips level.',
+  areas: { side: 'Side glute', main: 'Main glute', tfl: 'Outer hip (TFL)', stand: 'Standing leg' },
+  note: `The bars are an estimate. No study we know of compares these five on a cable. What they are based on, all measured without a cable: lying on the side, turning the leg in gave more side glute and turning it out gave more TFL (${link(24560168, 'Lee et al. 2014')}, in people with a weak side glute); the upper part of the main glute works more when the leg goes out or turns out (${link(27494053, 'Selkowitz et al. 2016')}); and exercises with bent hips, like the clam and work on all fours, used a lot of glute and little TFL (${link(23160432, 'Selkowitz et al. 2013')}).`,
+  options: [
+    { id: 'back', label: 'Out and slightly back', pri: ['glute_med', 'glute_max'], sec: ['abductors'], work: { side: 3, main: 2, tfl: 1, stand: 2 },
+      fx: 'Going a little back brings in the back part of the side glute and the upper main glute. The TFL pulls the leg forward, so it can help less.',
+      cues: ['Let the cable pass behind your standing leg.', 'Lift the leg out and about 20–30° back, toes pointing forward.', 'Keep your upper body still. The range is smaller than you think.'],
+      e: { A2: [160, 146] } },
+    { id: 'in', label: 'Toes turned in', pri: ['glute_med'], sec: ['abductors', 'glute_max'], work: { side: 3, main: 1, tfl: 1, stand: 2 },
+      fx: 'Turning the whole leg in puts the side glute in front: more side glute, less help from the TFL.',
+      cues: ['Turn the whole leg in from the hip, so the heel leads the way up.', 'Keep it turned in for the whole rep.', 'Use less weight than with the toes forward.'],
+      e: { A2: [160, 146] } },
+    { id: 'bent', label: 'Leaning forward', pri: ['glute_med', 'glute_max'], sec: ['lower_back', 'abductors'], work: { side: 3, main: 2, tfl: 1, stand: 3 },
+      fx: 'With the hips bent, the upper main glute helps the side glute more and the TFL less. Your standing leg and lower back have to hold you.',
+      cues: ['Push your hips back and lean forward about 45°, back flat, standing knee soft.', 'Hold the machine with the near hand.', 'Lift the leg straight out without turning your hips open.'],
+      s: { P: [112, 84], sc: { t: 0.74 } }, e: { A2: [162, 144] } },
+    { id: 'floor', label: 'On all fours, knee out', pri: ['glute_med', 'glute_max'], sec: ['obliques'], work: { side: 3, main: 2, tfl: 1, stand: 1 },
+      fx: 'The "fire hydrant" with a cable. The hip is bent and the leg opens to the side: side glute and upper main glute, with little TFL. No balance needed.',
+      cues: ['Mat next to the low pulley, with your side to the machine.', 'Strap just above the knee that is farther from the machine.', 'Hands under your shoulders, knees under your hips.'],
+      steps: ['Kneel on all fours side-on to the low pulley, strap just above the far knee.', 'Brace your stomach and keep your weight even on both hands.', 'Lift the knee out to the side, still bent at 90°, as far as your hips stay level.', 'Pause, then lower slowly without resting the knee.'],
+      avoid: ['Leaning over to the other side to lift the knee higher.', 'Letting your lower back sag.'],
+      fig: { s: ALL_4, e: { h: 0 }, props: [{ k: 'mat', x: 20, w: 124 }] } },
+  ],
+};
+
 // Every combination of pulley height and body position. work: how hard each area works, 1 to 3.
 const SIDE_H = {
   high: { label: 'High', long: 'High pulley', pri: ['obliques'], sec: ['abs_upper', 'abs_lower'], work: { side: 3, front: 2, back: 1 },
@@ -2520,7 +2594,7 @@ for (const [id, f] of Object.entries(FOCUS)) EX[id].focus = f;
 
 // Options for the picker: the base setup first (id '').
 export function focusList(ex) {
-  return ex.focus ? [{ id: '', label: ex.focus.base, cues: ex.focus.baseCues || [], pri: ex.pri, sec: ex.sec }, ...ex.focus.options] : [];
+  return ex.focus ? [{ id: '', label: ex.focus.base, cues: ex.focus.baseCues || [], pri: ex.pri, sec: ex.sec, work: ex.focus.baseWork, fx: ex.focus.baseFx }, ...ex.focus.options] : [];
 }
 export const focusLabel = (ex, fid) => focusList(ex).find(o => o.id === (fid || ''))?.label || '';
 // The exercise as performed with a given focus (own id, muscles and poses).
@@ -2531,9 +2605,9 @@ export function withFocus(ex, fid) {
   if (derived.has(key)) return derived.get(key);
   const v = ex.focus.options.find(o => o.id === fid);
   if (!v) return ex;
-  const fig = { ...ex.fig, s: { ...ex.fig.s, ...(v.s || {}) }, e: { ...(ex.fig.e || {}), ...(v.e || {}) }, props: v.props || ex.fig.props };
+  const fig = v.fig ? { ...v.fig } : { ...ex.fig, s: { ...ex.fig.s, ...(v.s || {}) }, e: { ...(ex.fig.e || {}), ...(v.e || {}) }, props: v.props || ex.fig.props };
   delete fig.bad;
-  const d = { ...ex, id: key, baseId: ex.id, focusId: fid, pri: v.pri, sec: v.sec, steps: v.steps || ex.steps, avoid: v.avoid || ex.avoid, fig };
+  const d = { ...ex, id: key, baseId: ex.id, focusId: fid, pri: v.pri, sec: v.sec, steps: v.steps || ex.steps, avoid: v.avoid || ex.avoid, cues: v.cues, fig };
   derived.set(key, d);
   return d;
 }

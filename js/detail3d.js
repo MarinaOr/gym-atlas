@@ -18,6 +18,7 @@
 //   crank / gait / cycle  pedals, steps, and movements that run on without a pause
 //   extra draws equipment the drawing doesn't have    noprops  leaves out parts of the drawing's equipment
 //   bad  what changes in the "avoid" picture, where the drawing's mistake isn't enough
+//   fit  shows more around the figure (1.2 = 20% more)        hip  where a hand with h: 'hip' rests, on the resting body
 //   arm1 / arm2 / leg1 / leg2  different values for one side (1 = right)
 //   yaw / pitch  camera (0 = front, 90 = right side, 180 = behind)
 const SQUAT = { st: 0.17, to: 20 };
@@ -33,13 +34,33 @@ const bars = half => ({ cyl, box, G }) => {               // parallel bars, fron
   for (const i of [1, 2]) { const [x, y, z] = G[i]; cyl([x, y - 0.42, z], [x, y + 0.34, z], 0.02, 'metal'); for (const d of [-0.38, 0.3]) cyl([x, y + d, z], [x, y + d, 0], 0.022, 'frame'); }
 };
 
-// Cable column beside the figure, with the pulley at height z and a handle in hand i (0 = both hands)
-const tower = (POLE, z, i, y = 0) => ({ cyl, box, ball, G, hand, add, sub, mul, unit }) => {
+// Cable column beside the figure, with the pulley at height z. side: 1 = on the figure's left, -1 = on the right
+const column = ({ cyl, box, ball, add }, POLE, y, z) => {
+  const s = POLE > 0 ? -1 : 1;
   cyl([POLE, y, 0], [POLE, y, 2.2], 0.026, 'metal');
-  box([POLE - 0.2, y, 0.03], [0.5, 0.42, 0.06], 'frame', 0.015); box([POLE - 0.27, y, 1.12], [0.2, 0.26, 2.16], 'frame', 0.02); box([POLE - 0.14, y, 2.2], [0.34, 0.1, 0.07], 'frame', 0.015);
+  box([POLE - s * 0.2, y, 0.03], [0.5, 0.42, 0.06], 'frame', 0.015); box([POLE - s * 0.27, y, 1.12], [0.2, 0.26, 2.16], 'frame', 0.02); box([POLE - s * 0.14, y, 2.2], [0.34, 0.1, 0.07], 'frame', 0.015);
   cyl([POLE, y, z - 0.07], [POLE, y, z + 0.07], 0.042, 'frame');
-  const p = [POLE + 0.075, y, z]; ball(p, 0.018, 'metal');
+  const p = [POLE + s * 0.075, y, z]; ball(p, 0.018, 'metal');
   cyl(add(p, [0, 1, 0], -0.014), add(p, [0, 1, 0], 0.014), 0.048, 'frame');
+  return p;
+};
+// Strap around the ankle or just above the knee of leg i, and the cable from point p to it
+const strap = ({ cyl, ball, R, add, sub, mul, unit }, i, knee, p) => {
+  const a = R[(knee ? 'P' : 'K') + i], b = R[(knee ? 'K' : 'A') + i], u = unit(sub(b, a)), c = add(a, sub(b, a), knee ? 0.8 : 0.88), rad = knee ? 0.068 : 0.045;
+  cyl(add(c, u, -0.026), add(c, u, 0.026), rad, 'strap', 32);
+  const d = sub(p, c), o = unit(add(d, u, -(d[0] * u[0] + d[1] * u[1] + d[2] * u[2]))), e = add(c, o, rad + 0.012);
+  ball(e, 0.013, 'metal'); cyl(e, p, 0.004, 'cable', 8);
+};
+// The low pulley of a machine in front of the figure
+const lowPulley = (q, y, x = 0) => { const p = [x, y, 0.13]; q.cyl([x - 0.016, y, 0.13], [x + 0.016, y, 0.13], 0.048, 'frame'); q.ball(p, 0.018, 'metal'); return p; };
+const kick = (more = {}, y = -0.45) => ({ g: 0.235, h: 'neu', yaw: 112, pitch: 10, noprops: ['cable'], ...more, extra: q => strap(q, 1, more.knee, lowPulley(q, y, -0.05)) });
+const abduct = (more = {}) => {
+  const y = more.py ?? -0.3, x = -0.64;
+  return { arm1: { grab: [x, y, more.gz ?? 1.1], pole: [0.2, 0.8, -1], thumb: [0, 0, 1], curl: 1 }, arm2: { h: 'hip', pole: [1, 0.5, 0] }, yaw: 152, pitch: 8, noprops: ['line', 'cable'], ...more, extra: q => strap(q, 2, false, column(q, x, y, 0.13)) };
+};
+// with the pulley at height z and a handle in hand i (0 = both hands)
+const tower = (POLE, z, i, y = 0) => q => {
+  const { cyl, ball, G, hand, add, sub, mul, unit } = q, p = column(q, POLE, y, z);
   const g = i ? G[i] : mul(add(G[1], G[2]), 0.5), ax = i ? hand[i].th : [0, 0, 1], u = unit(sub(p, g)), ring = add(g, u, 0.15), w = i ? 0.065 : 0.1;
   cyl(add(g, ax, -w), add(g, ax, w), 0.015, 'dark');
   for (const s of [-w, w]) cyl(add(g, ax, s), ring, 0.006, 'metal', 10);
@@ -100,8 +121,14 @@ const D = {
   'hip-thrust': { bar: 'hips', g: 0.32, h: 'pro', st: 0.17, to: 12, pole: [0.6, 0.6, -0.4] },
   'hip-thrust-machine': { on: ['pelvis', 0, [0.3, -0.03, 0.9]], curl: 1, h: 'pro', st: 0.15, to: 10, pole: [0.6, 0.6, -0.4], yaw: 58, nofit: ['extra'], extra: thrustMachine },
   'glute-bridge': { h: 'flat', g: 0.27, st: 0.13 },
-  'cable-kickback': { g: 0.235, h: 'neu' },
+  'cable-kickback': kick(),
+  'cable-kickback@out': kick({ yaw: 186, pitch: 18, leg1: { aoff: [[0, 0, 0], [0.3, 0, 0]], to: [6, 24], kn: [6, 24] } }),
+  'cable-kickback@bent': kick(),
+  'cable-kickback@knee': kick({ knee: true }),
+  'cable-kickback@floor': kick({ ...ALL4, g: 0.19 }, -0.66),
   'bulgarian-split-squat': { ...DB, st: 0.1, to: 4 },
+  'pull-through@wide': { g: 0.045, st: 0.37, to: 34, away: [[0, -0.3, -1], [0, -1, 0]], yaw: 48 },
+  'pull-through@hams': { g: 0.045, st: 0.17, to: 8, away: [[0, -0.3, -1], [0, -1, 0]] },
   'pull-through': { g: 0.045, st: 0.23, to: 14, away: [[0, -0.3, -1], [0, -1, 0]] },
   'step-up': { ...DB, st: 0.1, leg2: { over: [0, 0.1, 0.17] } },
   'donkey-kick': ALL4,
@@ -192,7 +219,11 @@ const D = {
   'lateral-raise': { sweep: { az: [26, 12], el: [-74, -2], ext: 0.95 }, h: [0, 10] },
   'machine-lateral-raise': { sweep: { az: [45, 10], el: [-80, -2], ext: 0.84 }, h: 60 },
   'cable-lateral-raise': { arm1: { pole: [0.2, 0.6, -1] }, arm2: { sweep: { az: [100, 14], el: [-70, -2], ext: 0.96 } }, h: 0 },
-  'cable-hip-abduction': { arm1: { pole: [0.2, 0.6, -1] }, arm2: { h: 'hip', pole: [1, 0.5, 0] } },
+  'cable-hip-abduction': abduct({ leg2: { aoff: [[0, -0.2, 0], [0, -0.06, 0]], to: 2 } }),
+  'cable-hip-abduction@back': abduct({ py: 0.24, leg2: { aoff: [[0, 0.16, 0.02], [0, 0.3, 0]], to: 2 } }),
+  'cable-hip-abduction@in': abduct({ yaw: 24, leg2: { aoff: [[0, -0.2, 0], [0, -0.08, 0]], to: -26, kn: -26 } }),
+  'cable-hip-abduction@bent': abduct({ py: -0.42, gz: 0.98, arm2: { h: 'hip', hip: [0.168, -0.005, 1.03], pole: [1, 0.5, 0] }, aoff: [0, -0.1, 0], leg2: { aoff: [[0, -0.28, 0], [0, -0.12, 0]], to: 2 } }),
+  'cable-hip-abduction@floor': { ...ALL4, yaw: 156, pitch: 16, fit: 1.22, leg1: { aoff: [[0, 0, 0.01], [0.33, 0, 0.25]], kpole: [[0, -0.2, -0.2], [0.16, -0.2, -0.11]] }, extra: q => strap(q, 1, true, column(q, 0.72, -0.35, 0.13)) },
   'pec-deck': { sweep: { az: [0, 102], el: -4, ext: 0.88 }, thumb: [0, 0, 1], noprops: ['pad'], extra: p => { for (const i of [1, 2]) { const g = p.G[i]; p.cyl([g[0], g[1], g[2] - 0.1], [g[0], g[1], g[2] + 0.1], 0.017, 'dark'); p.cyl([g[0], g[1], g[2] + 0.1], [g[0], g[1], 1.75], 0.018, 'frame'); p.cyl([g[0], g[1], 1.75], [Math.sign(g[0]) * 0.17, 0.14, 1.75], 0.02, 'frame'); } } },
   'reverse-pec-deck': { sweep: { az: [98, 0], el: -2, ext: 0.92 }, thumb: [0, 0, 1], yaw: 158, noprops: ['pad'], extra: p => { for (const i of [1, 2]) { const g = p.G[i]; p.cyl([g[0], g[1], g[2] - 0.1], [g[0], g[1], g[2] + 0.1], 0.017, 'dark'); p.cyl([g[0], g[1], g[2] + 0.1], [g[0], g[1], 1.75], 0.018, 'frame'); p.cyl([g[0], g[1], 1.75], [Math.sign(g[0]) * 0.17, 0.14, 1.75], 0.02, 'frame'); } p.box(p.point('spine_03', [0, -0.2, 1.2]), [0.3, 0.1, 0.42], 'dark', 0.03); } },
   'db-reverse-fly': { sweep: { az: [88, 4], el: [0, 4], ext: 0.95 }, h: 0, yaw: 35, pitch: 14 },

@@ -33,7 +33,7 @@ export const SETUP = {
   'ab-crunch-machine': ['Seat height: the pads (or handles) sit at your upper chest or shoulders.', 'Feet hooked under the rollers.', 'Start light: it is easy to pull with the arms instead of the abs.'],
   'knee-raise-station': ['Forearms flat on the arm pads, back against the backrest.', 'Hold the handles and let your legs hang before starting.'],
   'preacher-curl': ['Seat height: armpits close to the top of the pad, upper arms flat on it.', 'Machine version: line up your elbows with the pivot.'],
-  'cable-kickback': ['Pulley: lowest position, ankle strap attached.', 'Stand about one step back, holding the frame.'],
+  'cable-kickback': ['Pulley: lowest position, with an ankle strap (just above the knee for the bent-knee variation).', 'Stand about one step back, holding the frame. On all fours: hands about half a metre from the machine.'],
   'pull-through': ['Pulley: lowest position, rope attached.', 'Face away from the machine, rope between your legs, and walk out two steps.'],
   'cable-crossover': ['Pulleys: high for lower chest, chest height for mid chest, low for upper chest.', 'Step one pace forward from the pulleys so there is tension at the start.', 'Same weight on both sides.'],
   'seated-cable-row': ['Feet flat against the foot plates, knees slightly bent.', 'Handle: V-handle (close grip) or long bar (wide grip).', 'Sit far enough back that arms are straight with the weight lifted off the stack.'],
@@ -44,7 +44,7 @@ export const SETUP = {
   'cable-lateral-raise': ['Pulley: lowest position, single handle.', 'Stand side-on and take the handle with the far hand, cable crossing in front of you.'],
   'cable-curl': ['Pulley: lowest position, straight or EZ bar.', 'Stand close enough that the cable is nearly vertical at the start.'],
   'cable-overhead-extension': ['Pulley: low or mid height, rope attached.', 'Take the rope overhead, turn away from the machine and stand in a split stance.'],
-  'cable-hip-abduction': ['Pulley: lowest position, ankle strap on the leg farther from the machine.', 'Stand side-on and hold the machine for balance.'],
+  'cable-hip-abduction': ['Pulley: lowest position, strap on the leg farther from the machine (above the knee when you are on all fours).', 'Stand side-on and hold the machine for balance.', 'The cable passes in front of your standing leg, or behind it for "out and slightly back".'],
   'cable-side-crunch': ['Attachment: a single handle. A rope works too for the high pulley.', 'Distance: about half a metre from the machine, so the weight stays off the stack for the whole rep.', 'Weight: start light, with a load you can move slowly for 12–15 reps.'],
   'cable-woodchop': ['Pulley: highest position, single handle or rope.', 'Stand side-on, feet wide, an arm\'s length from the machine.'],
 };

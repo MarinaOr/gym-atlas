@@ -22,6 +22,7 @@ export const MARKS = {
   knee1: { far: 0.09, into: true, lines: ({ joints: J }) => [[J.P1, J.K1, J.A1]] },
   knees: { far: 0.09, into: true, lines: ({ joints: J }) => [[J.P1, J.K1, J.A1], [J.P2, J.K2, J.A2]] },
   feet: { far: 0.06, lines: s => ['r'].map(n => { const x = -0.172; return [s.point('foot_' + n, [x, 0.03, 0.005]), s.point('ball_' + n, [x, -0.13, 0.002]), s.point('ball_' + n, [x, -0.2, 0.004])]; }) },
+  foot2: { far: 0.1, lines: s => [[s.joints.K2, s.joints.A2, s.point('ball_l', [0.177, -0.19, 0.02])]] },
   arm1: { point: 1, far: 0.08, lines: ({ joints: J }) => [[J.S1, J.E1, J.W1]] },
   arms: { point: 1, far: 0.08, lines: ({ joints: J }) => [[J.S1, J.E1, J.W1], [J.S2, J.E2, J.W2]] },
   shrug: { far: 0.08, lines: ({ joints: J }) => [[J.S1, J.N], [J.S2, J.N]] },

@@ -330,12 +330,12 @@ function bestFocus(ex, ms) {
   }
   return best;
 }
-const focusTag = (ex, fid) => focusLabel(ex, fid) + (ex.focus?.grid ? '' : ' focus');
-const focusWord = ex => (ex.focus?.grid ? 'Setup' : 'Focus');
+const focusWord = ex => ex.focus?.word || (ex.focus?.grid ? 'Setup' : 'Focus');
+const focusTag = (ex, fid) => focusLabel(ex, fid) + (focusWord(ex) === 'Focus' ? ' focus' : '');
 function card(ex, fid = '') {
   const d = withFocus(ex, fid);
   const tag = fid ? `<div class="card-tag">${esc(focusTag(ex, fid))}</div>`
-    : ex.focus ? `<div class="card-tag dim">${focusList(ex).length} ${ex.focus.grid ? 'setups' : 'focus options'}</div>` : '';
+    : ex.focus ? `<div class="card-tag dim">${focusList(ex).length} ${{ Setup: 'setups', Variation: 'variations', Focus: 'focus options' }[focusWord(ex)]}</div>` : '';
   return `<a class="card" href="${exHref(ex.id, fid)}"><div class="fig-box">${thumb(d)}</div><div class="card-body">
     <div class="card-title">${ex.name}</div>${tag}<div class="card-sub">${musclesOf(d.pri)}</div>
     <div class="card-eq">${ex.eq.map(e => EQUIP[e]).join(' · ')} · <span class="${tooHard(ex.id) ? 'hard' : ''}">${ex.level}</span></div></div></a>`;
@@ -412,16 +412,17 @@ function historyHTML(ex) {
   return (pts.length > 1 ? `<div class="small muted">${cardio ? 'Minutes per session' : `Top weight per session (${unit()})`}</div>${chartSVG(pts, cardio ? v => `${Math.round(v)}` : undefined)}` : '') +
     `<div class="hist-list">${h.slice(-8).reverse().map(x => `<a class="hist-item" href="#/day/${x.date}"><span class="muted">${fmtDate(x.date)}${ex.focus ? `<br><span class="ftag">${esc(focusLabel(ex, x.focus))}</span>` : ''}</span><span>${x.sets.map(setFmt(ex)).join(', ')}</span></a>`).join('')}</div>`;
 }
+// How hard each area works in the chosen option
+const workHTML = (areas, work) => `<h3 class="cues-h">What works, and how much</h3>
+    <div class="gwork">${Object.entries(areas).map(([k, name]) => `<div><span>${name}</span><i class="w${work[k]}" aria-hidden="true"><b></b><b></b><b></b></i><em>${['', 'a little', 'medium', 'a lot'][work[k]]}</em></div>`).join('')}</div>`;
 // Options along two lines (pulley height and body position): a switch for each, and what the choice does to the body
 function gridSection(ex, fid) {
   const G = ex.focus.grid, all = [G.first, ...ex.focus.options], cur = all.find(o => o.id === fid) || G.first;
   const go = (key, v) => all.find(o => G.rows.every(([k]) => o[k] === (k === key ? v : cur[k]))).id;
-  const words = ['', 'a little', 'medium', 'a lot'];
   return `<section class="sec"><h2>Choose your setup</h2>
     ${G.rows.map(([key, name, opts]) => `<div class="gs"><h3>${name}</h3><div class="seg">${opts.map(([v, label]) => `<button class="${v === cur[key] ? 'on' : ''}" aria-pressed="${v === cur[key]}" data-act="focus" data-id="${ex.id}" data-v="${go(key, v)}">${label}</button>`).join('')}</div>
       <p>${opts.find(([v]) => v === cur[key])[2]}</p></div>`).join('')}
-    <h3 class="cues-h">What works, and how much</h3>
-    <div class="gwork">${Object.entries(G.areas).map(([k, name]) => `<div><span>${name}</span><i class="w${cur.work[k]}" aria-hidden="true"><b></b><b></b><b></b></i><em>${words[cur.work[k]]}</em></div>`).join('')}</div>
+    ${workHTML(G.areas, cur.work)}
     <h3 class="cues-h">How to set up: ${esc(cur.label)}</h3>
     <ul class="cues">${cur.cues.map(c => `<li>${c}</li>`).join('')}</ul>
     <p class="note">${G.note}</p></section>`;
@@ -431,13 +432,15 @@ function focusSection(ex, fid) {
   const list = focusList(ex);
   const cur = list.find(o => o.id === fid) || list[0];
   const show = ex.focus.show || 'e';
-  return `<section class="sec"><h2>Choose your focus</h2>
-    <p class="note" style="margin-top:-4px">Small changes in stance and torso angle shift the work between muscles. Tap one to see the exact position.</p>
-    <div class="focus-cmp" style="grid-template-columns:repeat(${list.length},1fr)">${list.map(o => `
+  const V = ex.focus.areas;      // variations: more of them, each with its effect on the body
+  return `<section class="sec"><h2>Choose your ${focusWord(ex).toLowerCase()}</h2>
+    <p class="note" style="margin-top:-4px">${V ? 'Same cable, different position. Tap one to see the movement and what it does to your body.' : 'Small changes in stance and torso angle shift the work between muscles. Tap one to see the exact position.'}</p>
+    <div class="focus-cmp" style="grid-template-columns:repeat(${V ? 2 : list.length},1fr)">${list.map(o => `
       <button class="fc ${o.id === cur.id ? 'on' : ''}" data-act="focus" data-id="${ex.id}" data-v="${o.id}">
         <div class="fig-box">${thumb(withFocus(ex, o.id), show)}</div><b>${esc(o.label)}</b><span>${musclesOf(o.pri)}</span></button>`).join('')}</div>
+    ${V ? `<h3 class="cues-h">${esc(cur.label)}: what it does</h3><p class="fx">${cur.fx}</p>${workHTML(V, cur.work)}` : ''}
     <h3 class="cues-h">How to set up: ${esc(cur.label)}</h3>
-    <ul class="cues">${cur.cues.map(c => `<li>${c}</li>`).join('')}</ul></section>`;
+    <ul class="cues">${cur.cues.map(c => `<li>${c}</li>`).join('')}</ul>${V ? `<p class="note">${ex.focus.note}</p>` : ''}</section>`;
 }
 // Shown when the exercise is rated harder than the user's experience level.
 function levelNotice(ex, fid) {
@@ -453,7 +456,9 @@ function levelNotice(ex, fid) {
 function dodontHTML(ex, fid = '') {
   // with several pulley heights, only the mistakes of the chosen one
   const G = ex.focus?.grid, kind = id => [G.first, ...ex.focus.options].find(o => o.id === (id || ''))?.h;
-  return (ex.form || []).filter(p => FORM_PICS.has(p.file) && (!G || kind(p.setup) === kind(fid))).map(p => {
+  // a variation shows its own mistake first, then the one they all share (not on the floor: that position is different)
+  const own = p => (G ? kind(p.setup) === kind(fid) : p.setup ? p.setup === fid : fid !== 'floor');
+  return (ex.form || []).filter(p => FORM_PICS.has(p.file) && own(p)).sort((a, b) => (G ? 0 : !!b.setup - !!a.setup)).map(p => {
     const fig = (way, txt, icon) => `<figure class="${way}"><img src="img/ex/${p.file}-${way}.webp" alt="${way === 'ok' ? 'Right' : 'Wrong'}: ${esc(txt)}" loading="lazy" width="${p.wide ? 900 : 720}" height="${p.wide ? 522 : 900}"><figcaption><b>${small(icon, 15)}</b><span>${esc(txt)}</span></figcaption></figure>`;
     return `<button class="dodont${p.wide ? ' wide' : ''}" data-act="form-big" aria-label="Make the pictures bigger or smaller">${fig('ok', p.ok, ICON.check)}${fig('no', p.no, ICON.x)}</button>`;
   }).join('');
@@ -514,7 +519,7 @@ function exerciseView(id, fid = '') {
       ${d.sec.length ? `<div class="small muted" style="margin-top:6px">Also works</div>${legendRows(d.sec, 'is-sec')}` : ''}</div></section>
     <section class="sec"><h2>Recommended weight</h2>${recHTML(ex, last)}</section>
     <section class="sec"><h2>${small(ICON.flame, 17)} Energy</h2>${energyHTML(ex, fid, last)}</section>
-    ${ex.setup ? `<section class="sec"><h2>${small(ICON.sliders, 17)} How to set up the machine</h2><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}
+    ${ex.setup && !ex.focus?.areas ? `<section class="sec"><h2>${small(ICON.sliders, 17)} How to set up the machine</h2><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}
     <section class="sec"><h2>How to do it</h2><ol class="steps">${d.steps.map(s => `<li>${s}</li>`).join('')}</ol></section>
     <section class="sec"><h2>Right and wrong</h2>${dodont}<h3 class="sub">What to avoid</h3><ul class="avoid">${d.avoid.map(s => `<li>${s}</li>`).join('')}</ul></section>
     <section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>

@@ -183,7 +183,7 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
         g = add([0, 1, 2].map(j => q * q * a[j] + 2 * q * kk * m[j] + kk * kk * c[j]), out, v('g', 0.04));
         if (Q.hoff) g = add(g, Q.hoff);
       }
-      if (Q.h === 'hip') g = point('pelvis', [sg * 0.178, -0.05, 0.965]);                           // hand on the hip
+      if (Q.h === 'hip') g = point('pelvis', Q.hip ? val3(Q.hip, kk, sg) : [sg * 0.178, -0.05, 0.965]);                           // hand on the hip
       if (Q.on) { const [b, t, o] = Q.on, n = b.replace('*', s), e = NEXT[b.split('_')[0]], a = h0(n); g = point(n, add(e ? add(a, sub(h0(e + '_' + n.slice(-1)), a), t) : [0, 0, 0], val3(o, kk, sg))); }
       g = add(g, shift[i]);
       if (g[2] < 0.005 && !D.fix) g = [g[0], g[1], 0.005];
@@ -579,7 +579,7 @@ export function frameOf(ex, dir, aspect = 4 / 3, list = [0, 0.25, 0.5, 0.75, 1])
       else if (p.k === 'box' && p.m === 'dark') take(p.c, p.show || 0.12);
     }
   }
-  return { c: add(add(mul(right, (x0 + x1) / 2), up, (y0 + y1) / 2), dir, z / n), h: Math.max(y1 - y0, (x1 - x0) / aspect) * 1.1 };
+  return { c: add(add(mul(right, (x0 + x1) / 2), up, (y0 + y1) / 2), dir, z / n), h: Math.max(y1 - y0, (x1 - x0) / aspect) * 1.1 * (detailFor(ex).fit || 1) };
 }
 // Spots to zoom in on at moment k: the target muscles, the hands, the feet
 export function focusPoints(sc, hl = []) {

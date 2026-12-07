@@ -289,6 +289,7 @@ h3.sub { font-size: 14px; margin: 4px 0 8px; }
 .gs .seg button { padding: 9px 4px; }
 .gs .seg button.on { background: var(--accent-soft); color: var(--accent); }
 .gs p { margin: 8px 0 0; font-size: 14px; line-height: 1.45; }
+.fx { margin: 0; font-size: 14px; line-height: 1.45; }
 .gwork { display: grid; gap: 8px; font-size: 14px; }
 .gwork > div { display: grid; grid-template-columns: 104px 1fr 62px; align-items: center; gap: 10px; }
 .gwork i { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
