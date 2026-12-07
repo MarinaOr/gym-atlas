@@ -133,8 +133,8 @@ export const EXERCISES = [
       'Letting your knees cave inward.',
     ],
     fig: {
-      s: { ...SUPINE, P: [112, 152], A1: [154, 158], A2: [150, 158], W1: [118, 160] },
-      e: { P: [114, 126], t: 150, h: 14, W1: [124, 160] },
+      s: { ...SUPINE, P: [112, 152], A1: [154, 158], A2: [150, 158], W1: [112, 160] },
+      e: { P: [105.3, 126.1], t: 150, h: 14 },
       props: [{ k: 'mat', x: 34, w: 150 }],
     },
   },
@@ -175,9 +175,9 @@ export const EXERCISES = [
       'Front knee caving inward.',
     ],
     fig: {
-      s: { P: [106, 82], t: -86, A1: [130, 158], A2: [70, 120], ft2: 165, W1: ['S', 2, 53] },
+      s: { P: [106, 82], t: -86, A1: [130, 158], A2: [70, 120], ft2: 150, W1: ['S', 2, 53] },
       e: { P: [100, 116], t: -80 },
-      props: [{ k: 'bench', x: 30, y: 126, w: 46 }, { k: 'db', at: 'W1' }],
+      props: [{ k: 'bench', x: 27, y: 126, w: 40 }, { k: 'db', at: 'W1' }],
     },
   },
   {
@@ -265,8 +265,8 @@ export const EXERCISES = [
     ],
     fig: {
       vb: [0, -30, 240, 210],
-      s: { P: [110, 86], t: -80, A1: [142, 126], A2: [104, 158], W1: ['S', 2, 53] },
-      e: { P: [140, 50], t: -90, A2: [134, 122], ft2: 20 },
+      s: { P: [110, 86], t: -80, A1: [142, 126], A2: [94, 158], W1: ['S', 2, 53] },
+      e: { P: [140, 50], t: -90, A2: [138, 126], ft2: 0 },
       props: [{ k: 'rect', x: 118, y: 133, w: 58, h: 31, rx: 3 }, { k: 'db', at: 'W1' }],
     },
   },
@@ -450,9 +450,9 @@ export const EXERCISES = [
     ],
     fig: {
       path: 'line',
-      s: { P: [74, 132], t: -136, h: 12, A1: [106, 96], A2: [102, 98], ft1: -60, ft2: -60, W1: ['P', 10, -2] },
-      e: { A1: [130, 78], A2: [126, 80] },
-      props: legPressProps([-6, -14], [14, 6], [106, 96]),
+      s: { P: [74, 132], t: -136, h: 12, A1: [106, 96], A2: [106, 96], ft1: -127, ft2: -127, W1: ['P', 10, -2] },
+      e: { A1: [130, 78], A2: [130, 78] },
+      props: legPressProps([-7, -25], [13, 1], [106, 96]),
     },
   },
   {
@@ -470,8 +470,8 @@ export const EXERCISES = [
       'Lifting your hips off the seat.',
     ],
     fig: {
-      s: { P: [100, 118], t: -96, A1: [140, 156], A2: [136, 156], W1: ['P', 8, 8], ft1: 10 },
-      e: { A1: [176, 112], A2: [172, 113], ft1: -70 },
+      s: { P: [100, 118], t: -96, A1: [140, 156], A2: [140, 156], W1: ['P', 8, 8], ft1: 10 },
+      e: { A1: [176, 112], A2: [176, 112], ft1: -70 },
       props: [
         { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 56, h: 9 },
         { k: 'line', a: [104, 134], b: [104, 164], w: 5 },
@@ -494,7 +494,7 @@ export const EXERCISES = [
       'Hips peeling off the back pad.',
     ],
     fig: {
-      s: { P: [100, 82], t: -108, A1: [128, 154], A2: [124, 154], W1: ['S', 2, 10, 'l'], ft1: -12, ft2: -12 },
+      s: { P: [100, 82], t: -108, A1: [128, 154], A2: [124, 154], W1: ['S', 2, 10, 'l'], ft1: -14, ft2: -14 },
       e: { P: [78, 126], t: -112 },
       props: [
         { k: 'line', a: [36, 164], b: [96, 4], w: 5 },
@@ -518,7 +518,7 @@ export const EXERCISES = [
       'Torso leaning far forward.',
     ],
     fig: {
-      s: { P: [112, 80], t: -90, A1: [118, 158], A2: [110, 158], W1: ['S', 2, 53] },
+      s: { P: [70, 80], t: -90, A1: [74, 158], A2: [73, 158], W1: ['S', 2, 53] },
       e: { P: [108, 118], t: -88, A1: [146, 158], A2: [74, 150], ft2: 50 },
       props: [{ k: 'db', at: 'W1' }],
     },
@@ -606,8 +606,8 @@ export const EXERCISES = [
       'Using a range that is too short.',
     ],
     fig: {
-      s: { P: [100, 118], t: -96, A1: [176, 112], A2: [172, 113], ft1: -70, ft2: -70, W1: ['P', 8, 8] },
-      e: { A1: [128, 152], A2: [124, 152], ft1: 30, ft2: 30 },
+      s: { P: [100, 118], t: -96, A1: [176, 112], A2: [176, 112], ft1: -70, ft2: -70, W1: ['P', 8, 8] },
+      e: { A1: [128, 152], A2: [128, 152], ft1: 30, ft2: 30 },
       props: [
         { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 56, h: 9 },
         { k: 'line', a: [104, 134], b: [104, 164], w: 5 },
@@ -763,8 +763,8 @@ export const EXERCISES = [
     ],
     fig: {
       vb: [0, -16, 240, 196],
-      s: { P: [118, 78], t: -90, T1: [134, 150], T2: [130, 150], ft1: -22, ft2: -22, W1: ['S', 2, 9, 'l'] },
-      e: { P: [119, 66], ft1: 30, ft2: 30 },
+      s: { P: [118, 72.5], t: -90, T1: [134, 150], T2: [130, 150], ft1: -22, ft2: -22, W1: ['S', 2, 9, 'l'] },
+      e: { P: [119, 63], ft1: 30, ft2: 30 },
       props: [
         { k: 'rect', x: 127, y: 151, w: 26, h: 13, rx: 2 }, { k: 'rect', x: 80, y: -16, w: 7, h: 180, rx: 2, c: 'p2' },
         { k: 'line', a: ['S', -34, -9], b: ['S', -2, -9] },
@@ -1148,7 +1148,7 @@ export const EXERCISES = [
       e: { t: -96, W1: ['P', 20, 17, 'l'] },
       props: [
         { k: 'rect', x: 46, y: 131, w: 74, h: 8 }, { k: 'line', a: [80, 139], b: [80, 164], w: 5 },
-        { k: 'pad', a: [160, 126], b: [162, 160], w: 5 }, { k: 'stack', x: 206, y: 40, h: 124 },
+        { k: 'pad', a: [167, 118], b: [155, 152], w: 5 }, { k: 'stack', x: 206, y: 40, h: 124 },
         { k: 'cable', from: [206, 120], to: 'W1' }, { k: 'handle', at: 'W1' },
       ],
     },
@@ -2058,7 +2058,7 @@ export const EXERCISES = [
       'Twisting your hips open.',
     ],
     fig: {
-      s: { P: [108, 86], t: -38, A1: [116, 140], A2: [114, 158], ft1: 20, W1: ['S', 18, 20] },
+      s: { P: [108, 86], t: -38, A1: [116, 140], A2: [114, 158], ft1: 20, ft2: 0, W1: ['S', 18, 20] },
       e: { A1: [50, 100], ft1: 70 },
       props: [
         { k: 'pad', a: ['S', -22, 14, 'l'], b: ['S', 2, 14, 'l'], w: 9 }, { k: 'line', a: [142, 92], b: [142, 164], w: 5 },
@@ -2123,7 +2123,7 @@ export const EXERCISES = [
       'Bending at the hips instead of rounding the spine.',
     ],
     fig: {
-      s: { P: [96, 118], t: -96, A1: [138, 156], A2: [134, 156], W1: ['S', 4, 10, 'l'] },
+      s: { P: [96, 118], t: -96, A1: [138, 158], A2: [134, 158], W1: ['S', 4, 10, 'l'] },
       e: { t: -40, sp: 10, h: 16 },
       props: [
         { k: 'rect', x: 66, y: 125, w: 46, h: 9 }, { k: 'line', a: [88, 134], b: [88, 164], w: 5 },
@@ -2275,11 +2275,11 @@ export const EXERCISES = [
     ],
     fig: {
       lag: 0.45,
-      s: { P: [79, 144], t: -70, A1: [126, 148], A2: [124, 150], ft1: -30, ft2: -30, W1: [152, 124] },
+      s: { P: [79, 144], t: -70, A1: [126, 148], A2: [124, 150], ft1: -50, ft2: -50, W1: [152, 124] },
       e: { P: [52, 144], t: -112, A1: [126, 148], A2: [124, 150], W1: ['S1', 26, 25] },
       props: [
         { k: 'line', a: [30, 156], b: [190, 156], w: 5 }, { k: 'pad', a: ['P', -10, 8], b: ['P', 10, 8], w: 6 },
-        { k: 'pad', a: [122, 134], b: [134, 156], w: 5 }, { k: 'circ', at: [176, 130], r: 14 },
+        { k: 'pad', a: [147, 137], b: [128, 160], w: 5 }, { k: 'circ', at: [176, 130], r: 14 },
         { k: 'cable', from: [166, 128], to: 'W1' }, { k: 'line', a: [178, 144], b: [182, 164], w: 4 }, { k: 'line', a: [34, 156], b: [34, 164], w: 4 },
       ],
     },
@@ -2301,11 +2301,11 @@ export const EXERCISES = [
     ],
     fig: {
       vb: [0, -28, 240, 208],
-      s: { P: [110, 76], t: -84, A1: [128, 128], A2: [104, 150], ft1: 0, ft2: 0, W1: ['S1', 22, 38], W2: ['S2', 22, 38] },
-      e: { P: [120, 56], A1: [128, 128], A2: [152, 106] },
+      s: { P: [116, 74], t: -84, A1: [136, 130], A2: [108, 150], ft1: 0, ft2: 0, W1: ['S1', 22, 38], W2: ['S2', 22, 38] },
+      e: { A1: [108, 150], A2: [136, 130] },
       props: [
         { k: 'rect', x: 96, y: 150, w: 30, h: 6 }, { k: 'rect', x: 120, y: 128, w: 30, h: 6 }, { k: 'rect', x: 144, y: 106, w: 30, h: 6 },
-        { k: 'line', a: [182, 164], b: [182, 46], w: 6 }, { k: 'line', a: [182, 76], b: [148, 74], w: 3 },
+        { k: 'line', a: [182, 164], b: [182, 46], w: 6 }, { k: 'line', a: [182, 69], b: [124, 69], w: 3 },
       ],
     },
   },
@@ -2340,11 +2340,11 @@ export const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 // the illustrated position (s/e override the base poses) and the setup cues.
 const QUADS = ['quad_vl', 'quad_rf', 'quad_vm'];
 // Leg press machine. a, b: footplate corners relative to the foot; foot: the foot's start position.
-// The sled rail runs through the footplate, in the direction the plate travels.
+// The sled rails run along the lower edge of the footplate, in the direction the plate travels, so they never cover the feet.
 function legPressProps(a, b, foot) {
-  const c = [foot[0] + (a[0] + b[0]) / 2, foot[1] + (a[1] + b[1]) / 2], at = k => [Math.round(c[0] + 0.8 * k), Math.round(c[1] - 0.6 * k)];
+  const c = [foot[0] + (a[0] + b[0]) / 2 + 11, foot[1] + (a[1] + b[1]) / 2 + 15], at = k => [Math.round(c[0] + 0.8 * k), Math.round(c[1] - 0.6 * k)];
   return [
-    { k: 'line', a: at(-6), b: at(110), w: 5 }, { k: 'line', a: [70, 142], b: [70, 164], w: 5 },
+    { k: 'line', a: at(-6), b: at(110), w: 5 }, { k: 'line', a: at(-5), b: [at(-5)[0], 160], w: 4 }, { k: 'line', a: [70, 142], b: [70, 164], w: 5 },
     { k: 'line', a: [70, 160], b: [176, 160], w: 4 }, { k: 'line', a: [176, 160], b: at(95), w: 4 },
     { k: 'pad', a: ['P', -4, -13, 'l'], b: ['N', 2, -13, 'l'], w: 8 },
     { k: 'pad', a: ['A1', ...a], b: ['A1', ...b], w: 6, z: 'f' },
@@ -2363,7 +2363,7 @@ const FOCUS = {
         s: { P: [106, 86], t: -68, A1: [138, 158], A2: [70, 120] }, e: { P: [96, 118], t: -48 } },
       { id: 'quads', label: 'Quads', pri: QUADS, sec: ['glute_max', 'adductors'],
         cues: ['Use a shorter stride: front foot closer to the bench.', 'Keep your torso upright and go straight down, like an elevator.', 'Let the front knee travel forward over the toes, heel down.', 'Push through the whole front foot.'],
-        s: { P: [100, 82], t: -91, A1: [124, 158], A2: [66, 120] }, e: { P: [100, 120], t: -89 } },
+        s: { P: [100, 82], t: -91, A1: [124, 158], A2: [70, 120] }, e: { P: [100, 120], t: -89 } },
     ],
   },
   'back-squat': {
@@ -2383,10 +2383,10 @@ const FOCUS = {
     options: [
       { id: 'quads', label: 'Quads (feet low)', pri: QUADS, sec: ['glute_max', 'adductors'],
         cues: ['Place your feet low on the platform, hip-width apart.', 'Let your knees travel forward past your toes as you lower.', 'Keep your heels down the whole time.'],
-        s: { A1: [108, 100], A2: [104, 102] }, e: { A1: [132, 82], A2: [128, 84] }, props: legPressProps([-13, -28], [8, -1], [108, 100]) },
+        s: { A1: [108, 100], A2: [108, 100] }, e: { A1: [132, 82], A2: [132, 82] }, props: legPressProps([-9, -29], [11, -3], [108, 100]) },
       { id: 'glutes', label: 'Glutes & hamstrings (feet high)', pri: ['glute_max', 'hams_st'], sec: ['quad_vl', 'adductors', 'hams_bf'],
         cues: ['Place your feet high on the platform, a bit wider than shoulders, toes slightly out.', 'Push through your heels.', 'Lower until your hips are just about to lift off the seat. Most of the glute work happens in that deep hip bend.'],
-        s: { A1: [100, 92], A2: [96, 94] }, e: { A1: [124, 74], A2: [120, 76] }, props: legPressProps([3, -7], [24, 19], [100, 92]) },
+        s: { A1: [100, 92], A2: [100, 92] }, e: { A1: [124, 74], A2: [124, 74] }, props: legPressProps([-1, -21], [19, 5], [100, 92]) },
     ],
   },
   'hack-squat': {
@@ -2405,10 +2405,10 @@ const FOCUS = {
     options: [
       { id: 'quads', label: 'Quads (short step)', pri: QUADS, sec: ['glute_max', 'adductors'],
         cues: ['Take a shorter step.', 'Keep your torso upright.', 'Let the front knee travel forward over the toes.'],
-        e: { P: [112, 120], t: -92, A1: [140, 158], A2: [84, 150] } },
+        e: { P: [112, 120], t: -92, A1: [140, 158], A2: [84, 150] }, s: { P: [80, 80], A1: [84, 158], A2: [83, 158] } },
       { id: 'glutes', label: 'Glutes (long step)', pri: ['glute_max'], sec: ['hams_bf', 'quad_vl', 'adductors'],
         cues: ['Take a longer step so the front shin stays close to vertical.', 'Lean your torso forward slightly (about 20–30°).', 'Push through the front heel to come up.'],
-        e: { P: [104, 118], t: -66, A1: [152, 158], A2: [70, 150] } },
+        e: { P: [104, 118], t: -66, A1: [152, 158], A2: [70, 150] }, s: { P: [66, 80], A1: [70, 158], A2: [69, 158] } },
     ],
   },
   'step-up': {

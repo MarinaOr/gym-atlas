@@ -53,7 +53,14 @@ export function makeHair(lay = null) {
   function tick(sc, S, C, X, rounds) {
     const seg = C.length / (C.n - 1), base = sc.point('head', C.base), dir = unit(sub(sc.point('head', add(C.base, C.out)), base));
     if (lay && C === CHAINS[0]) { X.pts = lay; return; }
-    if (C.still) { X.pts = Array.from({ length: C.n }, (_, i) => { const t = i / (C.n - 1); return sc.point('head', add(add(C.base, C.out, C.length * t), C.still, t * t * 2 - t)); }); return; }
+    if (C.still) {                                   // the strands follow the head; leaning back or face down they fall the way they would
+      const o = sc.point('head', [0, 0, 0]), g = [0, 1, 2].map(j => -(sc.point('head', [0, 1, 2].map(i => +(i === j)))[2] - o[2])), sg = Math.sign(C.base[0]), back = Math.max(0, g[1]);
+      const fall = unit(add(C.out, [sg * Math.max(0, g[0] * sg) * 0.5 + sg * back * 0.12, g[1] * 1.5, Math.min(0.3, g[2] + 1)]));
+      let p = C.base; const d = C.length / (C.n - 1), list = [p];
+      for (let i = 1; i < C.n; i++) { const t = i / (C.n - 1); p = add(p, unit(add(mul(C.out, 1 - t ** 0.6), fall, t ** 0.6)), d); list.push(p); }
+      X.pts = list.map((q, i) => { const t = i / (C.n - 1); return sc.point('head', add(q, C.still, t * t * 2 - t)); });
+      return;
+    }
     if (!X.pts) X.pts = Array.from({ length: C.n }, (_, i) => add(base, unit(add(dir, [0, 0, -1], i / C.n * 1.6)), seg * i));
     const p = X.pts;
     for (let i = 2; i < C.n; i++) p[i] = add(p[i], [0, 0, -0.004]);       // sinks to where it hangs; no speed, so no bounce

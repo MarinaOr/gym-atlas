@@ -1,6 +1,6 @@
 // Offline support: serve from cache first, refresh the cache in the background.
-const VERSION = 'gym-atlas-v34';
-const IMAGES = 'gym-atlas-img-v7';   // 3D renders: kept across app updates (bump only when most of them change)
+const VERSION = 'gym-atlas-v35';
+const IMAGES = 'gym-atlas-img-v8';   // 3D renders: kept across app updates (bump only when most of them change)
 const REDONE = /$^/;   // images remade since then, e.g. /[/](back-squat|rdl)-/: downloaded again (now: none)
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',

@@ -118,8 +118,8 @@ svg:not([width]):not(.bm):not(.chart) { max-width: 100%; }
 /* ---------- exercise detail ---------- */
 .hero { position: relative; margin: -14px -14px 0; }
 .hero .fig-box { border-radius: 0; aspect-ratio: 4 / 3; max-height: 62vh; width: 100%; }
-@media (min-width: 640px) { .hero { margin: 0; } .hero .fig-box { border-radius: var(--r); } }
-.hero-ctl { position: absolute; left: 10px; right: 10px; bottom: 10px; display: flex; justify-content: space-between; align-items: center; }
+@media (min-width: 640px) { .hero { margin: 0; border-radius: var(--r); overflow: hidden; } }
+.hero-ctl { padding: 8px 12px; background: #17181c; display: flex; justify-content: space-between; align-items: center; }
 .hero-ctl .seg { background: var(--card); }
 .play { width: 40px; height: 40px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); display: grid; place-items: center; }
 .play svg { width: 18px; height: 18px; }
@@ -811,7 +811,7 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .hero .slow[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .hero.is3d #anim-seg { display: none; }
 .hero.is3d .grow { display: grid; position: absolute; top: 10px; left: 10px; width: 34px; height: 34px; }
-.hero.big .fig-box { aspect-ratio: auto; height: 74vh; max-height: none; }
+.hero.big .fig-box { aspect-ratio: auto; height: calc(100vh - 256px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); height: calc(100dvh - 256px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height: 300px; max-height: none; }   /* the play bar stays above the button at the bottom */
 .cam-row { display: none; margin-top: 10px; }
 .hero.is3d + .cam-row { display: block; }
 .cam-2 { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }

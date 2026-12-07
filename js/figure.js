@@ -131,6 +131,8 @@ function solve(p, front) {
   const foot = (A, T, ft) => A ? at(A, J) : add(at(T, J), dir(ft), -fl);
   [J.K1, J.A1] = ik(J.P1, foot(p.A1, p.T1, p.ft1), th, sh, p.kb1);
   [J.K2, J.A2] = ik(J.P2, foot(p.A2, p.T2, p.ft2), th, sh, p.kb2);
+  J.G1 = at(p.W1, J); J.G2 = at(p.W2, J);
+  J.F1 = foot(p.A1, p.T1, p.ft1); J.F2 = foot(p.A2, p.T2, p.ft2);      // where the ankles are meant to be, also when the leg is too short
   J.T1 = add(J.A1, dir(p.ft1), fl);
   J.T2 = add(J.A2, dir(p.ft2), fl);
   J.sp = p.sp;
@@ -157,7 +159,7 @@ export function hlFor(ex, MUSCLES) {
 }
 // Joint positions and resolved equipment for one moment of an exercise (k: 0 start … 1 end, or 'bad').
 // Used by body3d.js to pose the 3D figure.
-const JOINTS = ['P', 'N', 'S', 'H', 'S1', 'S2', 'P1', 'P2', 'E1', 'W1', 'E2', 'W2', 'K1', 'A1', 'T1', 'K2', 'A2', 'T2'];
+const JOINTS = ['P', 'N', 'S', 'H', 'S1', 'S2', 'P1', 'P2', 'E1', 'W1', 'E2', 'W2', 'K1', 'A1', 'T1', 'K2', 'A2', 'T2', 'F1', 'F2', 'G1', 'G2'];
 export function sceneData(ex, k, exact = false) {
   const r1 = exact ? n => n : n => Math.round(n * 10) / 10;
   const c = compile(ex);

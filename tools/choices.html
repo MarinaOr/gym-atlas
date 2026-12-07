@@ -52,7 +52,7 @@
       cutout(big, o);
       const f = document.createElement('figure'), c = document.createElement('canvas'); c.width = c.height = SIZE; f.append(c, name); $('g').append(f);
       const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(big, 0, 0, SIZE, SIZE);
-      if (keep) { const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.84)), res = await fetch(`/img/pick/${name}.webp`, { method: 'PUT', body: blob }); if (!res.ok) throw new Error(`${name}: ${res.status}`); bytes += blob.size; }
+      if (keep) { const blob = await new Promise(r => c.toBlob(r, 'image/webp', 0.84)); let res; for (let t = 0; t < 5 && !res?.ok; t++) { if (t) await new Promise(r => setTimeout(r, 400)); res = await fetch(`/img/pick/${name}.webp`, { method: 'PUT', body: blob }); } if (!res.ok) throw new Error(`${name}: ${res.status}`); bytes += blob.size; }
       n++;
     }
     $('log').textContent = `${n} pictures · ${Math.round(bytes / 1000)} kB`;

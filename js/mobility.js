@@ -14,7 +14,7 @@ export const MOVES = [
     steps: ['Bike, rower, cross-trainer or brisk walk on the treadmill.', 'Easy pace: you should still be able to talk.', 'Aim to feel warm and slightly out of breath.'],
     fig: {
       s: { ...STAND, W1: ['S', 14, 48], W2: ['S', -10, 50] },
-      e: { A1: [126, 120], ft1: 30, W1: ['S', -10, 50], W2: ['S', 14, 48] },
+      e: { A1: [126, 120], ft1: 30, ft2: 0, W1: ['S', -10, 50], W2: ['S', 14, 48] },
     },
   },
   {
@@ -64,7 +64,7 @@ export const MOVES = [
     pri: ['hams_bf', 'hip_flexors', 'glute_max'], sec_m: ['quad_rf'],
     steps: ['Hold a wall or rack for balance.', 'Swing one leg forward and back like a pendulum, keeping your torso tall.', 'Gradually increase the range, then switch legs.'],
     fig: {
-      s: { P: [110, 80], t: -90, A1: [80, 146], A2: [110, 158], W1: [152, 62], ft1: 40 },
+      s: { P: [110, 80], t: -90, A1: [80, 146], A2: [110, 158], W1: [152, 62], ft1: 40, ft2: 0 },
       e: { A1: [168, 126], ft1: -50 },
       props: [{ k: 'rect', x: 158, y: 0, w: 10, h: 164, rx: 0, c: 'p2' }],
     },
@@ -108,7 +108,7 @@ export const MOVES = [
     pri: ['quad_rf', 'quad_vl'], sec_m: ['hip_flexors'],
     steps: ['Hold a wall for balance and grab one ankle behind you.', 'Pull your heel toward your glute, knees close together.', 'Tuck your pelvis slightly to feel it more in the front of the thigh.'],
     fig: {
-      s: { P: [110, 80], t: -90, A1: [98, 88], A2: [110, 158], ft1: -100, W1: [100, 94], W2: [150, 60] },
+      s: { P: [110, 80], t: -90, A1: [98, 88], A2: [110, 158], ft1: -100, ft2: 0, W1: [100, 94], W2: [150, 60] },
       e: { A1: [95, 86], W1: [97, 92] },
       props: [{ k: 'rect', x: 156, y: 0, w: 10, h: 164, rx: 0, c: 'p2' }],
     },
@@ -168,8 +168,8 @@ export const MOVES = [
     pri: ['chest_mid', 'delt_front'], sec_m: ['biceps', 'chest_upper'],
     steps: ['Place your forearm or hand on a door frame or rack at shoulder height.', 'Step forward with the same-side foot and turn your chest away.', 'Keep your shoulder down, away from your ear.'],
     fig: {
-      s: { P: [108, 80], t: -90, A1: [124, 158], A2: [100, 158], W1: ['S', -50, -2], W2: ['S', 3, 53] },
-      e: { P: [112, 81], t: -84, W1: ['S', -50, 4] },
+      s: { P: [103, 80], t: -90, A1: [119, 158], A2: [95, 158], W1: ['S', -50, -2], W2: ['S', 3, 53] },
+      e: { P: [105, 81], t: -89, W1: ['S', -50, 4] },
       props: [{ k: 'rect', x: 50, y: 0, w: 10, h: 164, rx: 0, c: 'p2' }],
     },
   },
@@ -198,8 +198,8 @@ export const MOVES = [
     pri: ['lats', 'lower_back'], sec_m: ['glute_max', 'delt_rear'],
     steps: ['Kneel and sit your hips back toward your heels.', 'Walk your hands forward on the floor and let your chest sink.', 'Walk the hands to one side, then the other, to stretch each lat.'],
     fig: {
-      s: { P: [86, 140], t: 10, h: 6, A1: [60, 158], A2: [62, 158], ft1: 180, ft2: 180, W1: [196, 158] },
-      e: { P: [80, 142], t: 12 },
+      s: { P: [74, 141], t: -12, sp: 9, h: 14, A1: [60, 158], A2: [62, 158], ft1: 180, ft2: 180, W1: [160, 160] },
+      e: { P: [70, 143], t: -8, sp: 10 },
       props: [{ k: 'mat', x: 40, w: 180 }],
     },
   },
