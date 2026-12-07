@@ -119,8 +119,51 @@ const thrustMachine = ({ box, cyl, point, add, sub, unit, frameRot, X, Y, Z, R, 
   for (const y of [0.76, pc[1] - 0.24]) cyl([-0.36, y, 0.04], [0.36, y, 0.04], 0.03, 'frame');
 };
 
-// Foot rests of the inner and outer thigh machines, on arms that swing with the legs
-const legArms = side => ({ pedal, cyl, box, R, S }) => { for (const i of [1, 2]) { const c = pedal(i, 0.2, 0.11, -0.06), k = R['K' + i], s = i === 1 ? -1 : 1, p = [k[0] + s * side * 0.088, k[1] + 0.09, k[2] + 0.045]; box(p, [0.05, 0.17, 0.13], 'dark', 0.02).hold = true; cyl([p[0], p[1], p[2] - 0.08], [c[0] * 0.9, -0.12, 0.3], 0.016, 'frame'); cyl([c[0], c[1] + 0.09, c[2]], [c[0] * 0.9, -0.12, 0.3], 0.016, 'frame'); cyl([c[0] * 0.9, -0.12, 0.3], [s * 0.06, -0.05, 0.42], 0.018, 'frame'); } };
+// The machines for the outer thigh (side 1: pads outside the knees) and the inner thigh (side -1: pads between them).
+// Each leg lies on an arm that turns around an upright axle below the hip, so pad, foot rest and leg move as one piece;
+// a cable from the arms lifts the weights. The arrows on the floor show which way the knees go.
+const thighMachine = (side, turn) => ({ pedal, grip, box, cyl, ball, R, G, k, frameRot, point, add, mul, X, Y, Z }) => {
+  const hold = (...p) => Object.assign(box(...p), { hold: true }), SEAT = 0.5, ARM = 0.36;
+  // seat and back rest, on a post each, and the base
+  box([0, -0.02, SEAT], [0.36, 0.38, 0.08], 'dark', 0.028);
+  box([0, 0.17, 0.96], [0.34, 0.08, 0.66], 'dark', 0.03);
+  cyl([0, 0.06, 0.04], [0, 0.06, SEAT - 0.04], 0.034, 'frame');
+  cyl([0, 0.27, 0.04], [0, 0.27, 1.12], 0.03, 'frame');
+  for (const z of [0.78, 1.08]) cyl([0, 0.27, z], [0, 0.2, z], 0.022, 'frame');
+  cyl([0, 0.42, 0.035], [0, -0.16, 0.035], 0.034, 'frame');
+  cyl([-0.34, 0.42, 0.035], [0.84, 0.42, 0.035], 0.034, 'frame');
+  cyl([-0.26, -0.16, 0.035], [0.26, -0.16, 0.035], 0.03, 'frame');
+  // handles beside the seat
+  for (const i of [1, 2]) { const s = Math.sign(G[i][0]); grip(i, [G[i][0], G[i][1] + 0.1, G[i][2] - 0.02], 0.065); cyl([G[i][0], G[i][1] + 0.1, G[i][2] - 0.02], [s * 0.12, 0.1, SEAT - 0.05], 0.014, 'frame'); }
+  // the two swinging arms
+  for (const i of [1, 2]) {
+    const s = i === 1 ? -1 : 1, hip = R['P' + i], q = turn(k) * Math.PI / 180, f = [s * Math.sin(q), -Math.cos(q), 0], n = [s * Math.cos(q), Math.sin(q), 0];
+    const at = (fw, out, z) => [hip[0] + f[0] * fw + n[0] * out, hip[1] + f[1] * fw + n[1] * out, z], o = side * 0.128, zk = (hip[2] + R['K' + i][2]) / 2;
+    cyl([hip[0], hip[1], ARM - 0.07], [hip[0], hip[1], SEAT - 0.04], 0.03, 'metal');                            // axle
+    cyl([hip[0], hip[1], ARM - 0.05], [0, 0.06, ARM - 0.05], 0.026, 'frame');
+    cyl(at(0, 0, ARM), at(0.25, 0, ARM), 0.022, 'frame'); cyl(at(0.25, 0, ARM), at(0.31, o * 1.28, ARM), 0.022, 'frame'); ball(at(0.25, 0, ARM), 0.022, 'frame'); ball(at(0.31, o * 1.28, ARM), 0.022, 'frame');
+    cyl(at(0.31, o * 1.28, ARM), at(0.31, o * 1.28, zk), 0.018, 'frame');
+    hold(at(0.31, o * 0.92, zk), [0.055, 0.2, 0.15], 'dark', 0.024, frameRot(Y, Z, f, Z));                      // pad at the knee
+    const c = pedal(i, 0.25, 0.12, -0.06), low = at(0.31, o * 1.28, c[2] - 0.02);                                  // foot rest
+    cyl(at(0.31, o * 1.28, ARM), low, 0.018, 'frame'); ball(low, 0.018, 'frame'); cyl(low, add(c, Z, -0.02), 0.016, 'frame');
+    // arrow on the floor in front of the foot
+    const A = [0, 1].map(turn), r = 0.74, p = u => { const w = (A[0] + (A[1] - A[0]) * u) * Math.PI / 180; return [hip[0] + s * Math.sin(w) * r, hip[1] - Math.cos(w) * r, 0.004]; };
+    for (let j = 0; j < 12; j++) { const a = p(j / 12 * 0.84), b = p((j + 1) / 12 * 0.84), l = add(b, mul(a, -1)); hold(mul(add(a, b), 0.5), [Math.hypot(...l) + 0.003, 0.034, 0.004], 'arrow', 0.001, frameRot(X, Z, l, Z)).show = 0.03; }
+    const tip = p(1), back = p(0.8), l = add(tip, mul(back, -1)), w = [-l[1], l[0], 0];
+    for (const e of [-0.6, 0.6]) { const b = add(back, w, e), m = add(tip, mul(b, -1)); hold(mul(add(tip, b), 0.5), [Math.hypot(...m) + 0.016, 0.034, 0.004], 'arrow', 0.001, frameRot(X, Z, m, Z)).show = 0.05; }
+  }
+  // weights: the chosen ones go up with the legs
+  const x = 0.68, y = 0.42, up = 0.03 + 0.24 * k, N = 14, H = 0.034;
+  for (const e of [-0.19, 0.19]) cyl([x + e, y, 0.03], [x + e, y, 1.32], 0.026, 'frame');
+  hold([x, y, 1.33], [0.46, 0.14, 0.09], 'dark', 0.025).show = 0.1;
+  hold([x, y, 0.07], [0.42, 0.16, 0.06], 'dark', 0.012);
+  for (const e of [-0.1, 0.1]) cyl([x + e, y, 0.08], [x + e, y, 1.3], 0.009, 'metal');
+  for (let j = 0; j < N; j++) hold([x, y, 0.12 + j * H + (j > 7 ? up : 0)], [0.29, 0.13, H - 0.001], 'weight', 0.007);
+  const top = 0.12 + N * H + up;
+  cyl([x, y, 0.12 + 7.5 * H], [x, y, top + 0.02], 0.011, 'metal'); cyl([x, y, top + 0.02], [x, y, 1.28], 0.005, 'cable', 8);
+  cyl([x, y - 0.06, 0.12 + 8 * H + up], [x, y - 0.1, 0.12 + 8 * H + up], 0.011, 'arrow');                          // the pin
+};
+const thighs = (side, a, b) => ({ swing: [a, b], noprops: ['rect', 'line', 'pad'], yaw: 19, pitch: 17, fit: 0.96, arm1: { grab: [-0.3, 0.03, 0.62] }, arm2: { grab: [0.3, 0.03, 0.62] }, thumb: [0, -1, 0.1], pole: [0.35, 1, -0.2], curl: 1, extra: thighMachine(side, k => a + (b - a) * k) });
 // Moving stairs: each step lies under the foot that rides down, and the others follow at the same distance
 const stairs = ({ box, cyl, map, R, back }) => {
   const i = back ? 2 : 1, f = R['A' + i], t = [f[1] - 0.085, f[2] - 0.0701], dy = -0.289, dz = 0.2064;
@@ -138,8 +181,9 @@ const pressSeat = ({ box, cyl, point, G, add, sub, unit, hand, frameRot, X, Y })
 const seatGrips = ({ grip, G }) => { for (const i of [1, 2]) grip(i, [Math.sign(G[i][0]) * 0.15, G[i][1] + 0.03, 0.35]); };
 
 const D = {
-  'hip-abduction': { rest: 0.09, noprops: ['pad'], extra: legArms(1) },
-  'hip-adduction': { rest: 0.09, noprops: ['pad'], extra: legArms(-1) },
+  'hip-abduction': thighs(1, 3, 40),
+  'hip-abduction@lean': thighs(1, 3, 40),
+  'hip-adduction': thighs(-1, 40, 12),
   'st-hamstring': { on: ['calf_*', 0.5, [0.01, -0.07, 0]], h: 'flat', fingers: [0.1, -0.1, -1], palm: [0, 1, 0], pole: [1, 0.1, 0.2], curl: 0.4, st: 0.11 },
   // ---- glutes and legs
   'hip-thrust': { bar: 'hips', g: 0.32, h: 'pro', st: 0.17, to: 12, pole: [0.6, 0.6, -0.4] },

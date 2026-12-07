@@ -296,7 +296,7 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
       const s = SIDE[i], sg = s === 'l' ? 1 : -1, out = [sg, 0, 0], r0 = REST[s]; let ft = d['ft' + i];
       const Q = D['leg' + i] ? { ...D, ...D['leg' + i] } : D, v = (n, def) => val(Q[n] ?? def, kk);
       const standing = side || Math.abs(ft - 90) < 60;                     // front view: the foot points at the viewer
-      const toe = v('to', side ? 6 : standing ? clamp((i === '1' ? ft - 90 : 90 - ft) * 1.4, 4, 55) : 0) * RAD;
+      let toe = v('to', side ? 6 : standing ? clamp((i === '1' ? ft - 90 : 90 - ft) * 1.4, 4, 55) : 0) * RAD;
       const hip = head('thigh_' + s);
       let ankle = D.crank && !bad ? crank(i) : J3('F' + (pair ? '1' : i)), lift = 0;
       if (Q.way && !bad) { const w = along(Q.way, kk); ankle = map(w); ft = w[2]; }                // the foot follows a path [x, y, foot angle]
@@ -319,6 +319,8 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
       const kn = v('kn', toe / RAD) * RAD;
       if (side && kn) pole = add(mul(pole, Math.cos(kn)), out, Math.sin(kn));
       if (Q.kpole) pole = val3(Q.kpole, kk, sg);
+      // sitting with the leg turned out around the hip, in one piece: thigh level, shin hanging, foot in line with the thigh
+      if (Q.swing) { toe = v('swing') * RAD; pole = [sg * Math.sin(toe), -Math.cos(toe), 0]; ankle = add(add(hip, pole, TH * 0.998 + CA * 0.2), Z, -TH * 0.05 - CA * 0.98); }
       pole = unit(pole);
       // kneeling: the shin lies on the floor and the top of the foot rests on it, toes pointing back
       const kneel = side && !Q.foot && Math.abs(ft - 180) < 12 ? clamp((0.17 - ankle[2]) / 0.07, 0, 1) : 0, rest = restAt(Q.rest), x = sg * 0.175;
@@ -511,7 +513,7 @@ function fitProps(ex, sc) {
 export const MATERIALS = {
   metal: { c: [0.42, 0.45, 0.5], rough: 0.32, metal: 0.75 }, dark: { c: [0.035, 0.04, 0.05], rough: 0.55, metal: 0 },
   frame: { c: [0.09, 0.1, 0.12], rough: 0.4, metal: 0.5 }, plate: { c: [0.06, 0.065, 0.075], rough: 0.45, metal: 0.2 },
-  cable: { c: [0.6, 0.62, 0.66], rough: 0.3, metal: 0.8 }, band: { c: [0.15, 0.7, 0.45], rough: 0.5, metal: 0 }, strap: { c: [0.3, 0.32, 0.36], rough: 0.7, metal: 0 }, mat: { c: [0.05, 0.06, 0.08], rough: 0.8, metal: 0 },
+  cable: { c: [0.6, 0.62, 0.66], rough: 0.3, metal: 0.8 }, band: { c: [0.15, 0.7, 0.45], rough: 0.5, metal: 0 }, strap: { c: [0.3, 0.32, 0.36], rough: 0.7, metal: 0 }, weight: { c: [0.075, 0.08, 0.095], rough: 0.5, metal: 0.3 }, arrow: { c: [0.62, 0.05, 0.05], rough: 0.8, metal: 0 }, mat: { c: [0.05, 0.06, 0.08], rough: 0.8, metal: 0 },
 };
 function buildProps(sc) {
   const { d, D, side, map, J3, joints: R, grips: G, hand } = sc, out = [], W = 0.34, Y = [0, 1, 0];
@@ -656,7 +658,7 @@ export function frameOf(ex, dir, aspect = 4 / 3, list = [0, 0.25, 0.5, 0.75, 1])
     take(s.grips[1], 0.1); take(s.grips[2], 0.1);
     for (const p of s.props) {
       if (p.k === 'cyl' && p.m === 'plate') { take(p.a, p.r * 0.8); take(p.b, p.r * 0.8); } else if (p.k === 'ball') take(p.c, p.r);
-      else if (p.k === 'box' && p.m === 'dark') take(p.c, p.show || 0.12);
+      else if (p.k === 'box' && (p.m === 'dark' || p.show)) take(p.c, p.show || 0.12);
     }
   }
   return { c: add(add(mul(right, (x0 + x1) / 2), up, (y0 + y1) / 2), dir, z / n), h: Math.max(y1 - y0, (x1 - x0) / aspect) * 1.1 * (detailFor(ex).fit || 1) };

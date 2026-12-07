@@ -1,7 +1,7 @@
 // Offline support: serve from cache first, refresh the cache in the background.
-const VERSION = 'gym-atlas-v35';
+const VERSION = 'gym-atlas-v36';
 const IMAGES = 'gym-atlas-img-v8';   // 3D renders: kept across app updates (bump only when most of them change)
-const REDONE = /$^/;   // images remade since then, e.g. /[/](back-squat|rdl)-/: downloaded again (now: none)
+const REDONE = /[/](hip-abduction|hip-adduction)-/;   // images remade since then: downloaded again (none: /$^/)
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/data.js', 'js/figure.js', 'js/bodymap.js', 'js/store.js', 'js/load.js', 'js/plangen.js', 'js/scale.js', 'js/mobility.js', 'js/plancheck.js', 'js/setup.js', 'js/stats.js', 'js/renders.js', 'js/timing.js', 'js/form.js', 'js/muscles3d.js', 'js/goals.js', 'js/weekplan.js', 'js/energy.js', 'js/body3d.js', 'js/body-rig.js', 'js/detail3d.js', 'js/viewer3d.js', 'js/hair3d.js', 'img/body.bin',
