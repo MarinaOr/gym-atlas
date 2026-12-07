@@ -71,7 +71,20 @@ svg:not([width]):not(.bm):not(.chart) { max-width: 100%; }
 .chips::-webkit-scrollbar { display: none; }
 .chip { flex: none; padding: 7px 13px; border-radius: 99px; background: var(--card); border: 1px solid var(--line); font-size: 13.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
 .chip.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent-line); }
-.chips.sub .chip { font-size: 12.5px; padding: 5px 11px; }
+/* choices with a picture: muscles and equipment */
+.pchoice { flex: none; width: 76px; padding: 0; border: 0; background: none; color: var(--muted); text-align: center; }
+.ppic { position: relative; display: block; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--studio); box-shadow: inset 0 0 0 1px var(--line); }
+.ppic img { display: block; width: 100%; height: 100%; }
+.pchoice .ppic::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.pchoice.on .ppic::after { box-shadow: inset 0 0 0 2.5px var(--accent); }
+.pchoice.on .ppic::before { content: '✓'; position: absolute; z-index: 1; top: 5px; right: 5px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11.5px; font-weight: 800; line-height: 18px; }
+.plabel { display: block; margin-top: 5px; font-size: 12px; font-weight: 600; line-height: 1.22; overflow-wrap: break-word; }
+.pchoice.on .plabel { color: var(--accent); }
+.prow { gap: 9px; align-items: flex-start; }
+.prow.sub .pchoice { width: 70px; }
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 12px 9px; align-items: start; }
+.pgrid .pchoice { width: 100%; }
+.area-row .ppic { flex: none; width: 46px; border-radius: 10px; }
 .seg { display: inline-grid; grid-auto-flow: column; background: var(--card); border: 1px solid var(--line); border-radius: 11px; padding: 3px; }
 .seg button { padding: 6px 14px; border-radius: 8px; font-weight: 600; font-size: 13.5px; color: var(--muted); }
 .seg button.on { background: var(--card2); color: var(--text); }

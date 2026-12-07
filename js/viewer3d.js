@@ -14,11 +14,10 @@ const CLOTHES = `
 uniform float uSoft;                       // 1 in the muscle picture
 float topCloth(vec3 p, vec3 n, float arm) {
   float x = abs(p.x), back = smoothstep(-0.02, 0.05, p.y + 0.02), low = ${f3(Bz - 0.082)};
-  float neck = mix(${f3(Bz + 0.058)} + 1.3 * x * x, ${f3(Bz + 0.035)}, back) + smoothstep(0.056, 0.066, x) * 0.6;       // scooped, rising into the straps
-  neck = mix(neck, mix(1.262, 1.275, back) + 0.17 * pow(x / 0.07, 6.0), uSoft);                  // a rounder neckline where she is seen up close
-  float hole = mix(0.2, mix(0.108, 0.1, back) - 0.004 * uSoft, smoothstep(${f3(Bz + 0.0)}, ${f3(Bz + 0.075)}, p.z));
+  float neck = mix(1.262, 1.275, back) + 0.17 * pow(x / 0.06, 6.0);                              // a round neckline, rising into the straps
+  float hole = mix(0.2, mix(0.079, 0.082, back), smoothstep(${f3(Bz - 0.012)}, ${f3(Bz + 0.063)}, p.z));
   if (p.z > 1.45) return 0.0;
-  return smoothstep(low - 0.002, low + 0.002, p.z) * (1.0 - smoothstep(neck - 0.002, neck + 0.002, p.z)) * (1.0 - smoothstep(hole - 0.002, hole + 0.002, x)) * (1.0 - smoothstep(0.45 + 0.42 * uSoft, 0.6 + 0.38 * uSoft, arm));
+  return smoothstep(low - 0.002, low + 0.002, p.z) * (1.0 - smoothstep(neck - 0.002, neck + 0.002, p.z)) * (1.0 - smoothstep(hole - 0.002, hole + 0.002, x)) * (1.0 - smoothstep(0.87, 0.98, arm * smoothstep(0.1, 0.112, x)));      // closer to the neck than that it is never the arm
 }
 float shorts(vec3 p, float arm) {
   float waist = 0.975 - 0.018 * smoothstep(0.0, -0.1, p.y), hem = 0.645;
@@ -36,7 +35,7 @@ void main() {
   vec4 p = vec4(aPos, 1); vec3 n = aNor, tg = aTan;
   if (uSkin) {
     vec3 sp = vec3(0), sn = vec3(0), st = vec3(0);
-    if (aTint.x < 0.1) p.xyz += n * 0.0035 * max(topCloth(aPos, n, aTint.w), shorts(aPos, aTint.w));      // clothes have a little thickness
+    if (aTint.x < 0.1) p.xyz += n * 0.0015 * max(topCloth(aPos, n, aTint.w), shorts(aPos, aTint.w));      // clothes have a little thickness
     for (int j = 0; j < 4; j++) {
       float w = aWgt[j]; if (w <= 0.0) continue;
       int b = int(aIdx[j] + 0.5), q = uPair[b]; vec4 r0 = row(b, 0), r1 = row(b, 1), r2 = row(b, 2);
@@ -56,7 +55,8 @@ const LOOK = `
 float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
-const vec3 EYE = vec3(${E.map(f3)}), MOUTH = vec3(${M0.map(f3)}), TIE = vec3(${TIE.map(f3)});
+const float EYER = ${f3(MARKS.eyeR)};
+const vec3 EYE = vec3(${E.map(f3)}), MOUTH = vec3(${M0.map(f3)}),  TIE = vec3(${TIE.map(f3)});
 // dark blond at the roots, blonder toward the ends
 vec3 hairColor(float t, float strand, float along) {
   float s = noise(vec3(strand * 3.0, along, 2.0)), f = noise(vec3(strand * 14.0, along * 0.6, 9.0));
@@ -67,33 +67,42 @@ vec3 hairColor(float t, float strand, float along) {
 vec3 capColor(vec3 p) {
   vec3 ax = normalize(vec3(0.0, 0.82, 0.42)), d = p - TIE; float al = dot(d, ax); vec3 e = normalize(d - ax * al);
   float s = noise(e * 9.0 + al * 3.0), f = noise(vec3(e.x * 58.0, e.z * 58.0, e.y * 58.0 + al * 8.0)), g = noise(e * 130.0 + al * 10.0);
-  return mix(vec3(0.055, 0.03, 0.0155), vec3(0.11, 0.063, 0.031), s) * (0.45 + 0.65 * f + 0.5 * g);
+  float h = noise(vec3(e.x * 260.0, e.z * 260.0, e.y * 260.0 + al * 14.0));
+  vec3 c = mix(vec3(0.052, 0.029, 0.0165), vec3(0.085, 0.048, 0.025), s) * (0.5 + 0.3 * f + 0.45 * g + 0.55 * h);
+  float part = exp(-pow(p.x / 0.0016, 2.0)) * smoothstep(0.0, -0.03, p.y) * step(EYE.z, p.z);
+  return mix(c, vec3(0.30, 0.16, 0.10), part * 0.7);
 }
 vec3 eyeColor(vec3 p) {
   vec3 c = vec3(sign(p.x) * EYE.x, EYE.yz), d = normalize(p - c); float a = length(d.xz) / max(0.2, -d.y);
-  vec3 iris = mix(vec3(0.17, 0.235, 0.25), vec3(0.075, 0.115, 0.13), smoothstep(0.14, 0.42, a)) * (0.75 + 0.5 * noise(vec3(atan(d.z, d.x) * 9.0, a * 4.0, 1.0)));
+  vec3 iris = mix(vec3(0.185, 0.235, 0.255), vec3(0.085, 0.12, 0.14), smoothstep(0.14, 0.42, a)) * (0.75 + 0.5 * noise(vec3(atan(d.z, d.x) * 9.0, a * 4.0, 1.0)));
   iris = mix(iris, vec3(0.28, 0.2, 0.09), 0.35 * (1.0 - smoothstep(0.14, 0.26, a)));
-  vec3 e = mix(iris, vec3(0.72, 0.69, 0.67), smoothstep(0.40, 0.44, a));
+  vec3 e = mix(iris, vec3(0.54, 0.50, 0.48), smoothstep(0.40, 0.44, a));
   e = mix(e, vec3(0.02, 0.03, 0.035), smoothstep(0.34, 0.40, a) * (1.0 - smoothstep(0.42, 0.46, a)) * 0.8);
-  return mix(vec3(0.004), e, smoothstep(0.15, 0.18, a));
+  return mix(vec3(0.004), e, smoothstep(0.15, 0.18, a)) * mix(0.5, 1.0, smoothstep(0.5, 0.12, d.z));        // the lid shades the top
 }
 vec4 skinColor(vec3 p, vec3 n, float extra) {
-  vec3 c = vec3(0.50, 0.235, 0.122) * (0.96 + 0.08 * noise(p * 60.0)); float r = 0.5;
+  vec3 c = vec3(0.565, 0.292, 0.185) * (0.96 + 0.08 * noise(p * 60.0)); float r = 0.5;
   float x = abs(p.x);
   if (p.z > ${f3(M0[2] - 0.09)} && p.y < -0.02) {
     vec2 e = vec2(x - EYE.x, p.z - EYE.z), m = vec2(x, p.z - MOUTH.z);
-    c = mix(c, vec3(0.56, 0.18, 0.10), 0.34 * exp(-dot(e - vec2(0.012, -0.034), e - vec2(0.012, -0.034)) / 0.00045));          // cheeks
-    c = mix(c, vec3(0.54, 0.19, 0.11), 0.25 * exp(-(x * x + pow(p.z - EYE.z + 0.034, 2.0)) / 0.00022));                        // nose
-    c *= 1.0 - 0.22 * exp(-pow(length(e * vec2(0.75, 1.25) - vec2(0.0, 0.005)) / 0.015, 4.0));                                // around the eyes
+    c = mix(c, vec3(0.64, 0.20, 0.155), 0.55 * exp(-dot(e - vec2(0.008, -0.033), e - vec2(0.008, -0.033)) / 0.0005));          // cheeks
+    c = mix(c, vec3(0.60, 0.22, 0.15), 0.3 * exp(-(x * x + pow(p.z - EYE.z + 0.034, 2.0)) / 0.00022));                        // nose
+    c *= 1.0 - 0.1 * exp(-pow(length(e * vec2(0.75, 1.25) - vec2(0.0, 0.005)) / 0.015, 4.0));                                // around the eyes
+    // make-up: warm shadow on the lid, deeper at the outer corner, a light on the brow bone, the cheekbones and the nose
+    float lid = smoothstep(0.000, 0.004, e.y) * (1.0 - smoothstep(0.0075, 0.0135, e.y - 0.1 * e.x)) * (1.0 - smoothstep(0.013, 0.021, abs(e.x - 0.0015)));
+    c = mix(c, mix(vec3(0.36, 0.155, 0.105), vec3(0.20, 0.080, 0.056), smoothstep(-0.002, 0.016, e.x)), lid * 0.5);
+    float bone = exp(-dot((e - vec2(0.017, -0.021)) * vec2(0.8, 1.6), (e - vec2(0.017, -0.021)) * vec2(0.8, 1.6)) / 0.00009) + 0.6 * exp(-pow(x / 0.0035, 2.0)) * smoothstep(0.034, 0.026, abs(p.z - EYE.z + 0.012));
+    c = mix(c, vec3(0.74, 0.46, 0.34), bone * 0.3); r = mix(r, 0.36, min(1.0, bone) * 0.6);
     // brows: an arch with fine hairs, thinner toward the temple
-    float u = (x - 0.0125) / 0.041, arch = 0.0185 + 0.0062 * sin(clamp(u, 0.0, 1.0) * 2.35) - 0.003 * u * u, th = mix(0.0041, 0.0013, smoothstep(0.35, 1.0, u));
-    float b = (1.0 - smoothstep(th * 0.55, th * 1.25, abs(e.y - arch))) * smoothstep(-0.03, 0.1, u) * (1.0 - smoothstep(0.93, 1.03, u));
-    c = mix(c, vec3(0.075, 0.04, 0.022), b * (0.7 + 0.3 * noise(vec3((x * 1.2 - p.z * 0.8) * 900.0, p.z * 250.0, 3.0))));
+    float u = (x - EYE.x * 0.47) / (EYE.x * 1.4), arch = 0.0143 + 0.0042 * sin(clamp(u, 0.0, 1.0) * 2.55) - 0.0025 * u * u, th = mix(0.0031, 0.001, smoothstep(0.3, 1.0, u)) * smoothstep(-0.2, 0.15, u);
+    float b = (1.0 - smoothstep(th * 0.55, th * 1.25, abs(e.y - arch))) * smoothstep(-0.08, 0.34, u) * (1.0 - smoothstep(0.85, 1.03, u));
+    c = mix(c, vec3(0.060, 0.034, 0.023), b * (0.74 + 0.22 * noise(vec3((x * 1.2 - p.z * 0.8) * 900.0, p.z * 250.0, 3.0))));
   }
   float paint = smoothstep(1.35, 2.4, extra), lip = paint * step(${f3(M0[2] - 0.05)}, p.z);
-  c = mix(c, vec3(0.43, 0.125, 0.092), lip * 0.8); r = mix(r, 0.33, lip);
+  c = mix(c, vec3(0.36, 0.075, 0.082), lip * 0.92); r = mix(r, 0.48, lip);
+  float inside = lip * max(smoothstep(-0.5, -0.1, n.y), smoothstep(0.42, 0.75, n.z)); c = mix(c, vec3(0.12, 0.03, 0.028), inside * 0.9); r = mix(r, 0.9, inside);     // the line between the lips
   c = mix(c, vec3(0.62, 0.34, 0.26), paint - lip);                                                                        // nails
-  if (extra < 0.0) c = mix(c, capColor(p), smoothstep(0.1, 0.75, -extra + 0.16 * (noise(p * 420.0) - 0.5)));              // soft hairline
+  if (extra < 0.0) { float h = smoothstep(0.1, 0.75, -extra + 0.16 * (noise(p * 420.0) - 0.5)); c = mix(c, capColor(p) * vec3(1.15, 0.95, 0.8), h); r = mix(r, 1.5, h); }              // soft hairline
   return vec4(c, r);
 }`;
 // The worked muscles, painted on the skin with their fibres: main muscles red, helpers orange. In the muscle picture
@@ -157,7 +166,11 @@ void main() {
   else if (uSkin) {
     int kind = int(vTint.x * 255.0 / 60.0 + 0.5);
     if (kind == 1) { alb = eyeColor(vRest); r = 0.12; }
-    else if (kind == 2) { alb = mix(vec3(0.30, 0.15, 0.09), vec3(0.02, 0.012, 0.008), smoothstep(EYE.z - 0.002, EYE.z + 0.004, vRest.z)); r = 0.8; }
+    else if (kind == 2) {
+      vec3 d = vRest - vec3(sign(vRest.x) * EYE.x, EYE.yz); float far = length(d) / EYER - 1.0, way = atan(d.z, d.x * sign(vRest.x)) * 26.0, upper = smoothstep(EYE.z - 0.002, EYE.z + 0.002, vRest.z);
+      if (far > 0.14 && abs(fract(way + far * 1.5) - 0.5) > 0.5 - smoothstep(0.14, mix(0.3, 0.62, upper), far) * 0.5) discard;
+      alb = mix(vec3(0.30, 0.15, 0.09), vec3(0.02, 0.012, 0.008), smoothstep(EYE.z - 0.002, EYE.z + 0.004, vRest.z)); r = 0.8;
+    }
     else if (kind == 3) { hair = 1.0; alb = capColor(vRest); r = 0.6; }
     else {
       vec4 s = skinColor(vRest, vRestN, vTint.w); alb = s.rgb; r = s.a; wrap = 0.3;
@@ -176,7 +189,7 @@ void main() {
     for (int i = 0; i < 3; i++) {
       vec3 l = i == 0 ? uKey : i == 1 ? uFill : uRim, li = i == 0 ? cK * sh : i == 1 ? cF : cR, h = normalize(l + v);
       float tl = dot(t, l), th = dot(t, h), nl = clamp(dot(n, l) * 0.7 + 0.3, 0.0, 1.0);
-      c += li * nl * (alb * 0.42 * sqrt(max(0.0, 1.0 - tl * tl)) + (alb * 0.55 + 0.02) * 0.5 * pow(max(0.0, 1.0 - th * th), 22.0));
+      c += li * nl * (alb * 0.42 * sqrt(max(0.0, 1.0 - tl * tl)) + (alb * 0.55 + vec3(0.02, 0.0125, 0.007)) * 0.5 * pow(max(0.0, 1.0 - th * th), 22.0));
     }
   } else {
     c += light(n, v, uKey, cK * sh, alb, f0, r) + light(n, v, uFill, cF, alb, f0, r) + light(n, v, uRim, cR, alb, f0, r);
@@ -300,7 +313,7 @@ function setup(body) {
   function drawScene(sc, depth) {
     gl.uniform1i(U.uDepth, depth ? 1 : 0); gl.uniform1i(U.uFloor, 0); gl.uniform1i(U.uSkin, 1);
     gl.uniform1i(U.uMat, 0);
-    drawMesh(bodyMesh);
+    if (!sc.bare) drawMesh(bodyMesh);
     gl.uniform1i(U.uSkin, 0);
     if (sc.hair) {
       gl.uniformMatrix4fv(U.uModel, false, model([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]));
@@ -369,7 +382,7 @@ const OVER = [[0, 0.0686, 1.574], [-0.02, 0.094, 1.548], [-0.05, 0.082, 1.515], 
 const STANCE = { id: 'muscle-picture', pri: [], fig: { v: 'front', s: { P: [120, 80], t: -90, A1: [111, 158], A2: [129, 158], W1: ['S1', -13, 50], W2: ['S2', 13, 50] }, e: {}, props: [] } };
 export async function musclePicture(canvas, main, help) {
   await load();
-  const W = canvas.width, H = canvas.height, back = [...main, ...help].some(m => /^(traps|lats|delt_rear)/.test(m)) && !main.some(m => /^chest/.test(m)), sc = withHair(pose3D(STANCE, 0), makeHair(back ? OVER : null), 0, true), mus = { ...bellies(main, help.filter(m => !main.includes(m)), true), soft: 1 }, ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height, sc = withHair(pose3D(STANCE, 0), makeHair(OVER), 0, true), mus = { ...bellies(main, help.filter(m => !main.includes(m)), true), soft: 1 }, ctx = canvas.getContext('2d');
   sc.cut = true;
   const half = Math.round(W / 2), h = Math.max(1.84, 0.82 * H / half);
   ctx.clearRect(0, 0, W, H);
@@ -380,6 +393,27 @@ export async function musclePicture(canvas, main, help) {
     ctx.drawImage(GL.draw(sc, { c: [0, 0, 0.855], h, yaw, pitch: 3 }, mus, half, H), 0, 0, half, H, i * half, 0, half, H);
   });
   canvas.classList.add('on');
+}
+
+// The small pictures of muscles and equipment on the buttons (tools/choices.html), without background.
+// o.ex, o.k: exercise and moment; o.main: muscles in red; o.bare: only the equipment; o.props(shapes): changes the equipment;
+// o.over: ponytail over the shoulder; o.cam: { c, h, yaw, pitch }
+export function cutout(canvas, o) {
+  const sc = pose3D(o.ex || STANCE, o.k || 0), W = canvas.width, H = canvas.height;
+  if (o.bare) sc.bare = true; else withHair(sc, o.over ? makeHair(OVER) : makeHair(), 0, true);
+  if (o.props) sc.props = o.props(sc.props);
+  sc.cut = true;
+  const ctx = canvas.getContext('2d'); ctx.clearRect(0, 0, W, H);
+  ctx.drawImage(GL.draw(sc, o.cam, o.main ? { ...bellies(o.main, [], true), soft: 1 } : { n: 0, soft: 1 }, W, H), 0, 0, W, H, 0, 0, W, H);
+  return sc;
+}
+
+// Her face up close, to check changes to it (not used in the app)
+export async function portrait(canvas, { yaw = 0, pitch = 0, h = 0.26, dz = 0 } = {}) {
+  await load();
+  const sc = withHair(pose3D(STANCE, 0), makeHair(OVER), 0, true), W = canvas.width, H = canvas.height, e = sc.point('head', [0, MARKS.eye[1], MARKS.eye[2]]);
+  sc.cut = true;
+  canvas.getContext('2d').drawImage(GL.draw(sc, { c: [0, e[1], e[2] + dz], h, yaw, pitch }, { n: 0, soft: 1 }, W, H), 0, 0, W, H, 0, 0, W, H);
 }
 
 // ---------- player ----------

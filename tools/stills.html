@@ -34,7 +34,8 @@
       if (pair) drawForm(show, big, pair, w);
       else { still(big, ex, Object.keys(hlFor(ex, MUSCLES)), { s: 0, e: 1 }[w], {}, [{ s: 0, e: 1 }[w]]); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(big, 0, 0, x, y); }
       const blob = await new Promise(r => $('show').toBlob(r, 'image/webp', 0.82));
-      const res = await fetch(`/img/ex/${pair ? pair.file : ex.id.replace('@', '--')}-${w}.webp`, { method: 'PUT', body: blob });
+      let res;
+      for (let t = 0; t < 5 && !res?.ok; t++) { if (t) await new Promise(r => setTimeout(r, 400)); res = await fetch(`/img/ex/${pair ? pair.file : ex.id.replace('@', '--')}-${w}.webp`, { method: 'PUT', body: blob }); }      // again when the file is briefly in use
       if (!res.ok) throw new Error(`${ex.id}-${w}: ${res.status}`);
       bytes += blob.size;
       $('log').textContent = `${++n} / ${list.length} · ${(bytes / 1e6).toFixed(1)} MB`;

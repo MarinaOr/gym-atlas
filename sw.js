@@ -1,7 +1,7 @@
 // Offline support: serve from cache first, refresh the cache in the background.
-const VERSION = 'gym-atlas-v33';
-const IMAGES = 'gym-atlas-img-v6';   // 3D renders: kept across app updates (bump only when most of them change)
-const REDONE = /[/](cable-kickback|pull-through|cable-hip-abduction)-/;   // images remade since then: downloaded again
+const VERSION = 'gym-atlas-v34';
+const IMAGES = 'gym-atlas-img-v7';   // 3D renders: kept across app updates (bump only when most of them change)
+const REDONE = /$^/;   // images remade since then, e.g. /[/](back-squat|rdl)-/: downloaded again (now: none)
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/data.js', 'js/figure.js', 'js/bodymap.js', 'js/store.js', 'js/load.js', 'js/plangen.js', 'js/scale.js', 'js/mobility.js', 'js/plancheck.js', 'js/setup.js', 'js/stats.js', 'js/renders.js', 'js/timing.js', 'js/form.js', 'js/muscles3d.js', 'js/goals.js', 'js/weekplan.js', 'js/energy.js', 'js/body3d.js', 'js/body-rig.js', 'js/detail3d.js', 'js/viewer3d.js', 'js/hair3d.js', 'img/body.bin',
@@ -28,7 +28,7 @@ self.addEventListener('activate', e => {
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
-  e.respondWith(caches.open(req.url.includes('/img/ex/') ? IMAGES : VERSION).then(async cache => {
+  e.respondWith(caches.open(/[/]img[/](ex|pick)[/]/.test(req.url) ? IMAGES : VERSION).then(async cache => {
     const hit = await cache.match(req, { ignoreSearch: true });
     const net = fetch(req).then(res => { if (res.ok) cache.put(req, res.clone()); return res; }).catch(() => hit);
     return hit || net;

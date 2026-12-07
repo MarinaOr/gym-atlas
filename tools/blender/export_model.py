@@ -5,6 +5,7 @@
 #
 # The body comes from the MPFB add-on (MakeHuman base mesh, CC0), shaped by BODY and SHAPE below.
 # Colours, clothes, brows and the ponytail are added by the viewer. Run again only when the body changes.
+import numpy as np
 import bpy, json, os, struct, addon_utils
 from array import array
 from mathutils import Vector
@@ -19,16 +20,19 @@ TargetService = __import__(mpfb + '.services.targetservice', fromlist=['x']).Tar
 BODY = {'gender': 0.0, 'age': 0.54, 'muscle': 0.6, 'weight': 0.3, 'proportions': 0.85, 'height': 0.5, 'cupsize': 0.4, 'firmness': 0.6,
         'race': {'asian': 0.0, 'caucasian': 1.0, 'african': 0.0}}
 SHAPE = {
-    'head/head-oval': 0.55, 'head/head-scale-horiz-decr': 0.25, 'head/head-scale-vert-incr': 0.1,
-    'forehead/forehead-scale-vert-decr': 0.3,
-    'cheek/*-cheek-bones-incr': 0.3, 'cheek/*-cheek-volume-incr': 0.2, 'chin/chin-width-decr': 0.25, 'chin/chin-prominent-decr': 0.1,
-    'nose/nose-point-width-incr': 0.2, 'nose/nose-scale-vert-incr': 0.1,
-    'mouth/mouth-scale-horiz-incr': 0.1, 'mouth/mouth-lowerlip-volume-incr': 0.3, 'mouth/mouth-upperlip-volume-incr': 0.25, 'mouth/mouth-lowerlip-height-incr': 0.15, 'mouth/mouth-angles-up': 0.25,
-    'eyes/*-eye-height2-decr': 0.2, 'eyes/*-eye-scale-incr': 0.1, 'eyebrows/eyebrows-trans-down': 0.2,
-    'expression/units/caucasian/mouth-corner-puller': 0.42,
+    'head/head-oval': 0.5, 'head/head-scale-horiz-decr': 0.55, 'head/head-scale-vert-decr': 0.05, 'head/head-scale-depth-decr': 0.2,
+    'forehead/forehead-scale-vert-incr': 0.1,
+    'cheek/*-cheek-bones-incr': 0.2, 'cheek/*-cheek-volume-incr': 0.35, 'cheek/*-cheek-inner-incr': 0.15,
+    'chin/chin-height-decr': 0.35, 'chin/chin-width-decr': 0.35, 'chin/chin-prominent-decr': 0.1, 'chin/chin-bones-decr': 0.3,
+    'nose/nose-point-width-incr': 0.55, 'nose/nose-scale-horiz-incr': 0.15, 'nose/nose-hump-decr': 0.2,
+    'mouth/mouth-upperlip-volume-decr': 0.05, 'mouth/mouth-lowerlip-volume-decr': 0.15, 'mouth/mouth-laugh-lines-in': 0.1,
+    'eyes/*-eye-height2-decr': 0.55, 'eyes/*-eye-scale-incr': 0.25, 'eyebrows/eyebrows-trans-down': 0.3,
     'stomach/stomach-tone-incr': 0.8, 'buttocks/buttocks-volume-incr': 0.3, 'torso/measure-waist-circ-decr': 0.5, 'torso/torso-vshape-decr': 0.15,
 }
-HAIR = 0.017          # thickness of the hair over the head, metres
+EYE_SIZE, EYE_OUT, EYE_REACH = 1.12, 0.0028, 0.04      # size, distance further out and how far around it the face follows, metres
+SMILE, LIPS, MOUTH_WIDE = 0.008, 0.82, 1.12          # how far the corners go up (metres), height of the lips, width of the mouth
+JAW = 0.1            # how much narrower the face gets from the cheeks down to the chin
+HAIR = 0.012          # thickness of the hair over the head, metres
 
 for o in list(bpy.data.objects):
     bpy.data.objects.remove(o, do_unlink=True)
@@ -55,10 +59,49 @@ link = {}
 for e in me.edges:
     a, b = e.vertices
     link.setdefault(a, []).append(b); link.setdefault(b, []).append(a)
-soft |= {j for i in soft for j in link[i]}
-for _ in range(40):
-    new = {i: sum((me.vertices[j].co for j in link[i]), Vector()) / len(link[i]) for i in soft}
-    for i, co in new.items(): me.vertices[i].co = co
+for sg in (-1, 1):             # the round shape of the area around it continues over the middle
+    mid = [me.vertices[i].co for i in soft if me.vertices[i].co.x * sg > 0]
+    tip = sum(mid, Vector()) / len(mid)
+    skin = [v for v in me.vertices if (v.co - tip).length < 0.06 and 'body' in groups[v.index]]
+    ring = np.array([v.co[:] for v in skin if 0.026 < (v.co - tip).length < 0.052])
+    q = np.linalg.lstsq(np.c_[2 * ring, np.ones(len(ring))], (ring ** 2).sum(1), rcond=None)[0]
+    ball = Vector(q[:3]); size = (q[3] + ball.length_squared) ** 0.5
+    print('BUST', len(skin), len(ring), [round(x, 3) for x in ball], round(size, 3))
+    for v in skin:
+        t = max(0.0, min(1.0, (0.056 - (v.co - tip).length) / 0.034))
+        v.co = v.co.lerp(ball + (v.co - ball).normalized() * size, t * t * (3 - 2 * t))
+me.update()
+
+# the eyes a little bigger and further apart than the targets allow: everything close to an eye moves with it
+for side in ('l', 'r'):
+    ps = [me.vertices[i].co for i, g in enumerate(groups) if f'helper-{side}-eye' in g]
+    c = sum(ps, Vector()) / len(ps)
+    for v in me.vertices:
+        d = v.co - c
+        t = max(0.0, min(1.0, (EYE_REACH - Vector((d.x, d.y * 0.6, d.z * 1.15)).length) / (EYE_REACH - 0.017)))
+        t = t * t * (3 - 2 * t)
+        v.co = v.co + d * (EYE_SIZE - 1) * t + Vector((EYE_OUT * (1 if c.x > 0 else -1) * t, 0, 0))
+# a closed smile: the mouth wider, the lips thinner, the corners up and a little back
+lip = [me.vertices[i].co for i, g in enumerate(groups) if g.get('lips', 0) > 0.5]
+c = sum(lip, Vector()) / len(lip)
+half = max(abs(p.x) for p in lip)
+for v in me.vertices:
+    d = v.co - c
+    if d.y > 0.05: continue
+    t = max(0.0, 1 - (d.x / (half * 2.1)) ** 2 - (d.z / 0.034) ** 2)
+    t = t * t * (3 - 2 * t)
+    u = min(1.0, abs(d.x) / half)
+    v.co.z += t * (SMILE * (u * u - 0.35) - d.z * (1 - LIPS) * max(0.0, 1 - (d.z / 0.02) ** 2))
+    v.co.x += t * d.x * (MOUTH_WIDE - 1)
+    v.co.y += t * 0.0025 * u * u
+    # the lips on one line from the side, the lower one a little fuller
+    k = d.z + 0.0045 - 0.005 * u * u
+    w = max(0.0, 1 - (d.x / (half * 1.25)) ** 2)
+    if k > 0: v.co.z -= w * 0.4 * max(0.0, min(0.009, -0.0035 + 0.004 * u * u - d.y)) * max(0.0, min(1.0, (0.017 - k) / 0.009))      # the upper lip rests on the lower one
+    v.co.y += w * (0.001 * max(0.0, 1 - ((k - 0.007) / 0.011) ** 2) - 0.0022 * max(0.0, 1 - ((k + 0.0045) / 0.0085) ** 2))
+for i, v in enumerate(me.vertices):
+    k = max(0.0, min(1.0, (c.z + 0.03 - v.co.z) / 0.05)) * groups[i].get('head', 0.0)
+    v.co.x *= 1 - JAW * k * k * (3 - 2 * k)
 me.update()
 
 # ---------------------------------------------------------------- masks
@@ -118,6 +161,8 @@ scalp_mask = {v.index: 1.0 for v in me.vertices if 'scalp' in groups[v.index] an
 for p in me.polygons:
     if any(i in scalp_mask and scalp_mask[i] == 1.0 for i in p.vertices):
         for i in p.vertices: scalp_mask.setdefault(i, 0.45)
+for _ in range(2):       # an even line, without the steps of the mesh
+    scalp_mask = {i: max(scalp_mask[i] * 0.5, 0.5 * scalp_mask[i] + 0.5 * sum(scalp_mask.get(j, 0.0) for j in link[i]) / len(link[i])) for i in scalp_mask}
 # the hair: the scalp again, lifted off the head; thin at the hairline
 scalp = {v.index for v in me.vertices if 'scalp' in groups[v.index] and kinds[v.index] == SKIN}
 sf = [list(p.vertices) for p in me.polygons if all(i in scalp for i in p.vertices)]

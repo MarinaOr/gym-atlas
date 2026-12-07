@@ -296,6 +296,16 @@ function todayView() {
 // (several can be on) narrow every section to exercises that use that equipment.
 const LS = { group: 'all', sub: 'all', equip: [], q: '' };
 const chip = (act, v, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${v}">${esc(label)}</button>`;
+// The same with a picture (img/pick, made by tools/choices.html): muscle groups g-, muscles m-, equipment e-
+const pickPic = file => `<span class="ppic"><img src="img/pick/${file}.webp" alt="" width="72" height="72" decoding="async"></span>`;
+const tile = (act, v, label, on, file) => `<button class="pchoice ${on ? 'on' : ''}" aria-pressed="${on}" data-act="${act}" data-v="${v}">${pickPic(file)}<span class="plabel">${esc(label)}</span></button>`;
+const equipTiles = (act, all, allOn, isOn) => tile(act, 'all', all, allOn, 'e-all') + Object.entries(EQUIP).map(([k, v]) => tile(act, k, v, isOn(k), 'e-' + k)).join('');
+// Redraws rows that scroll sideways without jumping back to the start
+function keepSide(root, draw) {
+  const was = Object.fromEntries([...root.querySelectorAll('[data-row]')].map(x => [x.dataset.row, x.scrollLeft]));
+  draw();
+  for (const x of root.querySelectorAll('[data-row]')) x.scrollLeft = was[x.dataset.row] || 0;
+}
 
 function libraryView() {
   setTop('Exercises');
@@ -308,11 +318,11 @@ function libraryView() {
 function renderChips() {
   const g = GROUPS.find(x => x.id === LS.group);
   let h = `<div class="filter-label">Muscle</div>
-    <div class="chips">${chip('lib-group', 'all', 'All', LS.group === 'all')}${GROUPS.map(x => chip('lib-group', x.id, x.name, LS.group === x.id)).join('')}</div>`;
-  if (g) h += `<div class="chips sub" style="margin-top:6px">${chip('lib-sub', 'all', 'All ' + g.name.toLowerCase(), LS.sub === 'all')}${g.muscles.map(m => chip('lib-sub', m, MUSCLES[m].name, LS.sub === m)).join('')}</div>`;
+    <div class="chips prow" data-row="group">${tile('lib-group', 'all', 'All', LS.group === 'all', 'g-all')}${GROUPS.map(x => tile('lib-group', x.id, x.name, LS.group === x.id, 'g-' + x.id)).join('')}</div>`;
+  if (g) h += `<div class="filter-label">Part of ${g.name.toLowerCase()}</div><div class="chips prow sub" data-row="sub-${g.id}">${tile('lib-sub', 'all', 'All of it', LS.sub === 'all', 'g-' + g.id)}${g.muscles.map(m => tile('lib-sub', m, MUSCLES[m].name, LS.sub === m, 'm-' + m)).join('')}</div>`;
   h += `<div class="filter-label">Equipment${LS.equip.length > 1 ? ' <span>· any of these</span>' : ''}</div>
-    <div class="chips">${chip('lib-equip', 'all', 'All', !LS.equip.length)}${Object.entries(EQUIP).map(([k, v]) => chip('lib-equip', k, v, LS.equip.includes(k))).join('')}</div>`;
-  $('#chips').innerHTML = h;
+    <div class="chips prow" data-row="equip">${equipTiles('lib-equip', 'All', !LS.equip.length, k => LS.equip.includes(k))}</div>`;
+  keepSide($('#chips'), () => { $('#chips').innerHTML = h; });
 }
 function matchQ(ex, q) {
   q = q.trim().toLowerCase();
@@ -1303,7 +1313,7 @@ function weekPlanView(startArg) {
       <div class="chips wrap">${[0, 1, 2, 3, 4, 5, 6].map(dayChip).join('')}</div>
       <p class="note">${T.days.length} day${T.days.length === 1 ? '' : 's'}${custom ? ` for this plan (your profile has ${targetsFor(p).days.map(i => DAY_NAMES[i]).join(', ')}). <button class="link" data-act="wk-days-reset">Use the profile days</button>` : ', from your profile. Tap to change them for this plan only.'}</p>
       <div class="small muted" style="margin:12px 0 6px">Equipment</div>
-      <div class="chips wrap">${chip('wk-eq', 'all', 'Everything', WK.equip.length === ALL_EQ.length)}${Object.entries(EQUIP).map(([k, v]) => chip('wk-eq', k, v, WK.equip.length !== ALL_EQ.length && WK.equip.includes(k))).join('')}</div>
+      <div class="pgrid">${equipTiles('wk-eq', 'Everything', WK.equip.length === ALL_EQ.length, k => WK.equip.length !== ALL_EQ.length && WK.equip.includes(k))}</div>
       ${G.cardioMust ? `<label class="switch"><input type="checkbox" data-wk="restCardio" ${WK.restCardio ? 'checked' : ''}><span>Cardio on rest days when the workouts can't hold enough</span></label>` : ''}
     </section>
     <div class="group-title"><h2>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(addDays(start, 6), { day: 'numeric', month: 'short' })}</h2><span>${fresh.length} new${WK.edited ? ' · edited' : ''}</span></div>
@@ -1476,13 +1486,13 @@ function genView() {
     <section class="sec" style="margin-top:0"><h2>1 · Muscle groups</h2>
       <div class="chips wrap">${GROUP_PRESETS.map(([l, gs], i) => chip('gen-preset', i, l, sameSet(gs, GEN.groups))).join('')}</div>
       <div class="small muted" style="margin:10px 0 6px">or choose groups one by one</div>
-      <div class="chips wrap">${GROUPS.map(g => chip('gen-group', g.id, g.name, GEN.groups.includes(g.id))).join('')}</div></section>
+      <div class="pgrid">${GROUPS.map(g => tile('gen-group', g.id, g.name, GEN.groups.includes(g.id), 'g-' + g.id)).join('')}</div></section>
     <section class="sec"><h2>2 · Number of exercises</h2>
       <div class="seg seg-wrap">${PLAN_SIZES.map(n => `<button data-act="gen-n" data-v="${n}" class="${GEN.n === n ? 'on' : ''}">${n}</button>`).join('')}</div>
       <div class="small muted" style="margin:12px 0 6px">Cardio</div>
       <div class="chips wrap">${CARDIO_OPTS.map(([v, l]) => chip('gen-cardio', v, l, GEN.cardio === v)).join('')}</div></section>
     <section class="sec"><h2>3 · Equipment you have</h2>
-      <div class="chips wrap">${chip('gen-eq', 'all', 'Everything', GEN.equip.length === ALL_EQ.length)}${Object.entries(EQUIP).map(([k, v]) => chip('gen-eq', k, v, GEN.equip.length !== ALL_EQ.length && GEN.equip.includes(k))).join('')}</div></section>
+      <div class="pgrid">${equipTiles('gen-eq', 'Everything', GEN.equip.length === ALL_EQ.length, k => GEN.equip.length !== ALL_EQ.length && GEN.equip.includes(k))}</div></section>
     <div id="gen-out">${genOut()}</div>`;
 }
 const genChanged = () => { GEN.items = null; GEN.name = ''; keepScroll(genView); };
@@ -1618,7 +1628,7 @@ function areaGoalsHTML(p, T) {
     <div class="chips wrap">${AREA_PRESETS.map(([l, pr], i) => chip('p-area-preset', i, l, same(pr))).join('')}</div>
     <div class="areas">${BODY_AREAS.map(a => {
       const lv = cur[a.id] || 'goal';
-      return `<div class="area-row ${lv}"><div class="area-t"><b>${a.name}</b><span>${lv === 'goal' ? GOALS[T.goal].label : AREA_LEVELS[lv].label}: ${areaTargetText(T, a.id)}</span></div>
+      return `<div class="area-row ${lv}">${pickPic('g-' + a.id)}<div class="area-t"><b>${a.name}</b><span>${lv === 'goal' ? GOALS[T.goal].label : AREA_LEVELS[lv].label}: ${areaTargetText(T, a.id)}</span></div>
         <div class="seg">${Object.entries(AREA_LEVELS).map(([k, v]) => `<button data-act="p-area" data-a="${a.id}" data-v="${k}" class="${lv === k ? 'on' : ''}">${v.label}</button>`).join('')}</div></div>`;
     }).join('')}</div>
     ${!p.areas && sexNote ? `<span class="note">Starting point: ${sexNote}, the most common choice for your sex. Change any area to make it your own.</span>` : ''}
@@ -1746,12 +1756,14 @@ function pickExercises(title, onDone, existing = []) {
   const st = { q: '', g: 'all' };
   sheet(`${sheetHead(title)}
     <div class="sheet-body"><input class="search" data-s="q" type="search" placeholder="Search" autocomplete="off">
-      <div class="chips" data-s="chips" style="margin:8px -14px 4px"></div><div data-s="list"></div></div>
+      <div class="chips prow" data-s="chips" style="margin:8px -14px 4px"></div><div data-s="list"></div></div>
     <div class="sheet-foot"><button class="btn primary block" data-s="done" disabled>Add exercises</button></div>`, (el, close) => {
     const list = el.querySelector('[data-s="list"]'), done = el.querySelector('[data-s="done"]');
     const chipsEl = el.querySelector('[data-s="chips"]');
     const draw = () => {
-      chipsEl.innerHTML = [['all', 'All'], ...GROUPS.map(g => [g.id, g.name])].map(([v, l]) => `<button class="chip ${st.g === v ? 'on' : ''}" data-g="${v}">${l}</button>`).join('');
+      const side = chipsEl.scrollLeft;
+      chipsEl.innerHTML = [['all', 'All'], ...GROUPS.map(g => [g.id, g.name])].map(([v, l]) => `<button class="pchoice ${st.g === v ? 'on' : ''}" aria-pressed="${st.g === v}" data-g="${v}">${pickPic('g-' + v)}<span class="plabel">${l}</span></button>`).join('');
+      chipsEl.scrollLeft = side;
       const items = EXERCISES.filter(e => matchQ(e, st.q) && (st.g === 'all' || e.pri.some(m => MUSCLES[m].group === st.g)));
       list.innerHTML = items.map(e => `<div class="pick ${sel.includes(e.id) ? 'on' : ''} ${existing.includes(e.id) ? 'in' : ''}" data-id="${e.id}"><div class="fig-box">${thumb(e)}</div>
         <div class="t"><b>${e.name}${levelBadge(e.id)}</b><span>${existing.includes(e.id) ? '<em>Already in the plan</em> · ' : ''}${musclesOf(e.pri)} · ${e.eq.map(q => EQUIP[q]).join(', ')}</span></div><span class="box"></span></div>`).join('') || '<div class="empty small">No match</div>';
