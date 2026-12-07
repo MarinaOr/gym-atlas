@@ -17,7 +17,7 @@ import { stats, PERIODS } from './stats.js';
 import { workoutTime, fmtRange } from './timing.js';
 import { initRest, startRest, stopRest, restAdd, restSync, restNow, restInfo, restFor, restText } from './rest.js';
 import { BARS, barsFor, usesBar, barFor, barKg, minOf, platesFor, loadText, barPic } from './bars.js';
-import { GOALS, GOAL_IDS, coreFit, coreFitText, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
+import { GOALS, GOAL_IDS, goalsOf, mixText, coreFit, coreFitText, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
 import { buildWeek, shapeFor, orderFor } from './weekplan.js';
 import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
@@ -288,7 +288,7 @@ function todayView() {
         <div><b>${Math.round(kc.done / 10) * 10}</b><span>kcal burned</span></div>
         <button class="score-mini ${SCORE_CLS(r.score)}" data-act="week-check"><b>${r.score}</b><span>${esc(r.label)}</span></button>
       </div></section>`;
-  const goal = p.goal ? `${GOALS[T.goal].label}${areaSummary(T) ? ` · ${areaSummary(T)}` : ''}` : 'Set your goal';
+  const goal = p.goal ? `${T.label}${areaSummary(T) ? ` · ${areaSummary(T)}` : ''}` : 'Set your goal';
   const tile = (href, icon, title, sub, act = '') => `<${act ? 'button' : 'a'} class="qa" ${act ? `data-act="${act}" data-date="${t}"` : `href="${href}"`}><span class="ic">${icon}</span><b>${title}</b><span>${sub}</span></${act ? 'button' : 'a'}>`;
   view.innerHTML = `
     <div class="greet"><span class="muted">${fmtDate(t, { weekday: 'long', day: 'numeric', month: 'long' })}</span>
@@ -598,7 +598,7 @@ function exerciseView(id, fid = '') {
     ${L ? `<div class="from-bar">${small(ICON.clipboard, 18)}<span><b>In ${esc(L.name)}</b>${Array.isArray(L.it.sets) ? L.it.sets.length : L.it.sets} × ${esc(L.it.reps)}${ex.focus ? `. The ${focusWord(ex).toLowerCase()} you choose here is saved there.` : ''}</span></div>` : ''}
     ${howHTML(ex)}
     ${levelNotice(ex, fid)}
-    ${(f => (f ? `<div class="fit-note ${f.good ? 'ok' : ''}">${small(f.good ? ICON.okc : ICON.info, 18)}<span>${f.text}</span></div>` : ''))(coreFitText(db.profile.goal, ex.id))}
+    ${(f => (f ? `<div class="fit-note ${f.good ? 'ok' : ''}">${small(f.good ? ICON.okc : ICON.info, 18)}<span>${f.text}</span></div>` : ''))(coreFitText(goalsOf(db.profile), ex.id))}
     ${ex.focus ? focusSection(ex, fid) : ''}
     ${holdHTML(ex, fid)}
     <section class="sec"><h2>Muscles worked</h2>${musclePic(d.pri, d.sec)}
@@ -912,7 +912,7 @@ function weekKcalHTML(start, T) {
   if (!w.done && !w.planned) return '';
   return `<div class="kcal-week"><div class="kcal-h"><span>${small(ICON.flame, 15)} <b>≈ ${fmtKcal(w.done)}</b> burned${w.planned ? `<span class="muted"> · about ${fmtKcal(w.planned)} still planned</span>` : ''}</span><button class="link" data-act="kcal-info">How?</button></div>
     <div class="week-bars dow">${w.days.map(d => `<div class="wb"><span class="${d.done ? '' : 'ghost'}" style="height:${((d.done + d.planned) / max) * 100}%"></span><b>${d.done + d.planned ? Math.round((d.done + d.planned) / 10) * 10 : ''}</b><i>${DAY_SHORT(d.date)}</i></div>`).join('')}</div>
-    ${['lose', 'define', 'waist'].includes(T.goal) ? `<p class="note">For scale: the ACSM links about 1,200–2,000 kcal of exercise a week with not gaining weight, and about 2,000 or more with losing it. Food still matters most. <a class="fi-src" href="https://www.unm.edu/~lkravitz/Article%20folder/RegainUNM.html" target="_blank" rel="noopener">Source: Kravitz, review of ACSM 2009</a></p>` : ''}</div>`;
+    ${T.goals.some(g => ['lose', 'define', 'waist'].includes(g)) ? `<p class="note">For scale: the ACSM links about 1,200–2,000 kcal of exercise a week with not gaining weight, and about 2,000 or more with losing it. Food still matters most. <a class="fi-src" href="https://www.unm.edu/~lkravitz/Article%20folder/RegainUNM.html" target="_blank" rel="noopener">Source: Kravitz, review of ACSM 2009</a></p>` : ''}</div>`;
 }
 function refreshItem(idx) {
   const s = getSession(curDate);
@@ -1365,7 +1365,7 @@ function weekSheet(start) {
           <b>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(end, { day: 'numeric', month: 'short' })}</b>
           <button class="icon-btn" data-s="next" aria-label="Next week">${ICON.next}</button></div>
         <div class="week-strip">${days.map(d => `<div class="${d.items.length || d.act.any ? 'on' : ''} ${d.date < today() || d.done ? 'past' : ''}"><span>${DAY_SHORT(d.date)}</span><b>${[d.items.length && esc(d.label), ...d.act.names.map(esc)].filter(Boolean).join(' + ') || (d.missed ? 'Not done' : 'Rest')}</b></div>`).join('')}</div>
-        ${scoreHTML(r, `Goal: ${GOALS[T.goal].label}${db.profile.goal ? '' : ' (not set)'} · ${r.sessions} active day${r.sessions === 1 ? '' : 's'}`)}
+        ${scoreHTML(r, `Goal${T.goals.length > 1 ? 's' : ''}: ${T.label}${db.profile.goal ? '' : ' (not set)'} · ${r.sessions} active day${r.sessions === 1 ? '' : 's'}`)}
         ${weekKcalHTML(start, T)}
         ${db.profile.goal ? '' : `<p class="note"><a href="#/me" data-s="close" style="color:var(--accent)">Set your goal and training days in the profile</a> to judge the week against them. Until then it uses general-fitness targets.</p>`}
         ${criteriaHTML(T)}
@@ -1390,7 +1390,7 @@ function weekSheet(start) {
 
 function criteriaHTML(T) {
   return `<details class="criteria"><summary>How this is judged</summary>
-    <p class="small">Goal: <b>${GOALS[T.goal].label}</b>, ${['beginner', 'intermediate', 'advanced'][T.level]}${areaSummary(T) ? `, ${areaSummary(T)}` : ''}. <a href="#/me" data-s="close">Change</a></p>
+    <p class="small">Goal${T.goals.length > 1 ? 's' : ''}: <b>${T.label}</b>, ${['beginner', 'intermediate', 'advanced'][T.level]}${areaSummary(T) ? `, ${areaSummary(T)}` : ''}. <a href="#/me" data-s="close">Change</a></p>
     <ul>${criteria(T).map(c => `<li>${esc(c.t)}<br>${srcHTML(c.src)}${c.src.finding ? `<span class="small muted"> ${esc(c.src.finding)}</span>` : ''}</li>`).join('')}</ul>
     <p class="small muted">Sets are counted like the volume studies count them: fully for the main muscles of an exercise, half for the helpers. Activities you log also count: vigorous minutes (6 MET or more) count double toward cardio, as the WHO does; 20 minutes of strength work makes a strength day; and the strength part adds a small number of sets to the areas it trained. That last part is this app's own cautious estimate, because class sets are usually lighter than plan sets. The score starts at 100; each warning takes off 14 and each suggestion 6. Tips (★) don't change it.</p></details>`;
 }
@@ -1427,7 +1427,6 @@ function weekPlanView(startArg) {
   if (!WK.equip) WK.equip = [...GEN.equip];
   const p = db.profile;
   const { T, plan } = weekPlans(start);
-  const G = GOALS[T.goal];
   const byDate = Object.fromEntries(plan.map(d => [d.date, d]));
   const fresh = plan.filter(d => d.items);
   // the week as it will look: what is already there plus the new workouts
@@ -1458,17 +1457,17 @@ function weekPlanView(startArg) {
   };
   const custom = WK.days && WK.days.join() !== targetsFor(p).days.join();
   view.innerHTML = `
-    <section class="sec" style="margin-top:0"><h2>For your goal</h2>
+    <section class="sec" style="margin-top:0"><h2>For your goal${T.goals.length > 1 ? 's' : ''}</h2>
       ${p.goal ? '' : `<p class="note" style="color:var(--warn)">No goal set yet, so this uses general fitness. <a href="#/me" style="color:var(--accent)">Set your goal</a>.</p>`}
-      <div class="wk-goal"><b>${G.label}</b><span>${T.minutes} min per workout · ${['Beginner', 'Intermediate', 'Advanced'][T.level]}${areaSummary(T) ? ` · ${areaSummary(T)}` : ''}</span></div>
-      <p class="note">${G.desc} Targets: ${G.sets[0]}–${G.sets[1]} sets a week per muscle group${T.grow.length ? `, ${T.groups[BODY_AREAS.find(a => a.id === T.grow[0]).groups[0]].lo}+ for the areas you want to grow (they also go first in each workout)` : ''}${T.keep.length ? `, 4–8 for the areas you maintain` : ''}${G.cardioMust ? `, ${G.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
+      <div class="wk-goal"><b>${T.label}</b><span>${T.minutes} min per workout · ${['Beginner', 'Intermediate', 'Advanced'][T.level]}${areaSummary(T) ? ` · ${areaSummary(T)}` : ''}</span></div>
+      <p class="note">${T.goals.length > 1 ? "Built to reach the targets of all your goals at once:" : `${T.desc} Targets:`} ${T.sets[0]}–${T.sets[1]} sets a week per muscle group${T.grow.length ? `, ${T.groups[BODY_AREAS.find(a => a.id === T.grow[0]).groups[0]].lo}+ for the areas you want to grow (they also go first in each workout)` : ''}${T.keep.length ? `, 4–8 for the areas you maintain` : ''}${T.core && T.groups.core.lo ? `, ${T.groups.core.lo}+ sets of core work for your waist` : ''}${T.cardioMust ? `, ${T.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
       <div class="seg" style="margin-top:6px"><a class="${start === thisWeek ? 'on' : ''}" href="#/week/${thisWeek}">This week</a><a class="${start !== thisWeek ? 'on' : ''}" href="#/week/${addDays(thisWeek, 7)}">Next week</a></div>
       <div class="small muted" style="margin:12px 0 6px">Days to train</div>
       <div class="chips wrap">${[0, 1, 2, 3, 4, 5, 6].map(dayChip).join('')}</div>
       <p class="note">${T.days.length} day${T.days.length === 1 ? '' : 's'}${custom ? ` for this plan (your profile has ${targetsFor(p).days.map(i => DAY_NAMES[i]).join(', ')}). <button class="link" data-act="wk-days-reset">Use the profile days</button>` : ', from your profile. Tap to change them for this plan only.'}</p>
       <div class="small muted" style="margin:12px 0 6px">Equipment</div>
       <div class="pgrid">${equipTiles('wk-eq', 'Everything', WK.equip.length === ALL_EQ.length, k => WK.equip.length !== ALL_EQ.length && WK.equip.includes(k))}</div>
-      ${G.cardioMust ? `<label class="switch"><input type="checkbox" data-wk="restCardio" ${WK.restCardio ? 'checked' : ''}><span>Cardio on rest days when the workouts can't hold enough</span></label>` : ''}
+      ${T.cardioMust ? `<label class="switch"><input type="checkbox" data-wk="restCardio" ${WK.restCardio ? 'checked' : ''}><span>Cardio on rest days when the workouts can't hold enough</span></label>` : ''}
     </section>
     <div class="group-title"><h2>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(addDays(start, 6), { day: 'numeric', month: 'short' })}</h2><span>${fresh.length} new${WK.edited ? ' · edited' : ''}</span></div>
     ${fresh.length ? `<p class="note" style="margin-top:-4px">Review the suggestion: swap or remove exercises, change sets and reps, hold an exercise for 2 seconds to move it, or skip a day. The week check below updates as you go.</p>` : ''}
@@ -1609,7 +1608,7 @@ function regen() {
   const T = genGoals();
   // areas to grow get about twice as many exercises as the other groups
   const groups = T ? GEN.groups.flatMap(g => (T.groups[g]?.level === 'grow' && GEN.groups.length > 1 ? [g, g] : [g])) : GEN.groups;
-  GEN.items = GEN.groups.length ? generate({ groups, n: GEN.n, equip, seed: GEN.seed, maxLevel: userLevel(), prefer: id => coreFit(db.profile.goal, id) ?? 0 }) : null;
+  GEN.items = GEN.groups.length ? generate({ groups, n: GEN.n, equip, seed: GEN.seed, maxLevel: userLevel(), prefer: id => coreFit(goalsOf(db.profile), id) ?? 0 }) : null;
   // sets and reps for the goal and area goals, areas to grow first
   if (T && GEN.items) GEN.items = orderFor(GEN.items.map(it => shapeFor(it, T)), T);
   if (GEN.items && GEN.cardio) {
@@ -1625,7 +1624,7 @@ function genOut() {
   const nLift = GEN.items.filter(i => !isCardio(i.ex)).length;
   return `<div class="group-title"><h2>Your plan</h2><span>${nLift} exercises${nLift < GEN.items.length ? ' + cardio' : ''}</span></div>
     ${timeHTML(GEN.items)}
-    ${(T => T ? `<p class="note">Sets and reps for your goal (${GOALS[T.goal].label.toLowerCase()}${areaSummary(T) ? `; ${areaSummary(T)}` : ''}). <a href="#/me" style="color:var(--accent)">Change</a></p>` : '')(genGoals())}
+    ${(T => T ? `<p class="note">Sets and reps for your goal${T.goals.length > 1 ? 's' : ''} (${T.label.toLowerCase()}${areaSummary(T) ? `; ${areaSummary(T)}` : ''}). <a href="#/me" style="color:var(--accent)">Change</a></p>` : '')(genGoals())}
     ${GEN.cardio && nLift === GEN.items.length ? `<p class="note">No cardio machine in the equipment you picked. Add “Cardio” in step 3.</p>` : ''}
     ${nLift < GEN.n ? `<p class="note">Only ${nLift} different exercises match these groups and equipment.</p>` : ''}
     <div data-sort="gen">${GEN.items.map((it, i) => planItemRow(it, i, 'gen')).join('')}</div>
@@ -1784,7 +1783,7 @@ function areaGoalsHTML(p, T) {
     <div class="chips wrap">${AREA_PRESETS.map(([l, pr], i) => chip('p-area-preset', i, l, same(pr))).join('')}</div>
     <div class="areas">${BODY_AREAS.map(a => {
       const lv = cur[a.id] || 'goal';
-      return `<div class="area-row ${lv}">${pickPic('g-' + a.id)}<div class="area-t"><b>${a.name}</b><span>${lv === 'goal' ? GOALS[T.goal].label : AREA_LEVELS[lv].label}: ${areaTargetText(T, a.id)}</span></div>
+      return `<div class="area-row ${lv}">${pickPic('g-' + a.id)}<div class="area-t"><b>${a.name}</b><span>${lv === 'goal' ? T.label : AREA_LEVELS[lv].label}: ${areaTargetText(T, a.id)}</span></div>
         <div class="seg">${Object.entries(AREA_LEVELS).map(([k, v]) => `<button data-act="p-area" data-a="${a.id}" data-v="${k}" class="${lv === k ? 'on' : ''}">${v.label}</button>`).join('')}</div></div>`;
     }).join('')}</div>
     ${!p.areas && sexNote ? `<span class="note">Starting point: ${sexNote}, the most common choice for your sex. Change any area to make it your own.</span>` : ''}
@@ -1793,12 +1792,13 @@ function areaGoalsHTML(p, T) {
 function profileView() {
   const p = db.profile;
   setTop('Profile & settings', { back: true });
-  const T = targetsFor(p);
+  const T = targetsFor(p), mine = goalsOf(p);
   view.innerHTML = `
-    <section class="sec" style="margin-top:0"><h2>Your goal</h2>
-      <p class="note" style="margin-top:-4px">The week check and "Plan my week" are built around this.</p>
-      <div class="goal-grid">${GOAL_IDS.map(id => `<button class="opt ${p.goal === id ? 'on' : ''}" data-act="p-goal" data-v="${id}"><div><b>${GOALS[id].label}</b><span>${GOALS[id].short}</span></div></button>`).join('')}</div>
-      ${p.goal ? `<p class="note">${GOALS[p.goal].desc}</p>` : ''}
+    <section class="sec" style="margin-top:0"><h2>Your goals</h2>
+      <p class="note" style="margin-top:-4px">Pick one or more. The week check and "Plan my week" are built around them.</p>
+      <div class="goal-grid">${GOAL_IDS.map(id => `<button class="opt pick ${mine.includes(id) ? 'on' : ''}" aria-pressed="${mine.includes(id)}" data-act="p-goal" data-v="${id}"><span class="pick-ic">${mine.includes(id) ? small(ICON.check, 14) : ''}</span><div><b>${GOALS[id].label}</b><span>${GOALS[id].short}</span></div></button>`).join('')}</div>
+      ${mine.length > 1 ? `<div class="fit-note ok">${small(ICON.target, 18)}<span>${mixText(mine)}</span></div>` : ''}
+      ${mine.map(id => `<p class="note">${mine.length > 1 ? `<b>${GOALS[id].label}:</b> ` : ''}${GOALS[id].desc}</p>`).join('')}
       <div class="field"><label>Training days</label><div class="chips wrap">${DAY_NAMES.map((d, i) => chip('p-day', i, d, T.days.includes(i))).join('')}</div>
         <span class="note">${T.days.length} day${T.days.length === 1 ? '' : 's'} a week. Days with a rest day between them recover best.</span></div>
       <div class="field"><label>Time per workout</label><div class="seg seg-wrap">${SESSION_MINUTES.map(m => `<button data-act="p-min" data-v="${m}" class="${T.minutes === m ? 'on' : ''}">${m} min</button>`).join('')}</div>
@@ -2436,7 +2436,11 @@ const ACT = {
   },
   'wk-weeks'(b) { WK.weeks = Number(b.dataset.v); keepScroll(() => weekPlanView(location.hash.split('/')[2])); },
   'wk-apply'(b) { applyWeekPlan(b.dataset.start); },
-  'p-goal'(b) { db.profile.goal = b.dataset.v; db.profile.set = true; save(); keepScroll(profileView); toast(`Goal: ${GOALS[b.dataset.v].label}`); },
+  'p-goal'(b) {
+    const p = db.profile, v = b.dataset.v, was = goalsOf(p), now = GOAL_IDS.filter(id => (id === v ? !was.includes(id) : was.includes(id)));
+    p.goals = now; p.goal = now[0] || ''; p.set = true; save(); keepScroll(profileView);
+    toast(now.length ? `Goal${now.length > 1 ? 's' : ''}: ${targetsFor(p).label}` : 'No goal: general fitness is used');
+  },
   'p-day'(b) {
     const d = Number(b.dataset.v), days = [...targetsFor(db.profile).days];
     const i = days.indexOf(d);

@@ -82,7 +82,7 @@ export function areaLevel(it, T) {
 // Areas to grow get muscle-building sets and reps (4 sets of the big lifts once past beginner);
 // areas to maintain get fewer sets, kept heavy.
 export function shapeFor(it, T) {
-  const G = GOALS[T.goal], iso = isIso(it), k = iso ? 'iso' : 'compound', reps = defaultsFor(it.ex).reps;
+  const G = T.G, iso = isIso(it), k = iso ? 'iso' : 'compound', reps = defaultsFor(it.ex).reps;
   const lv = areaLevel(it, T);
   const sets = lv === 'grow' ? (iso || !T.level ? 3 : 4) : lv === 'keep' ? Math.min(G.setsPer[k], iso ? 2 : 3) : G.setsPer[k];
   const R = lv === 'grow' ? GOALS.muscle.reps : G.reps;
@@ -260,7 +260,7 @@ const limitFor = (list, T, cardio) => { const items = list.map(x => ({ ...x.o.sh
 // strength work takes the place of that day's workout.
 // Returns [{ date, type, name, items, keep }] for every training day in the profile.
 export function buildWeek({ T, start, today, existing, equip = null, seed = 1, maxLevel = 2, addDays, restCardio = true, extra = () => null }) {
-  const G = GOALS[T.goal];
+  const G = T.G;
   const weekdays = T.days.slice(0, 6);
   const taste = rng(seed * 104729 + 7);
   // carries and holds (distance or seconds) are left out, except for core work
@@ -268,7 +268,7 @@ export function buildWeek({ T, start, today, existing, equip = null, seed = 1, m
     const shaped = shapeFor(o, T), ex = EX[o.ex];
     // easy bodyweight moves are hard to make heavier, so they come in only when nothing else fits as well
     const easy = ex.rec.bw && levelOf(o.ex) === 0 && !kind(o).core, adv = ex.level === 'Advanced', credit = groupCredit(o.ex, o.focus, directCore(T)), times = {};
-    const fit = coreFit(T.goal, o.ex);       // core work chosen for the goal
+    const fit = coreFit(T.goals, o.ex);       // core work chosen for the goals
     const mine = Object.keys(credit).filter(g => credit[g] === 1 && g !== 'lowerback');
     return { ...o, shaped, credit, fit: fit ?? 0, compound: kind(o).compound, adv, easy, sig: [...new Set(o.pri.map(m => MUSCLES[m].group))].sort().join(), pp: pushPull(o), fam: FAMILY[o.ex],
       bar: ex.eq.includes('barbell') && kind(o).compound && (o.pri.includes('lower_back') || o.sec.includes('lower_back') || mine.some(g => ['glutes', 'quads', 'hamstrings'].includes(g))),      // heavy on the back or the legs
@@ -298,7 +298,7 @@ export function buildWeek({ T, start, today, existing, equip = null, seed = 1, m
   const most = Math.min(free.length, Math.max(0, restDays - 1)), longest = Math.max(30, Math.min(50, T.minutes));
   // per: minutes after each strength workout. The free days take what is still missing.
   const cardioPlan = per => {
-    const aim = T.goal === 'lose' ? 200 : G.cardio[0], need = Math.max(0, aim - done - per * nOpen), k = Math.min(most, Math.ceil(need / longest));
+    const aim = T.goals.includes('lose') ? 200 : G.cardio[0], need = Math.max(0, aim - done - per * nOpen), k = Math.min(most, Math.ceil(need / longest));
     const mins = []; let left = need;
     for (let j = 0; j < k; j++) { const m = Math.min(longest, Math.max(20, Math.ceil(left / (k - j) / 5) * 5)); mins.push(m); left -= m; }
     const total = done + per * nOpen + mins.reduce((x, y) => x + y, 0);

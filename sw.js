@@ -1,5 +1,5 @@
 // Offline support: serve from cache first, refresh the cache in the background.
-const VERSION = 'gym-atlas-v41';
+const VERSION = 'gym-atlas-v42';
 const IMAGES = 'gym-atlas-img-v10';   // 3D renders: kept across app updates (bump only when most of them change)
 const REDONE = /st-hamstring/;   // images remade since then: downloaded again (none: /$^/)
 const FILES = [

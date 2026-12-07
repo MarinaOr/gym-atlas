@@ -49,7 +49,7 @@ export const CHALLENGES = [
     desc: 'Five minutes of deep core work, plus cardio on most days. The core work makes your waist firmer. Cardio and what you eat are what make it smaller, so don\'t expect much from the core work alone.',
     test: { ask: 'Your waist at the height of your belly button', unit: 'cm', def: 80, min: 45, max: 200, up: false, tip: 'Measure in the morning, standing, after breathing out. Don\'t pull the tape tight. One or two cm up or down between days is normal.' },
     day: (B, p, n) => [flow('waist'), cardio(n < 8 ? 25 : 35, 'Brisk walk uphill, bike, stairs or a class. You can talk, but not sing. The cardio of your workout counts.')],
-    also: 'It works best with the goal Define waist in your profile, so your weekly plan fits too.',
+    also: 'It works best with Define waist as one of your goals in the profile, so your weekly plan fits too.',
   },
   {
     id: 'mobility', name: '30 days of mobility', emoji: '🌅', days: 30, week: 'xxxxxx.', tests: [], level: 'For everyone', min: 6, pic: 'mo-lunge-turn', group: 'Flexibility',

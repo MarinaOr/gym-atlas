@@ -81,16 +81,35 @@ export const GOALS = {
   },
 };
 export const GOAL_IDS = ['muscle', 'define', 'waist', 'lose', 'health'];
+// The goals in the profile (one or more). Older profiles have only `goal`, which stays the first of the list.
+export const goalsOf = p => GOAL_IDS.filter(id => (Array.isArray(p.goals) ? p.goals : [p.goal]).includes(id));
+// Several goals at the same time: the week has to be enough for each of them, so the highest target counts.
+// Reps come from the first one in the order of GOAL_IDS.
+export function mixGoals(ids) {
+  const L = ids.map(id => GOALS[id]), most = f => Math.max(...L.map(f)), core = L.find(g => g.core)?.core;
+  if (L.length === 1) return L[0];
+  return {
+    label: L.map(g => g.label).join(' + '), sets: [most(g => g.sets[0]), most(g => g.sets[1])], freq: most(g => g.freq), minDays: most(g => g.minDays),
+    cardio: [most(g => g.cardio[0]), most(g => g.cardio[1])], cardioMust: L.some(g => g.cardioMust), ...(core ? { core } : {}),
+    reps: L[0].reps, setsPer: { compound: most(g => g.setsPer.compound), iso: most(g => g.setsPer.iso) }, sessionCardio: most(g => g.sessionCardio),
+    src: [...new Set(L.flatMap(g => g.src))],
+  };
+}
+// What several goals mean together, for the profile
+export function mixText(ids) {
+  const G = mixGoals(ids), fat = ids.some(id => ['define', 'waist', 'lose'].includes(id));
+  return `Together: ${G.sets[0]}–${G.sets[1]} hard sets a week for each main muscle${G.core ? `, ${G.core.lo}+ sets of core work for a firm waist` : ''}${G.cardioMust ? `, and ${G.cardio[0]}+ min of cardio` : ''}.${ids.includes('muscle') && fat ? ' Building muscle and losing fat at the same time is possible, but slower than going for one of them.' : ''}`;
+}
 
 // Core work for a defined waist. 2: holds the belly in or the trunk steady; 1: fine; below 0: loads the side muscles
 // heavily (a muscle that grows there can't make the waist narrower) or is mostly bending with weight.
 const WAIST = { 'stomach-vacuum': 2, 'pallof-press': 2, 'side-plank': 2, plank: 2, 'dead-bug': 2, 'bird-dog': 2, 'hollow-hold': 2, 'ab-wheel': 1, 'lying-leg-raise': 1, 'knee-raise-station': 1, 'hanging-knee-raise': 1, 'hanging-leg-raise': 1,
   crunch: 0, 'cable-crunch': 0, 'ab-crunch-machine': 0, 'toes-to-bar': 0, 'cable-woodchop': -1, 'hanging-oblique-raise': -1, 'cable-side-crunch': -2 };
 export const WAIST_BEST = Object.keys(WAIST).filter(id => WAIST[id] === 2);
-// How well a core exercise fits the goal: a number from -2 to 2, or null when the goal has no wishes for it
-export const coreFit = (goal, id) => (goal === 'waist' ? WAIST[id] ?? null : null);
-export const coreFitText = (goal, id) => {
-  const f = coreFit(goal, id);
+// How well a core exercise fits the goals: a number from -2 to 2, or null when they have no wishes for it
+export const coreFit = (goals, id) => (goals.includes('waist') ? WAIST[id] ?? null : null);
+export const coreFitText = (goals, id) => {
+  const f = coreFit(goals, id);
   return f == null || f === 0 ? null : f > 0 ? { good: true, text: f > 1 ? 'A first choice for your waist: it trains the muscles that hold your belly in and your trunk steady.' : 'Fits your waist goal: it works the abs without loading the sides.' }
     : { good: false, text: f < -1 ? 'For your waist goal, keep this one light with many reps, or skip it: heavy side bends can make the side muscles bigger.' : 'For your waist goal, use a light weight and many reps: this works the side muscles with load.' };
 };
@@ -166,8 +185,8 @@ export const SESSION_MINUTES = [30, 45, 60, 75, 90, 105, 120];
 
 // Everything the week check and the week plan need from the profile.
 export function targetsFor(p) {
-  const goal = GOALS[p.goal] ? p.goal : 'health';
-  const g = GOALS[goal];
+  const set = goalsOf(p), goals = set.length ? set : ['health'];
+  const g = mixGoals(goals);
   const lvl = { beginner: 0, intermediate: 1, advanced: 2 }[p.level] ?? 0;
   const areas = areasFor(p);
   const levelOf = gr => areas[areaOfGroup(gr)?.id] || 'goal';
@@ -179,7 +198,7 @@ export function targetsFor(p) {
   const growN = lower => AREAS.filter(a => !!a.lower === lower && areas[a.id] === 'grow').length;
   const emphasis = growN(true) > growN(false) ? 'lower' : growN(false) > growN(true) ? 'upper' : 'balanced';
   return {
-    goal, ...g, level: lvl, emphasis, areas, groups,
+    goals, G: g, ...g, level: lvl, emphasis, areas, groups,
     grow: AREAS.filter(a => areas[a.id] === 'grow').map(a => a.id),
     keep: AREAS.filter(a => areas[a.id] === 'keep').map(a => a.id),
     days: (p.days?.length ? p.days : [0, 2, 4]).slice().sort((a, b) => a - b),
@@ -202,12 +221,12 @@ export function areaTargetText(T, id) {
 
 // The criteria list shown under "How this is judged".
 export function criteria(T) {
-  const G = GOALS[T.goal];
-  const lift = T.goal === 'lose' || T.goal === 'health' ? 'maintain' : 'volume';
+  const G = T.G, has = id => T.goals.includes(id);
+  const lift = G.sets[0] < 8 ? 'maintain' : 'volume';
   const grow = T.grow.filter(id => MAIN_G.includes(id)), growSmall = T.grow.filter(id => !MAIN_G.includes(id));
   const keep = T.keep.filter(id => MAIN_G.includes(id));
   const out = [
-    [`${T.days.length} training day${T.days.length === 1 ? '' : 's'} a week (your plan), at least ${G.minDays}`, T.goal === 'health' ? 'who' : 'acsm'],
+    [`${T.days.length} training day${T.days.length === 1 ? '' : 's'} a week (your plan), at least ${G.minDays}`, T.goals.join() === 'health' ? 'who' : 'acsm'],
     [`${G.sets[0]}–${G.sets[1]} hard sets a week for each main muscle group that follows the main goal`, lift],
   ];
   if (grow.length) { const t = T.groups[grow[0]]; out.push([`${t.lo}–${t.hi} hard sets a week, on 2+ days, for the areas you want to grow (${areaNames(grow)})`, 'volume2']); }
@@ -217,7 +236,7 @@ export function criteria(T) {
   out.push(
     [G.freq >= 2 ? 'Each main muscle group on at least 2 days (1 is enough for areas you maintain)' : 'Each main muscle group at least once a week', G.freq >= 2 ? 'freq' : 'maintain'],
     ['About 48 hours before the same muscles are trained hard again', 'acsm'],
-    [G.cardioMust ? `${G.cardio[0]}+ min of cardio a week${G.cardio[1] > G.cardio[0] ? `, ideally ${G.cardio[1]}` : ''} (including the ${T.otherCardio} min of other activity in your profile)` : `Cardio is optional for muscle gain; ${G.cardio[0]} min a week is the health guideline`, T.goal === 'lose' ? 'weightloss' : T.goal === 'waist' ? 'waist' : G.cardioMust ? 'who' : 'concurrent'],
+    [G.cardioMust ? `${G.cardio[0]}+ min of cardio a week${G.cardio[1] > G.cardio[0] ? `, ideally ${G.cardio[1]}` : ''} (including the ${T.otherCardio} min of other activity in your profile)` : `Cardio is optional for muscle gain; ${G.cardio[0]} min a week is the health guideline`, has('lose') ? 'weightloss' : has('waist') ? 'waist' : G.cardioMust ? 'who' : 'concurrent'],
     ['Pushing balanced with pulling, quads with hamstrings', 'balance'],
   );
   if (T.grow.length) out.push(['Exercises for the areas you want to grow come first in each workout', 'order']);
