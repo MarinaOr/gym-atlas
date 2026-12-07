@@ -2486,14 +2486,19 @@ const link = (id, txt) => `<a href="https://pubmed.ncbi.nlm.nih.gov/${id}/" targ
 const ALL_4 = { P: [78, 112], t: -2, A1: [40, 156], A2: [42, 156], ft1: 180, ft2: 180, W1: [124, 160] };
 FOCUS['cable-kickback'] = {
   word: 'Variation', base: 'Straight back', baseCues: ['Strap around the ankle, pulley at the bottom.', 'Hold the frame and lean forward a little, standing knee soft.', 'Leg goes straight back and stops when the hip is open.'],
-  baseWork: { main: 3, side: 1, hams: 2, back: 1 }, baseFx: 'The classic one. The main glute pushes the leg back and the hamstrings help. The pull is strongest at the end, when the glute is squeezed.',
+  baseWork: { main: 3, side: 1, hams: 2, back: 1 }, baseFx: 'The classic one. The main glute pushes the leg back and the hamstrings help. The cable keeps pulling all the way to the squeeze at the end.',
   areas: { main: 'Main glute', side: 'Side glute', hams: 'Hamstrings', back: 'Lower back' },
-  note: `The bars are an estimate. No study we know of compares these five on a cable. What they are based on, all measured without a cable: with the leg 30° out, the main glute worked most and the hamstrings less (${link(23312068, 'Kang et al. 2013')}); movements with the leg going out use the upper part of the glute more (${link(27494053, 'Selkowitz et al. 2016')}); and with the knee bent to 90° the glute did more compared with the hamstrings than at 60° or 120° (${link(42249789, 'Song & Jeon 2026')}).`,
+  note: `The bars are an estimate. No study we know of compares these six on a cable. What they are based on, all measured without a cable: with the leg 30° out, the main glute worked most and the hamstrings less (${link(23312068, 'Kang et al. 2013')}); movements with the leg going out use the upper part of the glute more (${link(27494053, 'Selkowitz et al. 2016')}); and with the knee bent to 90° the glute did more compared with the hamstrings than at 60° or 120° (${link(42249789, 'Song & Jeon 2026')}).`,
   options: [
     { id: 'out', label: 'Back and out (30°)', pri: ['glute_max', 'glute_med'], sec: ['hams_bf'], work: { main: 3, side: 2, hams: 1, back: 1 },
       fx: 'The leg follows the direction of the glute fibres. The upper and side glute work more, and the hamstrings less than straight back.',
       cues: ['Same set-up as straight back, strap around the ankle.', 'Kick back and out at about 30°, like the 5 or 7 on a clock.', 'Toes turned out a little. Both hip bones keep facing the machine.'],
       e: { A1: [50, 127], ft1: 46 } },
+    { id: 'high', label: 'Higher pulley', pri: ['glute_max'], sec: ['hams_bf', 'glute_med', 'abs_lower'], work: { main: 3, side: 1, hams: 2, back: 1 },
+      fx: 'The cable pulls your leg forward and up, so you push it back and down. The pull is strongest at the start, when the hip is bent and the glute is stretched, and gets lighter towards the end. With the low pulley you feel the squeeze at the end more.',
+      cues: ['Pulley at about hip height (between knee and hip also works), strap around the ankle.', 'Let the cable lift your knee in front of you until the thigh is almost level.', 'Push the foot back and down until the leg is straight behind you. Usually you can use a little more weight than with the low pulley.'],
+      steps: ['Set the pulley at about hip height, put the strap around your ankle, face the machine and hold the frame.', 'Lean forward a little, brace your stomach and let the knee come up in front of you, back flat.', 'Push the leg back and down by squeezing the glute until it is straight behind you.', 'Pause, then let the cable bring the knee up again slowly.'],
+      s: { P: [100, 81], t: -58, A1: [116, 122], A2: [108, 158], ft1: 14, ft2: 0 }, e: { A1: [48, 132], ft1: 46 } },
     { id: 'bent', label: 'Bent over', pri: ['glute_max'], sec: ['hams_bf', 'glute_med', 'lower_back'], work: { main: 3, side: 1, hams: 2, back: 2 },
       fx: 'Your hip starts more bent, so the glute works from a longer stretch and through a bigger range. Your lower back has to hold you flat.',
       cues: ['Step back and bend forward until your upper body is almost level. Hold the frame at hip height.', 'Let the leg come forward under you for the stretch.', 'Push back until the leg is in line with your body, not higher.'],
@@ -2576,25 +2581,90 @@ const SIDE_B = {
 };
 const sideSetup = (h, b) => {
   const H = SIDE_H[h], B = SIDE_B[b];
-  return { id: h === 'high' && b === 'kneel' ? '' : `${h}-${b}`, h, b, label: `${H.long}, ${B.label.toLowerCase()}`, pri: H.pri, sec: [...H.sec, ...B.sec], cues: [H.cue, B.cue], fx: [H.fx, B.fx], work: { ...H.work, hips: B.hips },
+  return { id: h === 'high' && b === 'kneel' ? '' : `${h}-${b}`, h, short: B.label, label: `${H.long}, ${B.label.toLowerCase()}`, pri: H.pri, sec: [...H.sec, ...B.sec], cues: [H.cue, B.cue], fx: `${H.fx}</p><p class="fx">${B.fx}`, work: { ...H.work, hips: B.hips },
     steps: SIDE_STEPS[h], avoid: SIDE_AVOID[h], ...SIDE_FIG(h, b) };
 };
 const SIDE_ALL = Object.keys(SIDE_H).flatMap(h => Object.keys(SIDE_B).map(b => sideSetup(h, b)));
 FOCUS['cable-side-crunch'] = {
-  base: SIDE_ALL[0].label, baseCues: SIDE_ALL[0].cues, options: SIDE_ALL.slice(1),
-  // chosen with two switches instead of one list
-  grid: {
-    first: SIDE_ALL[0],
-    rows: [['h', 'Pulley height', Object.entries(SIDE_H).map(([k, v]) => [k, v.label, v.fx])], ['b', 'Body position', Object.entries(SIDE_B).map(([k, v]) => [k, v.label, v.fx])]],
-    areas: { side: 'Side abs', front: 'Front abs', back: 'Lower back', hips: 'Hips and legs' },
-    note: 'The bars are an estimate from the way the cable pulls; no study we know of compares these nine setups directly. Two studies that point the same way: side abs worked about 28% less seated than standing in a one-arm shoulder press (<a href="https://pubmed.ncbi.nlm.nih.gov/21877146/" target="_blank" rel="noopener">Saeterbakken & Fimland 2012</a>), and the deep muscles beside the spine were most active when bending to the side (<a href="https://pubmed.ncbi.nlm.nih.gov/11415651/" target="_blank" rel="noopener">Andersson et al. 1996</a>).',
-  },
+  word: 'Setup', base: SIDE_ALL[0].label, baseCues: SIDE_ALL[0].cues, first: SIDE_ALL[0], options: SIDE_ALL.slice(1),
+  // the cards are grouped by pulley height (option.h), with the body position on the card (option.short)
+  groups: Object.entries(SIDE_H).map(([k, v]) => [k, v.long]),
+  areas: { side: 'Side abs', front: 'Front abs', back: 'Lower back', hips: 'Hips, legs' },
+  note: `The bars are an estimate from the way the cable pulls; no study we know of compares these nine setups directly. Two studies that point the same way: side abs worked about 28% less seated than standing in a one-arm shoulder press (${link(21877146, 'Saeterbakken & Fimland 2012')}), and the deep muscles beside the spine were most active when bending to the side (${link(11415651, 'Andersson et al. 1996')}).`,
 };
+
+// ---------- what the focus options do to the body ----------
+// Per exercise: the areas that are compared, then [work (1 to 3), effect] for the base ('') and each option, and what it is based on.
+const LEGS = { quads: 'Quads', main: 'Main glute', hams: 'Hamstrings', side: 'Side glute' };
+const EFFECTS = {
+  'bulgarian-split-squat': { areas: LEGS,
+    '': [[2, 2, 1, 2], 'Knee and hip bend about the same, so the quads and the main glute share the work. The side glute keeps you from tipping over.'],
+    glutes: [[2, 3, 2, 2], 'A long stride and a forward lean bend the hip more. The main glute and the hamstrings do more. The quads still work.'],
+    quads: [[3, 1, 1, 2], 'A short stride with a tall upper body bends the knee more and the hip less, so the quads take over. You will also feel your knee and ankle bend further.'],
+    note: `Based on split squats on the floor: a longer stride gave more glute and hamstring work and changed the quads only a little (${link(38026855, 'Song et al. 2023')}), and leaning forward in a lunge gave more glute and hamstring work (${link(18591759, 'Farrokhi et al. 2008')}). With the back foot on a bench it should work the same way, but that was not measured there.` },
+  'back-squat': { areas: { quads: 'Quads', main: 'Main glute', inner: 'Inner thigh', back: 'Lower back' },
+    '': [[2, 2, 2, 2], 'The middle way: knees and hips share the work.'],
+    quads: [[3, 2, 1, 1], 'You stay more upright and the knees go further forward. The quads do more and the lower back has less to hold.'],
+    glutes: [[2, 3, 3, 3], 'You lean further forward and the hips bend more. Glutes, inner thighs and lower back do more. Many people can also lift a little more this way.'],
+    note: `Based on a review of high-bar and low-bar squats (${link(28570490, 'Glassbrook et al. 2017')}): low bar gave more glute, inner thigh and lower back work, high bar more quads. In a small study of stance width, only the main glute worked more with the feet wide (${link(19130646, 'Paoli et al. 2009')}).` },
+  'leg-press': { areas: { quads: 'Quads', main: 'Main glute', hams: 'Hamstrings', inner: 'Inner thigh' },
+    '': [[2, 2, 1, 1], 'The quads do most of the pushing and the glutes help. The backrest holds you, so the lower back can rest.'],
+    quads: [[3, 1, 1, 1], 'Low feet bend the knees more and the hips less: more quads, less glute. Go up again before your heels lift.'],
+    glutes: [[2, 3, 2, 2], 'High feet bend the hips more: more main glute and a little less quads. With the feet wide, the hamstrings and inner thighs help more.'],
+    note: `Measured in 14 women with a heavy weight: feet low gave more quads, feet high more main glute (${link(18545207, 'Da Silva et al. 2008')}). With the feet high, a wide stance gave more hamstrings than a narrow one, but always less than in a squat (${link(11528346, 'Escamilla et al. 2001')}). The inner thigh is our estimate.` },
+  'hack-squat': { areas: { quads: 'Quads', main: 'Main glute', inner: 'Inner thigh' },
+    '': [[2, 2, 1], 'Mostly quads, with help from the glutes. The pad holds your back.'],
+    quads: [[3, 1, 1], 'Low feet push the knees far forward, so nearly everything goes to the quads. This is also the most work for your knees.'],
+    glutes: [[2, 3, 2], 'High, wide feet keep the shins more upright, so the hips bend more and the glutes and inner thighs help more.'],
+    note: `We found no study that compares foot positions on a hack squat. The bars follow the leg press, where feet low gave more quads and feet high more main glute (${link(18545207, 'Da Silva et al. 2008')}).` },
+  'walking-lunge': { areas: LEGS,
+    '': [[3, 2, 2, 2], 'Quads and main glute share the work, and the side glute keeps you steady while you walk.'],
+    quads: [[3, 1, 1, 1], 'A short step bends the hip less. The quads do not work harder than with a long step, but the rest works less, so you feel them most. It also needs less balance.'],
+    glutes: [[3, 3, 2, 3], 'A long step with a slight lean works the glutes and hamstrings more, and the quads still work hard. The most complete one, and the most tiring.'],
+    note: `Measured with a weight for 12 reps: a long step gave more work in glutes, hamstrings and also quads than a short one (${link(39982282, 'Escamilla et al. 2025')}). Leaning forward added glute and hamstring work (${link(18591759, 'Farrokhi et al. 2008')}). Both tested a step forward and back, not walking.` },
+  'step-up': { areas: LEGS,
+    '': [[2, 2, 1, 2], 'Quads and main glute share the work. Standing on one leg also trains the side glute.'],
+    quads: [[3, 2, 1, 2], 'Upright, with the knee going forward, the knee does more of the lifting and the quads work more.'],
+    glutes: [[2, 3, 2, 2], 'Leaning forward and a higher box bend the hip more, so the main glute and hamstrings do more.'],
+    note: `Step-ups are among the best exercises for the main glute in general (${link(32132843, 'Neto et al. 2020')}). We found no study that compares these three; the effect of leaning forward comes from lunges (${link(18591759, 'Farrokhi et al. 2008')}).` },
+  'hip-thrust': { areas: { main: 'Main glute', hams: 'Hamstrings', quads: 'Quads' },
+    '': [[3, 2, 2], 'The strongest position for most people. The main glute does most of the work, and the thighs help from both sides.'],
+    hams: [[3, 3, 1], 'With the feet farther away your heels pull as well as push, so the hamstrings help more and the quads less. If they cramp, bring your feet a little closer.'],
+    quads: [[3, 1, 3], 'With the feet closer, the knees bend more and you push them straighter, so the quads help more and the hamstrings less.'],
+    note: `Moving the feet changed the work of thighs and main glute in seven trainers with a light weight, and left the side glute the same (${link(30335717, 'Collazo García et al. 2020')}). We could only read the summary, which does not say how much each muscle changed, so the bars follow from the position of the knees.` },
+  'back-extension': { areas: { back: 'Lower back', main: 'Main glute', hams: 'Hamstrings' },
+    '': [[3, 2, 2], 'Your spine bends and straightens, so the muscles beside it do the lifting. Glutes and hamstrings hold and help.'],
+    glutes: [[2, 3, 2], 'Your spine stays still and only the hips move, so the lower back holds while the glutes lift.'],
+    note: `The bars are an estimate. The 45° back extension works the glutes and hamstrings well in general (${link(33948095, 'Andersen et al. 2021')}). But in a study of three positions on this bench the glutes and back worked the same in all three (${link(19229445, 'da Silva et al. 2009')}), so expect a small difference. How you move matters more than the pad.` },
+  'hip-abduction': { areas: { side: 'Side glute', main: 'Main glute', tfl: 'Outer hip (TFL)' },
+    '': [[3, 1, 2], 'The side glute pushes the knees apart, and the muscle at the front of the outer hip (TFL) helps.'],
+    lean: [[3, 2, 1], 'With the hips bent more, the upper part of the main glute helps more and the TFL less.'],
+    note: `The bars are an estimate; we found no study that compares sitting upright with leaning forward on this machine. They follow from other exercises: with bent hips, like the clam, the glutes worked a lot and the TFL little (${link(23160432, 'Selkowitz et al. 2013')}).` },
+  'cable-crossover': { areas: { upper: 'Upper chest', mid: 'Mid chest', lower: 'Lower chest', front: 'Shoulders' },
+    '': [[1, 2, 3, 1], 'The arms go down and together, in the direction of the lower chest fibres. The front shoulder has little to do.'],
+    mid: [[2, 3, 2, 1], 'The arms go straight forward and together: the middle of the chest, with help from above and below.'],
+    upper: [[3, 2, 1, 2], 'The arms go up and together, in the direction of the upper chest fibres. The front shoulder helps more, so use less weight.'],
+    note: `The bars are an estimate from the direction of the arms; we found no study that compares the three pulley heights. Presses show the same pattern: the upper chest worked most at 30° incline, the middle and lower chest lying flat (${link(33049982, 'Rodríguez-Ridao et al. 2020')}). All parts of the chest work in all three.` },
+  dips: { areas: { chest: 'Chest', tri: 'Triceps', front: 'Front shoulder' },
+    '': [[3, 2, 2], 'Leaning forward moves the upper arms away from the body under load, so the lower chest does more. The shoulders stretch further: stop if it pinches.'],
+    triceps: [[2, 3, 2], 'Upright, with the elbows close, the elbows do more of the pushing, so the triceps work most.'],
+    note: `The bars are an estimate; we found no study that compares leaning forward with staying upright. What was measured: the triceps work hard in every bar dip (${link(36293792, 'McKenzie et al. 2022')}), so the difference is in how much the chest helps.` },
+  'seated-cable-row': { areas: { lats: 'Lats', mid: 'Mid back', rear: 'Shoulders', arms: 'Biceps' },
+    '': [[2, 2, 1, 2], 'Lats and the muscles between the shoulder blades share the work.'],
+    lats: [[3, 1, 1, 2], 'With a narrow grip and the elbows close, the upper arm pulls down and back: more lats.'],
+    upper: [[1, 3, 2, 2], 'With a wide grip and the elbows out, the shoulder blades pull together: more mid back and shoulders, less lats.'],
+    note: `Measured in 14 trained men: a narrow grip gave more lats, a wide grip more of the whole trapezius and the side of the shoulder (${link(43081124, 'Padovan et al. 2026')}). The other muscles still work in both.` },
+};
+for (const [id, { areas, note, ...o }] of Object.entries(EFFECTS)) {
+  const f = FOCUS[id], work = v => Object.fromEntries(Object.keys(areas).map((k, i) => [k, v[i]]));
+  Object.assign(f, { areas, note, baseWork: work(o[''][0]), baseFx: o[''][1] });
+  for (const x of f.options) Object.assign(x, { work: work(o[x.id][0]), fx: o[x.id][1] });
+}
 for (const [id, f] of Object.entries(FOCUS)) EX[id].focus = f;
 
 // Options for the picker: the base setup first (id '').
 export function focusList(ex) {
-  return ex.focus ? [{ id: '', label: ex.focus.base, cues: ex.focus.baseCues || [], pri: ex.pri, sec: ex.sec, work: ex.focus.baseWork, fx: ex.focus.baseFx }, ...ex.focus.options] : [];
+  return ex.focus ? [{ id: '', label: ex.focus.base, cues: ex.focus.baseCues || [], pri: ex.pri, sec: ex.sec, work: ex.focus.baseWork, fx: ex.focus.baseFx, ...ex.focus.first }, ...ex.focus.options] : [];
 }
 export const focusLabel = (ex, fid) => focusList(ex).find(o => o.id === (fid || ''))?.label || '';
 // The exercise as performed with a given focus (own id, muscles and poses).

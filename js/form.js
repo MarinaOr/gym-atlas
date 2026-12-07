@@ -30,6 +30,7 @@ export const FORM = {
     ['e', {}, 'Both hips keep facing the machine', 'Hip turning open to get the leg higher', 'hips', { yaw: 180, pitch: 46, setup: 'out', d: { roll: -34 }, h: 1.1, way: false }],
     ['s', { sp: 24, h: 16 }, 'Back flat, neck long', 'Rounding the back', 'spine', { ...SIDE, setup: 'bent' }],
     ['e', { A1: [28, 128] }, 'Knee stays bent at 90°', 'Straightening the knee to kick', 'leg1', { ...SIDE, setup: 'knee', way: false }],
+    ['s', { sp: 24, h: 16 }, 'Back flat when the knee comes up', 'Rounding the back to lift the knee higher', 'spine', { ...SIDE, setup: 'high' }],
     ['e', { sp: -20, h: -14, A1: [4, 78] }, 'Leg level with the body, back flat', 'Kicking too high, lower back sagging', 'spine', { ...WIDE, setup: 'floor', h: 1.15 }],
   ],
   'bulgarian-split-squat': [CAVE1('e'), ['e', { A1: [116, 150], ft1: 38 }, 'Whole front foot on the floor', 'Foot too close: the heel lifts and the knee shoots forward', 'shin1', { ...SIDE, point: 0, way: [1, -0.1] }]],

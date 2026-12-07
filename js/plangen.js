@@ -1,9 +1,13 @@
 // Plan generator, exercise alternatives (swap) and plan resizing.
 import { EXERCISES, EX, MUSCLES, GROUPS, withFocus } from './data.js';
+import { LEVELS, myLevel, profileLevel } from './store.js';
 
-// Exercise difficulty vs the user's experience (0 beginner, 1 intermediate, 2 advanced).
-export const LEVEL = { Beginner: 0, Intermediate: 1, Advanced: 2 };
-export const levelOf = exId => LEVEL[EX[exId]?.level] ?? 0;
+// The experience an exercise asks for (0 beginner, 1 intermediate, 2 advanced). Where users set their own level in an
+// exercise, it moves with it, so that it is above the profile level exactly when the exercise is too hard for them.
+export const levelOf = exId => {
+  const ex = EX[exId];
+  return ex ? Math.min(3, Math.max(0, LEVELS.indexOf(ex.level) + profileLevel() - LEVELS.indexOf(myLevel(ex)))) : 0;
+};
 
 export const groupsOf = ms => [...new Set(ms.map(m => MUSCLES[m].group))];
 

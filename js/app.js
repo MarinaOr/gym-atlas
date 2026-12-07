@@ -16,10 +16,11 @@ import { buildWeek, shapeFor, orderFor } from './weekplan.js';
 import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
-  allTemplates, getTemplate, uid, parseReps, isTimed, recWeight, bandRec, PER_LABEL,
-  lastPerf, history, e1rm, fmtSet, suggest, getSession, ensureSession, newItem, applyTemplate,
-  effectiveBW, latestBody, leanMass, addBody, roundTo, setLevel,
+  allTemplates, getTemplate, uid, parseReps, isTimed, PER_LABEL,
+  lastPerf, history, e1rm, fmtSet, getSession, ensureSession, newItem, applyTemplate,
+  effectiveBW, latestBody, leanMass, addBody, roundTo, setLevel, LEVELS, profileLevel, myLevel,
 } from './store.js';
+import { suggest, startWeight, repsWith, bandRec, bodyweightTip, plan as loadPlan, layoff, kindOfLift, PACE, everyText, LOAD_SOURCES } from './load.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -95,10 +96,10 @@ function heroOpts() {
 const setPlayIcon = on => { const p = $('.hero .play'); if (p) { p.innerHTML = on ? ICON.pause : ICON.play; p.setAttribute('aria-label', on ? 'Pause' : 'Play'); } };
 const exHref = (id, fid) => `#/ex/${id}${fid ? '/' + fid : ''}`;
 const musclesOf = ms => ms.map(m => MUSCLES[m].name).join(' · ');
-const LEVEL_NAME = ['Beginner', 'Intermediate', 'Advanced'];
-const userLevel = () => ({ beginner: 0, intermediate: 1, advanced: 2 }[db.profile.level] ?? 0);
+const LEVEL_NAME = LEVELS, userLevel = profileLevel;
+const HARD_NAME = { Beginner: 'Easy', Intermediate: 'Medium', Advanced: 'Hard' };      // how hard an exercise is to learn
 const tooHard = exId => levelOf(exId) > userLevel();
-const levelBadge = exId => (tooHard(exId) ? `<span class="lvl-badge" title="Harder than your level">${EX[exId].level}</span>` : '');
+const levelBadge = exId => (tooHard(exId) ? `<span class="lvl-badge" title="Harder than your level">${HARD_NAME[EX[exId].level]}</span>` : '');
 
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
 // One icon family: 24 px grid, 2 px rounded strokes (same style as the bottom bar).
@@ -330,7 +331,7 @@ function bestFocus(ex, ms) {
   }
   return best;
 }
-const focusWord = ex => ex.focus?.word || (ex.focus?.grid ? 'Setup' : 'Focus');
+const focusWord = ex => ex.focus?.word || 'Focus';
 const focusTag = (ex, fid) => focusLabel(ex, fid) + (focusWord(ex) === 'Focus' ? ' focus' : '');
 function card(ex, fid = '') {
   const d = withFocus(ex, fid);
@@ -338,7 +339,7 @@ function card(ex, fid = '') {
     : ex.focus ? `<div class="card-tag dim">${focusList(ex).length} ${{ Setup: 'setups', Variation: 'variations', Focus: 'focus options' }[focusWord(ex)]}</div>` : '';
   return `<a class="card" href="${exHref(ex.id, fid)}"><div class="fig-box">${thumb(d)}</div><div class="card-body">
     <div class="card-title">${ex.name}</div>${tag}<div class="card-sub">${musclesOf(d.pri)}</div>
-    <div class="card-eq">${ex.eq.map(e => EQUIP[e]).join(' · ')} · <span class="${tooHard(ex.id) ? 'hard' : ''}">${ex.level}</span></div></div></a>`;
+    <div class="card-eq">${ex.eq.map(e => EQUIP[e]).join(' · ')} · <span class="${tooHard(ex.id) ? 'hard' : ''}">${HARD_NAME[ex.level]}</span></div></div></a>`;
 }
 function renderList() {
   const pool = EXERCISES.filter(e => matchQ(e, LS.q) && (!LS.equip.length || e.eq.some(q => LS.equip.includes(q))));
@@ -366,30 +367,43 @@ function legendRows(ms, cls) {
     return `<div class="row"><span class="dot ${cls}"></span><div><b>${MUSCLES[m].name}</b> <span class="lat">· ${g.name} · ${MUSCLES[m].latin}</span></div></div>`;
   }).join('');
 }
+const cap1 = s => (s ? s[0].toUpperCase() + s.slice(1) : '');
 function basisNote() {
   const p = db.profile, eb = effectiveBW();
   const lvl = `for your experience level (${LEVEL_NAME[userLevel()].toLowerCase()})`;
   if (eb.basis === 'lean') {
-    return `Based on your lean mass of ${disp(eb.lbm)} ${unit()}${eb.b.fat != null ? ` (body fat ${eb.b.fat}%)` : ''} from your scale on ${fmtDate(eb.b.date)}, ${lvl}.`;
+    return `It starts from your lean mass of ${disp(eb.lbm)} ${unit()}${eb.b.fat != null ? ` (body fat ${eb.b.fat}%)` : ''} from your scale on ${fmtDate(eb.b.date)}, ${lvl}.`;
   }
-  return p.set ? `Based on ${disp(eb.kg)} ${unit()} bodyweight, ${lvl}.` : `Using a default bodyweight of 70 kg, ${lvl}.`;
+  return p.set ? `It starts from ${disp(eb.kg)} ${unit()} bodyweight${p.born ? ', your age' : ''}, ${lvl}.` : `It starts from a default bodyweight of 70 kg, ${lvl}.`;
 }
-function recHTML(ex, last) {
+const orList = ids => ids.map(id => EX[id].name).join(', ').replace(/, ([^,]*)$/, ' and $1');
+// What has to happen before the weight goes up, and how often that usually is
+function paceHTML(ex, kg, reps) {
+  const P = loadPlan(ex, kg, reps), K = PACE[P.pace], every = P.quick && P.goal === P.full ? '' : `, ${P.times} sessions in a row`;
+  return `<div class="pace"><b>${K.name}</b><p>${K.text}</p>
+    <div class="rec-row small"><span class="muted">Next step</span><span>${fmtW(P.next)} (+${Math.round(P.rel * 100)}%)</span></div>
+    <div class="rec-row small"><span class="muted">When</span><span>${P.timed ? `${P.goal} on every set` : `${P.goal} reps on every set`}${every}</span></div>
+    ${P.rel > 0.34 ? `<p>That is a big step for such a light weight. If your gym has small add-on plates, use them. If not, do only your first set with the new weight and the rest with the old one, until all sets go well.</p>`
+      : `<div class="rec-row small"><span class="muted">How often, roughly</span><span>${everyText(P.weeks)}</span></div>`}</div>`;
+}
+function recHTML(ex, last, fid = '') {
   const r = ex.rec;
   const target = ex.reps.split('×').pop().trim();
   const lastRow = last ? `<div class="rec-row small"><span class="muted">Last time · ${fmtDate(last.date)}</span><span>${last.sets.map(setFmt(ex)).join(', ')}</span></div>` : '';
   if (r.cardio) return `<div class="rec-big">${target}</div><p class="muted small">${r.note}</p>${lastRow}`;
-  if (r.bw) return `<div class="rec-big">Bodyweight</div><p class="muted small">Target: ${ex.reps}. ${r.note}</p>${lastRow}`;
-  if (r.band) return `<div class="rec-big">${bandRec(ex)}</div><p class="muted small">Target: ${ex.reps}. Pick a band that makes the last 3–4 reps hard.</p>${lastRow}`;
-  const base = recWeight(ex);
-  let h = `<div class="rec-row"><div><div class="muted small">Starting weight</div><div class="rec-big">${fmtW(base)} <small>${PER_LABEL[r.per]}</small></div></div></div>`;
-  if (last) {
-    const sg = suggest(ex, last, last.reps, lastPerf(ex.id, last.date, ex.focus ? last.focus : undefined));
+  const tip = bodyweightTip(ex, { focus: fid, reps: last?.reps }), tipRow = tip ? `<p class="small ${tip.up ? 'up-sug' : ''}">${tip.text}</p>` : '';
+  if (r.bw) return `<div class="rec-big">Bodyweight</div><p class="muted small">Target: ${ex.reps}. ${r.note}</p>${tipRow}${lastRow}`;
+  if (r.band) return `<div class="rec-big">${bandRec(ex)}</div><p class="muted small">Target: ${ex.reps}. Pick a band that makes the last 3–4 reps hard.</p>${tipRow}${lastRow}`;
+  const base = startWeight(ex), now = last ? suggest(ex, { focus: fid, reps: last.reps }) : null;
+  let h = now?.last != null ? '' : `<div class="rec-row"><div><div class="muted small">Starting weight</div><div class="rec-big">${fmtW(base.kg)} <small>${PER_LABEL[r.per]}</small></div></div></div>`;
+  if (now?.last != null) {
     const best = Math.max(0, ...last.sets.map(s => e1rm(s.w, s.r) || 0));
-    h += `<div class="rec-row"><div><div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(sg.kg)}</div><div class="small muted">${sg.why}</div></div></div>${lastRow}`;
+    h += `<div class="rec-row"><div><div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(now.kg)} <small>${PER_LABEL[r.per]}</small></div><div class="small muted">${cap1(now.why)}.</div></div></div>${lastRow}`;
     if (best) h += `<div class="rec-row small"><span class="muted">Estimated 1-rep max</span><span>${fmtW(best)}</span></div>`;
   }
-  h += `<button class="btn block" style="margin-top:10px" data-act="set-level" data-id="${ex.id}">Difficulty: ${ex.level}. Compare weights</button><p class="note">${basisNote()} <a href="#/me" style="color:var(--accent)">Edit profile</a>. Pick a weight where ${target} reps leave 1–2 in reserve.</p>`;
+  h += paceHTML(ex, now?.kg || base.kg, last?.reps);
+  h += `<button class="btn block" style="margin-top:10px" data-act="set-level" data-id="${ex.id}">Your level: ${myLevel(ex)}. Compare weights</button>${now?.last != null ? '' : `<p class="note">${basisNote()}${base.ids.length ? ` Then it is adjusted to what you lifted in ${orList(base.ids)}.` : ''} <a href="#/me" style="color:var(--accent)">Edit profile</a>. Stop with about 2 reps left; if you could do many more, go up in the next set.</p>`}
+    <button class="link-btn" data-act="load-info">How weights are chosen ${small(ICON.info, 14)}</button>`;
   return h;
 }
 function chartSVG(pts, fmt = disp) {
@@ -413,49 +427,38 @@ function historyHTML(ex) {
     `<div class="hist-list">${h.slice(-8).reverse().map(x => `<a class="hist-item" href="#/day/${x.date}"><span class="muted">${fmtDate(x.date)}${ex.focus ? `<br><span class="ftag">${esc(focusLabel(ex, x.focus))}</span>` : ''}</span><span>${x.sets.map(setFmt(ex)).join(', ')}</span></a>`).join('')}</div>`;
 }
 // How hard each area works in the chosen option
+const WORK_WORD = ['', 'a little', 'medium', 'a lot'];
 const workHTML = (areas, work) => `<h3 class="cues-h">What works, and how much</h3>
-    <div class="gwork">${Object.entries(areas).map(([k, name]) => `<div><span>${name}</span><i class="w${work[k]}" aria-hidden="true"><b></b><b></b><b></b></i><em>${['', 'a little', 'medium', 'a lot'][work[k]]}</em></div>`).join('')}</div>`;
-// Options along two lines (pulley height and body position): a switch for each, and what the choice does to the body
-function gridSection(ex, fid) {
-  const G = ex.focus.grid, all = [G.first, ...ex.focus.options], cur = all.find(o => o.id === fid) || G.first;
-  const go = (key, v) => all.find(o => G.rows.every(([k]) => o[k] === (k === key ? v : cur[k]))).id;
-  return `<section class="sec"><h2>Choose your setup</h2>
-    ${G.rows.map(([key, name, opts]) => `<div class="gs"><h3>${name}</h3><div class="seg">${opts.map(([v, label]) => `<button class="${v === cur[key] ? 'on' : ''}" aria-pressed="${v === cur[key]}" data-act="focus" data-id="${ex.id}" data-v="${go(key, v)}">${label}</button>`).join('')}</div>
-      <p>${opts.find(([v]) => v === cur[key])[2]}</p></div>`).join('')}
-    ${workHTML(G.areas, cur.work)}
-    <h3 class="cues-h">How to set up: ${esc(cur.label)}</h3>
-    <ul class="cues">${cur.cues.map(c => `<li>${c}</li>`).join('')}</ul>
-    <p class="note">${G.note}</p></section>`;
-}
+    <div class="gwork">${Object.entries(areas).map(([k, name]) => `<div><span>${name}</span><i class="w${work[k]}" aria-hidden="true"><b></b><b></b><b></b></i><em>${WORK_WORD[work[k]]}</em></div>`).join('')}</div>`;
+// The same bars, small, on the card of each option, to compare them before choosing
+const miniWork = (areas, work) => `<span class="mwork" aria-label="${Object.entries(areas).map(([k, n]) => `${n} ${WORK_WORD[work[k]]}`).join(', ')}">${Object.entries(areas).map(([k, n]) => `<span><em>${n}</em><i class="w${work[k]}"><b></b><b></b><b></b></i></span>`).join('')}</span>`;
+// All options of an exercise as pictures with what works, then the chosen one in detail
 function focusSection(ex, fid) {
-  if (ex.focus.grid) return gridSection(ex, fid);
-  const list = focusList(ex);
-  const cur = list.find(o => o.id === fid) || list[0];
-  const show = ex.focus.show || 'e';
-  const V = ex.focus.areas;      // variations: more of them, each with its effect on the body
-  return `<section class="sec"><h2>Choose your ${focusWord(ex).toLowerCase()}</h2>
-    <p class="note" style="margin-top:-4px">${V ? 'Same cable, different position. Tap one to see the movement and what it does to your body.' : 'Small changes in stance and torso angle shift the work between muscles. Tap one to see the exact position.'}</p>
-    <div class="focus-cmp" style="grid-template-columns:repeat(${V ? 2 : list.length},1fr)">${list.map(o => `
-      <button class="fc ${o.id === cur.id ? 'on' : ''}" data-act="focus" data-id="${ex.id}" data-v="${o.id}">
-        <div class="fig-box">${thumb(withFocus(ex, o.id), show)}</div><b>${esc(o.label)}</b><span>${musclesOf(o.pri)}</span></button>`).join('')}</div>
-    ${V ? `<h3 class="cues-h">${esc(cur.label)}: what it does</h3><p class="fx">${cur.fx}</p>${workHTML(V, cur.work)}` : ''}
+  const F = ex.focus, list = focusList(ex), cur = list.find(o => o.id === fid) || list[0], word = focusWord(ex).toLowerCase();
+  const cards = (xs, cols) => `<div class="focus-cmp" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${xs.map(o => `
+      <button class="fc ${o.id === cur.id ? 'on' : ''}" aria-pressed="${o.id === cur.id}" data-act="focus" data-id="${ex.id}" data-v="${o.id}">
+        <div class="fig-box">${thumb(withFocus(ex, o.id), F.show || 'e')}</div><b>${esc(o.short || o.label)}</b>${miniWork(F.areas, o.work)}</button>`).join('')}</div>`;
+  return `<section class="sec"><h2>Choose your ${word}</h2>
+    <p class="note" style="margin-top:-4px">The bars show what works more or less compared with the other ${word === 'focus' ? 'options' : word + 's'} of this exercise. Tap one to see the movement and what it does to your body.</p>
+    ${F.groups ? F.groups.map(([h, name]) => `<h3 class="fc-h">${name}</h3>${cards(list.filter(o => o.h === h), 3)}`).join('') : cards(list, list.length === 3 && word === 'focus' ? 3 : 2)}
+    <h3 class="cues-h">${esc(cur.label)}: what it does</h3><p class="fx">${cur.fx}</p>${workHTML(F.areas, cur.work)}
     <h3 class="cues-h">How to set up: ${esc(cur.label)}</h3>
-    <ul class="cues">${cur.cues.map(c => `<li>${c}</li>`).join('')}</ul>${V ? `<p class="note">${ex.focus.note}</p>` : ''}</section>`;
+    <ul class="cues">${cur.cues.map(c => `<li>${c}</li>`).join('')}</ul><p class="note">${F.note}</p></section>`;
 }
-// Shown when the exercise is rated harder than the user's experience level.
+// Shown when the exercise is harder to learn than the user's experience level.
 function levelNotice(ex, fid) {
   if (!tooHard(ex.id)) return '';
   const u = userLevel();
   const alts = alternatives({ ex: ex.id, focus: fid }, [], u).filter(o => levelOf(o.ex) <= u && o.ex !== ex.id).slice(0, 3);
   return `<div class="lvl-warn"><b>Harder than your level</b>
-    <span>This exercise is rated <b>${ex.level}</b> and your profile is set to <b>${LEVEL_NAME[u]}</b>. If you do it, start with a very light weight and focus on technique${alts.length ? ', or begin with an easier option that works the same muscles:' : '.'}</span>
+    <span>This is a <b>${HARD_NAME[ex.level].toLowerCase()}</b> exercise to learn and your level here is <b>${myLevel(ex)}</b>. If you do it, start with a very light weight and focus on technique${alts.length ? ', or begin with an easier option that works the same muscles:' : '.'}</span>
     ${alts.length ? `<div class="alt-links">${alts.map(o => `<a href="${exHref(o.ex, o.focus)}">${EX[o.ex].name}${o.focus ? ` (${esc(focusLabel(EX[o.ex], o.focus))})` : ''}</a>`).join('')}</div>` : ''}</div>`;
 }
 // Correct and wrong position next to each other
 // The right and the wrong way side by side, one pair for each common mistake. A tap makes the pair bigger.
 function dodontHTML(ex, fid = '') {
   // with several pulley heights, only the mistakes of the chosen one
-  const G = ex.focus?.grid, kind = id => [G.first, ...ex.focus.options].find(o => o.id === (id || ''))?.h;
+  const G = ex.focus?.groups, kind = id => focusList(ex).find(o => o.id === (id || ''))?.h;
   // a variation shows its own mistake first, then the one they all share (not on the floor: that position is different)
   const own = p => (G ? kind(p.setup) === kind(fid) : p.setup ? p.setup === fid : fid !== 'floor');
   return (ex.form || []).filter(p => FORM_PICS.has(p.file) && own(p)).sort((a, b) => (G ? 0 : !!b.setup - !!a.setup)).map(p => {
@@ -511,15 +514,15 @@ function exerciseView(id, fid = '') {
       </div>${r3d(d) ? `<button class="play grow" data-act="hero-grow" aria-label="Make the picture bigger">${ICON.grow}</button>` : ''}</div>
     ${r3d(d) ? camRow() : ''}
     <div class="ex-head"><h1>${ex.name}</h1>
-      <div>${fid ? `<span class="tag lvl">${esc(focusTag(ex, fid))}</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Difficulty: ${ex.level}${db.levels?.[ex.id] ? ' (yours)' : ''}</button><span class="tag">${ex.reps}</span></div></div>
+      <div>${fid ? `<span class="tag lvl">${esc(focusTag(ex, fid))}</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button><span class="tag">${HARD_NAME[ex.level]} to learn</span><span class="tag">${ex.reps}</span></div></div>
     ${levelNotice(ex, fid)}
     ${ex.focus ? focusSection(ex, fid) : ''}
     <section class="sec"><h2>Muscles worked</h2>${musclePic(d.pri, d.sec)}
       <div class="legend list"><div class="small muted">Main target</div>${legendRows(d.pri, 'is-pri')}
       ${d.sec.length ? `<div class="small muted" style="margin-top:6px">Also works</div>${legendRows(d.sec, 'is-sec')}` : ''}</div></section>
-    <section class="sec"><h2>Recommended weight</h2>${recHTML(ex, last)}</section>
+    <section class="sec"><h2>Recommended weight</h2>${recHTML(ex, last, fid)}</section>
     <section class="sec"><h2>${small(ICON.flame, 17)} Energy</h2>${energyHTML(ex, fid, last)}</section>
-    ${ex.setup && !ex.focus?.areas ? `<section class="sec"><h2>${small(ICON.sliders, 17)} How to set up the machine</h2><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}
+    ${ex.setup && focusWord(ex) !== 'Variation' ? `<section class="sec"><h2>${small(ICON.sliders, 17)} How to set up the machine</h2><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}
     <section class="sec"><h2>How to do it</h2><ol class="steps">${d.steps.map(s => `<li>${s}</li>`).join('')}</ol></section>
     <section class="sec"><h2>Right and wrong</h2>${dodont}<h3 class="sub">What to avoid</h3><ul class="avoid">${d.avoid.map(s => `<li>${s}</li>`).join('')}</ul></section>
     <section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>
@@ -585,19 +588,20 @@ function itemDefaults(date, it) {
   const ex = EX[it.ex];
   const fo = ex.focus ? it.focus || '' : undefined;
   const last = lastPerf(it.ex, date, fo);
-  const prev = last ? lastPerf(it.ex, last.date, fo) : null;
-  const sg = suggest(ex, last, it.reps, prev);
+  const sg = suggest(ex, { before: date, focus: it.focus, reps: it.reps });
   const [lo] = parseReps(it.reps);
   if (ex.rec.cardio) return { ex, last, sg: {}, bw: false, cardio: true, w: last?.sets[0]?.w ?? null, r: last?.sets[0]?.r ?? lo ?? null };
   const bw = ex.rec.bw || ex.rec.band;
-  // pre-fill with the weight used last time; the starting estimate only when there is no history
-  const w = sg.last != null ? sg.last : sg.kg != null ? sg.kg : bw ? 0 : null;
-  return { ex, last, sg, bw, w, r: last?.sets[0]?.r ?? lo ?? null };
+  // Pre-fill with the weight used last time (an increase has its own button). After a break, or with other target
+  // reps than last time, the adjusted weight goes in right away.
+  const tip = bw ? bodyweightTip(ex, { before: date, focus: it.focus, reps: it.reps }) : null;
+  const w = sg.fill ?? (bw ? (tip?.back ? 0 : last?.sets[0]?.w ?? 0) : null);
+  return { ex, last, sg, bw, w, tip, r: tip?.back ? tip.r : sg.back || sg.moved ? lo : last?.sets[0]?.r ?? lo ?? null };
 }
 const same = arr => arr.every(v => v === arr[0]);
 function itemHTML(date, it, idx) {
   if (!EX[it.ex]) return '';
-  const { ex, last, sg, bw, w: defW, r: defR, cardio } = itemDefaults(date, it);
+  const { ex, last, sg, bw, w: defW, r: defR, cardio, tip } = itemDefaults(date, it);
   const d = withFocus(ex, it.focus);
   const timed = !cardio && (isTimed(it.reps) || isTimed(ex.reps));
   const fmtS = setFmt(ex);
@@ -621,12 +625,13 @@ function itemHTML(date, it, idx) {
       <input data-f="r" class="${s.r == null ? 'dflt' : ''}" type="number" inputmode="numeric" min="0" value="${curR[i] ?? ''}" aria-label="${rLbl} set ${i + 1}">
       <button class="chk" data-act="set-done" aria-label="Mark set ${i + 1} done">${ICON.check}</button></div>`;
   }).join('');
-  const sugLine = cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}. Go a little longer or a little further.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
-    : bw ? (ex.rec.band ? `Suggested: ${bandRec(ex)}` : 'Bodyweight. Log any added weight.')
-    : sg.up && nDone < n ? `<span class="up-sug">↑ Ready to increase to <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
-    : sg.down && nDone < n ? `<span class="down-sug">↓ Try <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
-    : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). Goal: ${sg.why}.`
-    : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>` : '';
+  const sugLine = n && nDone === n ? '' : cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}. Go a little longer or a little further.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
+    : bw ? (tip ? `<span class="${tip.up ? 'up-sug' : tip.back ? 'back-sug' : ''}">${tip.text}</span>` : ex.rec.band ? `Suggested: ${bandRec(ex)}` : 'Bodyweight. Log any added weight.')
+    : sg.back || sg.moved ? `<span class="back-sug">${sg.kg === sg.last ? 'Same weight' : sg.kg < sg.last ? `Lighter today: <b>${fmtW(sg.kg)}</b>` : `Heavier today: <b>${fmtW(sg.kg)}</b>`}. ${cap1(sg.why)}.</span>`
+    : sg.up ? `<span class="up-sug">↑ Ready to increase to <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
+    : sg.down ? `<span class="down-sug">↓ Try <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
+    : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). ${cap1(sg.why)}.`
+    : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>${sg.ids?.length ? `, based on your ${orList(sg.ids)}` : ''}. If the first set is much too easy or hard, change it.` : '';
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
   return `<div class="item ${n && nDone === n ? 'complete' : ''}" data-idx="${idx}">
@@ -634,9 +639,10 @@ function itemHTML(date, it, idx) {
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${levelBadge(ex.id)}${focusSel}
         <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b> · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
         ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
-        <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Difficulty ${ex.level}, change">${small(ICON.edit, 13)} ${ex.level}</button>`}
+        <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Your level: ${myLevel(ex)}, change">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button>`}
         ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">${small(ICON.sliders, 13)} Machine setup</button>` : ''}</div></div></div>
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
+    ${!cardio && n && nDone === n ? `<div class="feel"><span>How many more ${timed ? 'could you do' : 'reps could you do'}?</span><div class="seg">${[['hard', timed ? 'None' : '0–1'], ['ok', timed ? 'A little' : '2–3'], ['easy', timed ? 'A lot' : '4 or more']].map(([v, l]) => `<button data-act="feel" data-v="${v}" class="${it.feel === v ? 'on' : ''}" aria-pressed="${it.feel === v}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="item-foot">
       <button class="btn sm" data-act="add-set">${small(ICON.plus, 15)} Set</button>
       <button class="btn sm" data-act="rm-set">${small(ICON.minus, 15)} Set</button>
@@ -644,6 +650,18 @@ function itemHTML(date, it, idx) {
       <span style="flex:1"></span>
       <button class="btn sm ghost danger" data-act="rm-item" aria-label="Remove exercise">${small(ICON.trash, 15)}</button>
     </div></div>`;
+}
+// The first workout after two weeks or more without strength training
+function backHTML(date, s) {
+  if (date < today() || s.done || s.items.every(it => isCardio(it.ex))) return '';
+  if (s.items.some(it => it.sets.some(x => x.done))) return '';
+  const L = layoff(date);
+  if (!L) return '';
+  const long = L.loss >= 0.03, less = long && s.items.some(it => !isCardio(it.ex) && it.sets.length > 2);
+  return `<div class="tip-card back-card"><span class="ic">${ICON.info}</span><div><b>Welcome back after ${L.text}</b>
+    <p>${long ? 'The weights are lighter today, to be safe and to avoid bad soreness. Do fewer sets for the first week or two and stop with 3 reps left. What you lost comes back faster than it took to build.'
+      : 'You keep your strength for about 3 weeks, so the weights stay the same. Nothing goes up today; stop with 2–3 reps left.'}</p>
+    <div class="back-btns">${less ? '<button class="btn sm" data-act="fewer-sets">Max. 2 sets per exercise</button>' : ''}<button class="link-btn" data-act="load-info">Why?</button></div></div></div>`;
 }
 let curDate = null;
 const OPEN_SETS = new Set(); // exercises whose individual sets are expanded ("date|index")
@@ -669,6 +687,7 @@ function dayView(date) {
     ${s.done ? `<div class="done-banner"><span>${small(ICON.okc, 18)} Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
     <input class="name-in" id="day-name" value="${esc(s.name)}" aria-label="Workout name">
     <div id="day-sum">${daySummary(date)}</div>
+    ${backHTML(date, s)}
     ${db.profile.tipDay ? '' : `<div class="tip-card"><span class="ic">${ICON.bulb}</span><p>Weights and reps are filled in with the suggestion or last time's numbers. Change them if needed and tap ${small(ICON.check, 13)} when a set is done. Tap + to edit set by set.</p><button class="icon-btn" data-act="tip-ok" aria-label="Got it, hide this tip">${ICON.x}</button></div>`}
     ${routineHTML(date, s, 'warmup')}
     <div id="items" data-sort="day">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
@@ -1340,7 +1359,7 @@ const tplItems = t => (t.builtin && PSIZE[t.id] && PSIZE[t.id] !== t.items.lengt
 // A plan's level is its hardest exercise; highlighted when it is above the user's level.
 function planLevel(t) {
   const lv = Math.max(0, ...t.items.filter(i => EX[i.ex]).map(i => levelOf(i.ex)));
-  return lv > userLevel() ? `<span class="hard">${LEVEL_NAME[lv]}</span>` : LEVEL_NAME[lv];
+  return lv > userLevel() ? `<span class="hard">${LEVEL_NAME[Math.min(2, lv)]}</span>` : LEVEL_NAME[lv];
 }
 function planCard(t) {
   const ex = t.items.slice(0, 4).map(i => EX[i.ex] && withFocus(EX[i.ex], i.focus)).filter(Boolean);
@@ -1624,18 +1643,20 @@ function profileView() {
       <a class="btn primary block" href="#/week" style="margin-top:6px">${small(ICON.spark)} Plan my week</a>
     </section>
     <section class="sec"><h2>About you</h2>
-      <p class="note" style="margin-top:-4px">Used to estimate starting weights. After your first workout, suggestions come from your own log.</p>
+      <p class="note" style="margin-top:-4px">Used to estimate starting weights. After your first workout, suggestions come from your own log. <button class="link-btn" data-act="load-info">How weights are chosen</button></p>
       <div class="two">
         <div class="field"><label for="bw">Bodyweight (${p.unit})${latestBody() ? ' · from scale' : ''}</label><input id="bw" data-p="bw" type="number" inputmode="decimal" value="${disp(p.bw)}"></div>
         <div class="field"><label for="sex">Sex</label><select id="sex" data-p="sex">
           <option value="f" ${p.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Male</option>
           <option value="x" ${p.sex === 'x' ? 'selected' : ''}>Prefer not to say</option></select></div>
       </div>
+      <div class="field"><label for="born">Year of birth (optional)</label><input id="born" data-p="born" type="number" inputmode="numeric" min="1920" max="2016" placeholder="e.g. 1990" value="${esc(p.born || '')}">
+        <span class="note">Makes starting weights a little lighter after 35, and more careful after a break from 65.</span></div>
       <div class="field"><label for="level">Your experience level</label><select id="level" data-p="level">
         <option value="beginner" ${p.level === 'beginner' ? 'selected' : ''}>Beginner (under 1 year of regular training)</option>
         <option value="intermediate" ${p.level === 'intermediate' ? 'selected' : ''}>Intermediate (1–3 years)</option>
         <option value="advanced" ${p.level === 'advanced' ? 'selected' : ''}>Advanced (3+ years)</option></select>
-        <span class="note">Sets your starting weights. Exercises rated harder than this are marked, and generated plans and swaps leave them out.</span></div>
+        <span class="note">Sets your starting weights. Exercises that are harder to learn than this are marked, and generated plans and swaps leave them out.</span></div>
       <div class="field"><label>Units</label><div class="seg"><button data-act="unit" data-v="kg" class="${p.unit === 'kg' ? 'on' : ''}">kg</button><button data-act="unit" data-v="lb" class="${p.unit === 'lb' ? 'on' : ''}">lb</button></div></div>
     </section>
     ${bodySection()}
@@ -1948,11 +1969,37 @@ const ACT = {
     const m = calMonth || today().slice(0, 7);
     weekSheet(weekStart(m === today().slice(0, 7) ? today() : m + '-01'));
   },
+  'feel'(b) {
+    const idx = curItem(b), it = getSession(curDate).items[idx];
+    it.feel = it.feel === b.dataset.v ? '' : b.dataset.v;
+    save(); refreshItem(idx);
+    if (it.feel) toast('Saved. The next suggestion uses it');
+  },
+  'fewer-sets'() {
+    for (const it of getSession(curDate).items) if (!isCardio(it.ex)) while (it.sets.length > 2 && !it.sets.at(-1).done) it.sets.pop();
+    save(); keepScroll(() => dayView(curDate));
+    toast('Max. 2 sets per exercise today');
+  },
+  'load-info'() {
+    sheet(`${sheetHead('How weights are chosen')}<div class="sheet-body load-info">
+      <h3>The first time</h3><p>An estimate from your body weight or lean mass, sex, age (if you add it), experience and the target reps. If you have logged similar exercises, it moves towards what you really lift. It is only a start: the first sessions correct it in bigger steps.</p>
+      <h3>When it goes up</h3><ul>
+        <li><b>Big lifts</b> (squat, leg press, hip thrust, deadlift) go up soonest and in the biggest steps.</li>
+        <li><b>Presses, rows and most machines</b> go up in small steps once you reach the reps.</li>
+        <li><b>Small muscles</b> (lateral raise, curls, cable kickback) stay longer. From 5 to 6 kg is already 20% more, so you add reps first.</li>
+        <li>The more experience you have, the longer it takes. That is normal.</li></ul>
+      <h3>When it stays or goes down</h3><p>A new weight often means fewer reps at first, so one weaker day changes nothing. If you miss the reps again, you go a little lighter and build up. A weight that was too much needs a few more reps before you try it again.</p>
+      <h3>After a break</h3><div class="loss">${[['Up to 3 weeks', 'same weight'], ['1 month', 'about 5% lighter'], ['2 months', 'about 10% lighter'], ['3 months', 'about 15% lighter'], ['6 months', 'about 25% lighter'], ['1 year', 'about 35% lighter']].map(([a, b]) => `<div><span>${a}</span><b>${b}</b></div>`).join('')}</div>
+      <p>From age 65 the reduction is bigger. Only time off for the same muscles counts: if you did leg press, your legs did not have a break from squats. Strength itself drops less than this; the rest is a safety margin chosen for this app, because muscles that rested for months get very sore.</p>
+      <h3>Studies behind it</h3><ul class="src">${LOAD_SOURCES.map(([t, d, u]) => `<li><b>${t}.</b> ${d} <a href="${u}" target="_blank" rel="noopener">Open</a></li>`).join('')}</ul>
+      <p class="note">The studies give the direction and the range. The exact numbers per exercise are this app's own, tested on simulated training logs. This is not medical advice: after an injury, illness or pregnancy, ask your doctor or physiotherapist first.</p></div>`);
+  },
   'use-sug'(b) {
     const idx = curItem(b), it = getSession(curDate).items[idx], kg = Number(b.dataset.kg);
-    it.sets.forEach(x => { if (!x.done) x.w = kg; });
+    const ex = EX[it.ex], { w, r } = itemDefaults(curDate, it), [lo] = parseReps(it.reps), reps = lo ? (isTimed(it.reps) ? lo : repsWith(ex, w || kg, r || lo, kg, lo)) : null;
+    it.sets.forEach(x => { if (!x.done) { x.w = kg; if (reps) { x.r = reps; x.auto = true; } } });
     save(); refreshItem(idx);
-    toast(`All sets set to ${fmtW(kg)}`);
+    toast(`All sets set to ${fmtW(kg)}${reps ? ` × ${reps}` : ''}`);
   },
   'setup-info'(b) {
     const ex = EX[b.dataset.id];
@@ -1972,36 +2019,36 @@ const ACT = {
       toast(`Copied to ${fmtDate(d)}`, ['Open', `#/day/${d}`]);
     });
   },
-  // The three ratings, each with the weight it would suggest: from the log when there is one, otherwise the estimate
+  // The three levels, each with the weight it would suggest: from the log when there is one, otherwise the estimate
   'set-level'(b) {
-    const ex = EX[b.dataset.id], cur = db.levels?.[ex.id];
+    const ex = EX[b.dataset.id], own = db.mine[ex.id], now = myLevel(ex), prof = LEVELS[profileLevel()];
     const row = b.closest('.item'), it = row ? getSession(curDate).items[Number(row.dataset.idx)] : null;
     const before = it ? curDate : '9999-12-31', fid = it ? it.focus || '' : location.hash.split('/')[3] || '';
-    const fo = ex.focus ? fid : undefined;
-    const last = lastPerf(ex.id, before, fo), prev = last ? lastPerf(ex.id, last.date, fo) : null;
-    const opts = [['Beginner', 'Easy for me: I control it well'], ['Intermediate', 'Takes some effort and technique'], ['Advanced', 'Hard for me: I struggle with strength, technique or mobility']];
+    const last = lastPerf(ex.id, before, ex.focus ? fid : undefined);
+    const opts = [['Beginner', 'Hard for me: it is new, or I struggle with strength, technique or mobility'], ['Intermediate', 'I know it well, but it still takes effort'], ['Advanced', 'Easy for me: I control it well, also with a lot of weight']];
     const weightFor = l => {
       if (ex.rec.cardio) return '';
       if (ex.rec.band) return bandRec(ex, l);
       if (ex.rec.bw) return '';
-      return fmtW(suggest(ex, last, it?.reps || last?.reps, prev, l).kg);
+      return fmtW(suggest(ex, { before, focus: fid, reps: it?.reps || last?.reps, level: l }).kg);
     };
     const lastTop = Math.max(0, ...(last?.sets || []).map(x => x.w || 0));
     const basis = ex.rec.cardio ? '' : ex.rec.bw ? 'This is a bodyweight exercise, so there is no weight to suggest. If it is hard, do fewer reps; if it is easy, add reps or a light weight.'
-      : ex.rec.band ? 'The band depends on your experience and on how hard this is for you.'
-      : lastTop ? `Weights are based on your last time: <b>${fmtW(lastTop)}</b> on ${fmtDate(last.date)}.`
-      : 'You have not logged this one yet, so the weights are estimates from your body, your experience and the difficulty.';
-    sheet(`${sheetHead('How hard is this for you?')}<div class="sheet-body"><p class="note" style="margin-top:0">${esc(ex.name)} is rated <b>${ex._level}</b> by default. ${basis}</p>
-      ${opts.map(([l, d]) => `<button class="opt ${ex.level === l ? 'on' : ''}" data-lv="${l}"><div style="flex:1"><b>${l}${ex.level === l ? ' ✓' : ''}</b><span>${d}</span></div>${weightFor(l) ? `<b class="lv-kg">${weightFor(l)}</b>` : ''}</button>`).join('')}
-      <p class="note">Your rating is also used for badges, plan checks, generated plans and swaps. Exercises above your experience level are left out of suggested plans.</p>
-      ${cur ? `<button class="btn block ghost" data-lv="">Use the default (${ex._level})</button>` : ''}</div>`, (el, close) => {
+      : ex.rec.band ? 'A higher level means a heavier band.'
+      : lastTop ? `You already have a log, so these are your next weights, counted from your last time: <b>${fmtW(lastTop)}</b> on ${fmtDate(last.date)}.`
+      : 'You have not logged this one yet, so these are starting weights for your body at each level.';
+    sheet(`${sheetHead('Your level in this exercise')}<div class="sheet-body"><p class="note" style="margin-top:0">How well can you do the ${esc(ex.name)}? ${basis}</p>
+      ${opts.map(([l, d]) => `<button class="opt ${now === l ? 'on' : ''}" data-lv="${l}"><div style="flex:1"><b>${l}${now === l ? ' ✓' : ''}</b><span>${d}</span></div>${weightFor(l) ? `<b class="lv-kg">${weightFor(l)}</b>` : ''}</button>`).join('')}
+      <p class="note">Without a choice here, the app uses the level from your profile (${prof}). ${HARD_NAME[ex.level] === 'Easy' ? 'This exercise is easy to learn.' : `This exercise is ${HARD_NAME[ex.level].toLowerCase()} to learn: below ${ex.level} it is marked and left out of suggested plans.`}</p>
+      ${own ? `<button class="btn block ghost" data-lv="">Use the level from my profile (${prof})</button>` : ''}</div>`, (el, close) => {
       el.addEventListener('click', e => {
         const o = e.target.closest('[data-lv]');
         if (!o) return;
-        const l = o.dataset.lv || ex._level, w = weightFor(l);
-        setLevel(ex.id, l === ex._level ? '' : l);
+        const l = o.dataset.lv || prof;
+        setLevel(ex.id, l === prof ? '' : l);
+        const w = weightFor(l);
         close(); keepScroll(() => (it ? dayView(curDate) : exerciseView(ex.id, fid)));
-        toast(`Difficulty: ${l}${w ? ` · suggested ${w}` : ''}`);
+        toast(`Your level: ${l}${w ? ` · suggested ${w}` : ''}`);
       });
     });
   },
@@ -2026,7 +2073,7 @@ const ACT = {
     const last = lastPerf(it.ex, curDate, EX[it.ex].focus ? it.focus || '' : undefined);
     if (!last) return;
     while (it.sets.length < last.sets.length) it.sets.push({ w: null, r: null, done: false });
-    it.sets.forEach((s, i) => { const l = last.sets[i] || last.sets[last.sets.length - 1]; if (!s.done) { s.w = l.w; s.r = l.r; } });
+    it.sets.forEach((s, i) => { const l = last.sets[i] || last.sets[last.sets.length - 1]; if (!s.done) { s.w = l.w; s.r = l.r; s.auto = true; } });
     save(); refreshItem(idx);
   },
   'item-up'(b) {
@@ -2379,14 +2426,14 @@ view.addEventListener('change', e => {
     if (t.value === '') return;
     for (const s of it.sets) {
       if (s.done) continue;
-      if (t.dataset.f === 'aw') s.w = toKg(t.value); else s.r = Math.round(Number(t.value));
+      if (t.dataset.f === 'aw') s.w = toKg(t.value); else { s.r = Math.round(Number(t.value)); delete s.auto; }
     }
     save(); refreshItem(idx);
   } else if (t.dataset.f) {
     const idx = curItem(t), i = Number(t.closest('.set-row').dataset.i);
     const set = getSession(curDate).items[idx].sets[i];
     if (t.dataset.f === 'w') set.w = toKg(t.value);
-    else set.r = t.value === '' ? null : Math.round(Number(t.value));
+    else { set.r = t.value === '' ? null : Math.round(Number(t.value)); delete set.auto; }
     t.classList.remove('dflt');
     save();
     syncAllRow(t.closest('.item'));
@@ -2428,7 +2475,7 @@ view.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!data.sessions || !data.profile) throw new Error('bad');
       if (!confirm('Replace all data on this phone with the backup?')) return;
-      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, levels: data.levels || {}, levelInfo: data.levelInfo || {} });
+      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, mine: data.mine || {}, mineInfo: data.mineInfo || {} });
       toast('Backup restored'); profileView();
     }).catch(() => toast('That file is not a Gym Atlas backup'));
   }

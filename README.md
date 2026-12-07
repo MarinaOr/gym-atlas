@@ -6,8 +6,8 @@ An installable Android web app (PWA) for the gym:
 - **Light and dark mode** (Profile → Appearance: System, Light or Dark; System follows the phone). Dark red brand colour; every text colour meets WCAG AA contrast (4.5:1) in both themes. Exercise pictures keep their dark stage in both.
 - **102 exercises** (including machines like pec deck, reverse pec deck, machine row, shoulder press, hip thrust and kickback machines, and bar work: pull-ups, chin-ups, negatives, scapular pull-ups, dead hang, hanging knee/leg/oblique raises and toes-to-bar, and cardio: treadmill, bike, elliptical, rowing machine, stair climber, jump rope) with a moving 3D figure that shows the whole movement: turn it, zoom in on the target muscles, hands or feet, slow it down, or move through it with a slider, the exact muscles worked shown on the figure from the front and back, step-by-step form cues, and right-and-wrong pictures for every exercise: each shows one mistake, with a green or red line on the body part it is about.
 - **Browse by muscle group → specific muscle** (e.g. Glutes → upper/side glute vs lower/main glute) or **by equipment** (barbell, dumbbells, machine, cable, floor, bench, band…).
-- **Focus options** for 16 exercises (e.g. Bulgarian split squat: glutes vs quads, cable crossover: upper/mid/lower chest, dips: chest vs triceps, cable side crunch: high, chest-height or low pulley, kneeling, standing or seated, with what each choice does to the body; cable glute kickback, pull-through and hip abduction: 3 to 5 variations each for the main and side glute). Each option has its own illustrated position, muscle map and setup cues, and is remembered in plans, workouts and history.
-- **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex, experience and the difficulty of the exercise, then progressive suggestions from your own log (+2.5/5 kg once you hit the top of the rep range).
+- **Focus options** for 16 exercises (e.g. Bulgarian split squat: glutes vs quads, cable crossover: upper/mid/lower chest, dips: chest vs triceps, cable side crunch: high, chest-height or low pulley, kneeling, standing or seated, with what each choice does to the body; cable glute kickback, pull-through and hip abduction: 3 to 6 variations each for the main and side glute). Options are chosen from pictures, each with bars for what works and how much, what it does to the body and what that is based on. Each option has its own illustrated position, muscle map and setup cues, and is remembered in plans, workouts and history.
+- **Recommended weight**: a starting estimate from your bodyweight (or, with smart-scale data, your lean mass), sex, experience, optional year of birth and what you lift in similar exercises. Then suggestions from your own log: big lifts go up sooner and in bigger steps, small muscles stay longer on a weight, and after a break of more than 3 weeks the weight starts lower and comes back faster. "How weights are chosen" in the app lists the rules and the studies.
 - **Smart-scale import** (Profile): CSV exports from Zepp Life / Mi Fit, Renpho, Withings, Fitdays and similar apps (English or Spanish column names), or manual entries.
 - **Plans**: ready-made plans in 4 to 20-exercise versions, a generator (muscle groups + 4 to 20 exercises + your equipment + optional cardio at the start or end), and a swap button to replace any single exercise. Swapping in a ready-made plan saves your own copy.
 - **Goals** (Profile): gain muscle, definition (lose fat, keep muscle), lose weight or general fitness, plus your training days, time per workout (30 to 120 min) and cardio you do outside the app.
@@ -22,9 +22,9 @@ An installable Android web app (PWA) for the gym:
 - **Logging**: weight and reps are pre-filled with the suggestion or last time's numbers, the same for every set ("All sets" row), and you can change any set. Last time's values are shown set by set.
 - **Workout time**: every plan and workout shows how long it takes: the sets, 2–3 minutes of rest between sets, setting up each exercise, warm-up and stretching.
 - **Cardio** is logged as minutes and distance (km, or miles with lb) and counted separately in Stats.
-- **Workout day**: finished exercises turn gray, a celebration pops up when the whole workout is done, press and hold an exercise for 2 seconds to move it, and copy a workout to another day (weights start from last time, with an "↑ Ready to increase" hint when you have earned it).
+- **Workout day**: finished exercises turn gray, a celebration pops up when the whole workout is done, press and hold an exercise for 2 seconds to move it, and copy a workout to another day (weights start from last time, with a hint when it is time to go up). After each exercise you can say how many more reps you had left.
 - **Machine setup tips** for 45 machine and cable exercises (seat, pads, handles, pulley height).
-- **Your own difficulty rating** per exercise (tap Difficulty on the exercise page or during a workout). Each rating shows the weight it suggests, from your last weights or, without a log, from the estimate. A new rating moves the next suggestion once; after that your log takes over.
+- **Your own level** per exercise (tap "Your level" on the exercise page or during a workout): Beginner = hard for me, lightest weight; Advanced = easy for me, heaviest. Each level shows the weight it suggests: a starting weight, or a step from your log. A new level moves the next suggestion once; after that your log takes over. How hard an exercise is to learn is shown separately (Easy, Medium, Hard).
 - **Progress tab**: pick the period at the top (this week, 4 or 12 weeks, 6 or 12 months, all time) and everything on the screen follows it. Sessions count both workouts and the other activities you log on a day. The tiles show sessions, active days, week streak, kcal burned, time active and sets, with the weekly average underneath. Averages start from your first session, so a recent start isn't diluted by empty weeks. The charts show sessions and kcal per day, week or month (workouts and other activities stacked), followed by your other activities, trained muscle areas on a body map, progression per exercise, personal records and active days by weekday.
 - **Back button**: at most 3 steps back through the screens you opened (tabs included); one more press closes the app, and the count starts again next time.
 - Works offline. All data stays on the phone (export/import a backup from Profile).
@@ -55,7 +55,7 @@ On the phone, open that URL in **Chrome**, tap **⋮ → Add to Home screen → 
 Everything lives in `js/data.js`:
 
 - `MUSCLES` / `GROUPS`: muscle names and the group they belong to.
-- `EXERCISES`: one object per exercise: equipment, primary/secondary muscles, reps, recommended-weight ratios (`rec.std` = working weight as a fraction of bodyweight for beginner / intermediate / advanced), steps, mistakes, and the `fig` pose.
+- `EXERCISES`: one object per exercise: equipment, primary/secondary muscles, reps, recommended-weight ratios (`rec.std` = working weight of a man of 85 kg as a fraction of bodyweight, for beginner / intermediate / advanced; `js/load.js` converts it to the user), steps, mistakes, and the `fig` pose.
 - `TEMPLATES`: the ready-made plans.
 
 A `fig` describes two poses (`s` start, `e` end). Each pose gives the pelvis position `P`, torso angle `t` (−90 = upright, 180 = lying on the back), and where the hands (`W1`) and ankles (`A1`) or toes (`T1`) should be. Arms and legs are solved automatically, so the animation keeps limb lengths constant. `bad` adds the "don't do this" picture.
@@ -68,7 +68,7 @@ Exercise pages and the warm-up and stretching pages play the whole movement with
 - `js/detail3d.js`: what a flat pose can't say: grip width, hand position, elbow flare, stance, pedals, extra equipment.
 - `js/body3d.js`: turns both into a 3D pose for any moment. `js/viewer3d.js` draws it, with the skin, face and sports clothes; `js/hair3d.js` hangs the ponytail, and `js/muscles3d.js` says where each muscle lies.
 - The body is solid: hands, forearms and what they hold stay outside the body, feet and knees above the floor, and seats and pads are moved until they touch.
-- `js/form.js`: the right and the wrong way, 129 pairs. `tools/marks.js` draws them with the lines and arrows.
+- `js/form.js`: the right and the wrong way, 130 pairs. `tools/marks.js` draws them with the lines and arrows.
 
 After changing a pose, remake the still pictures (thumbnails, right and wrong positions, and the fallback for phones without WebGL 2): run `node tools/serve.mjs`, open http://localhost:5391/tools/stills.html, press the button, then run `node tools/list-renders.mjs` and raise the IMAGES version in `sw.js`.
 
@@ -99,7 +99,8 @@ Sets are counted the way the volume studies count them: fully for the main muscl
 | `js/data.js` | Exercise database and ready-made plans |
 | `js/figure.js` | Stick-figure poses and the moments between them |
 | `js/bodymap.js` | Flat front/back muscle map, for phones without WebGL 2 |
-| `js/store.js` | Local storage, history, weight suggestions, difficulty ratings |
+| `js/store.js` | Local storage, history, levels |
+| `js/load.js` | Starting weights, when to add weight, and what happens after a break |
 | `js/plangen.js`, `js/plancheck.js` | Plan generator and plan/week checks |
 | `js/goals.js` | Goals, their weekly targets, and the studies behind them |
 | `js/weekplan.js` | Plan my week |

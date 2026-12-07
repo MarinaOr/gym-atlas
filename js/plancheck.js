@@ -215,7 +215,7 @@ export function evaluate(items, maxLevel = 2) {
   items.forEach((it, i) => {
     if (levelOf(it.ex) <= maxLevel) return;
     const alt = similarAlt(it, items, maxLevel);
-    add('info', `${name(it)} is above your level`, `It's rated ${EX[it.ex].level}. An easier exercise for the same muscles lets you train them hard with less technique risk.`,
+    add('info', `${name(it)} is above your level`, `It is a ${EX[it.ex].level === 'Advanced' ? 'hard' : 'medium-hard'} exercise to learn. An easier exercise for the same muscles lets you train them hard with less technique risk.`,
       alt && { label: `Swap for ${EX[alt.ex].name}`, apply: xs => replaceAt(xs, i, item(alt.ex, alt.focus)) });
   });
 

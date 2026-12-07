@@ -52,8 +52,8 @@ const strap = ({ cyl, ball, R, add, sub, mul, unit }, i, knee, p) => {
   ball(e, 0.013, 'metal'); cyl(e, p, 0.004, 'cable', 8);
 };
 // The low pulley of a machine in front of the figure
-const lowPulley = (q, y, x = 0) => { const p = [x, y, 0.13]; q.cyl([x - 0.016, y, 0.13], [x + 0.016, y, 0.13], 0.048, 'frame'); q.ball(p, 0.018, 'metal'); return p; };
-const kick = (more = {}, y = -0.45) => ({ g: 0.235, h: 'neu', yaw: 112, pitch: 10, noprops: ['cable'], ...more, extra: q => strap(q, 1, more.knee, lowPulley(q, y, -0.05)) });
+const lowPulley = (q, y, x = 0, z = 0.13) => { const p = [x, y, z]; q.cyl([x - 0.016, y, z], [x + 0.016, y, z], 0.048, 'frame'); q.ball(p, 0.018, 'metal'); return p; };
+const kick = (more = {}, y = -0.45) => ({ g: 0.235, h: 'neu', yaw: 112, pitch: 10, noprops: ['cable'], ...more, extra: q => strap(q, 1, more.knee, lowPulley(q, y, more.px ?? -0.05, more.pulley)) });
 const abduct = (more = {}) => {
   const y = more.py ?? -0.3, x = -0.64;
   return { arm1: { grab: [x, y, more.gz ?? 1.1], pole: [0.2, 0.8, -1], thumb: [0, 0, 1], curl: 1 }, arm2: { h: 'hip', pole: [1, 0.5, 0] }, yaw: 152, pitch: 8, noprops: ['line', 'cable'], ...more, extra: q => strap(q, 2, false, column(q, x, y, 0.13)) };
@@ -123,6 +123,7 @@ const D = {
   'glute-bridge': { h: 'flat', g: 0.27, st: 0.13 },
   'cable-kickback': kick(),
   'cable-kickback@out': kick({ yaw: 186, pitch: 18, leg1: { aoff: [[0, 0, 0], [0.3, 0, 0]], to: [6, 24], kn: [6, 24] } }),
+  'cable-kickback@high': kick({ pulley: 0.86, px: 0.03 }),
   'cable-kickback@bent': kick(),
   'cable-kickback@knee': kick({ knee: true }),
   'cable-kickback@floor': kick({ ...ALL4, g: 0.19 }, -0.66),

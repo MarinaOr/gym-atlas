@@ -33,7 +33,7 @@ export const SETUP = {
   'ab-crunch-machine': ['Seat height: the pads (or handles) sit at your upper chest or shoulders.', 'Feet hooked under the rollers.', 'Start light: it is easy to pull with the arms instead of the abs.'],
   'knee-raise-station': ['Forearms flat on the arm pads, back against the backrest.', 'Hold the handles and let your legs hang before starting.'],
   'preacher-curl': ['Seat height: armpits close to the top of the pad, upper arms flat on it.', 'Machine version: line up your elbows with the pivot.'],
-  'cable-kickback': ['Pulley: lowest position, with an ankle strap (just above the knee for the bent-knee variation).', 'Stand about one step back, holding the frame. On all fours: hands about half a metre from the machine.'],
+  'cable-kickback': ['Pulley: lowest position, with an ankle strap (just above the knee for the bent-knee variation). For the higher-pulley variation: about hip height.', 'Stand about one step back, holding the frame. On all fours: hands about half a metre from the machine.'],
   'pull-through': ['Pulley: lowest position, rope attached.', 'Face away from the machine, rope between your legs, and walk out two steps.'],
   'cable-crossover': ['Pulleys: high for lower chest, chest height for mid chest, low for upper chest.', 'Step one pace forward from the pulleys so there is tension at the start.', 'Same weight on both sides.'],
   'seated-cable-row': ['Feet flat against the foot plates, knees slightly bent.', 'Handle: V-handle (close grip) or long bar (wide grip).', 'Sit far enough back that arms are straight with the weight lifted off the stack.'],
