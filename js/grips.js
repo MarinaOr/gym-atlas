@@ -70,5 +70,9 @@ export function holdFor(id, fid = '') {
   const low = id === 'cable-side-crunch' && /^(mid|low)-/.exec(fid), key = [fid && `${id}@${fid}`, low && `${id}@${low[1]}-stand`, id].find(k => k && HOLD[k]);
   return key ? { ...HOLD[key], key, pic: `${key.replace('@', '--')}-g`, nearPic: `${key.replace('@', '--')}-h`, info: HANDLES[HOLD[key].handle] } : null;
 }
-// Where each handle is used: [exercise, option]
-export const usesOf = h => Object.keys(HOLD).filter(k => HOLD[k].handle === h).map(k => k.split('@'));
+// The handles that fit an exercise, with the options that use them: [[handle, [option, …]], …]
+export function handlesFor(id) {
+  const out = {};
+  for (const k of Object.keys(HOLD)) { const [ex, f = ''] = k.split('@'); if (ex === id) (out[HOLD[k].handle] ??= []).push(f); }
+  return Object.entries(out);
+}

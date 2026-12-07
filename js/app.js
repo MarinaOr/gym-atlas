@@ -1,7 +1,7 @@
 import { EXERCISES, EX, MUSCLES, GROUPS, EQUIP, focusList, focusLabel, withFocus } from './data.js';
 import { hlFor } from './figure.js';
 import { howHTML } from './steps.js';
-import { HANDLES, closeProps, holdFor, usesOf } from './grips.js';
+import { HANDLES, closeProps, holdFor, handlesFor } from './grips.js';
 import { bodyMap } from './bodymap.js';
 import { play3D, supported, musclePicture } from './viewer3d.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
@@ -487,21 +487,22 @@ function holdHTML(ex, fid) {
   if (!h) return '';
   const row = (l, t) => `<div><dt>${l}</dt><dd>${t}</dd></div>`;
   return `<section class="sec hold"><h2>How to hold it</h2>
-    <button class="hd-name" data-act="handles" data-v="${h.handle}"><img src="img/pick/h-${h.handle}.webp" alt="" width="64" height="64" loading="lazy"><span><b>${h.info.name}</b><em>${h.info.aka}</em></span>${small(ICON.next, 18)}</button>
+    <button class="hd-name" data-act="handles" data-id="${ex.id}" data-v="${fid}"><img src="img/pick/h-${h.handle}.webp" alt="" width="64" height="64" loading="lazy"><span><b>${h.info.name}</b><em>${h.info.aka}</em></span>${small(ICON.next, 18)}</button>
     <div class="hd-pics"><div class="fig-box">${gripPic(h)}</div><div class="fig-box">${gripPic(h, true)}</div></div>
     <dl class="hd-list">${row('Palms', h.palms)}${row('Hands', h.width)}${row('Thumbs', h.thumb)}${row('Wrists', h.wrist)}</dl>
     <p class="hd-tip ok"><b>${small(ICON.check, 15)}</b><span>${h.tip}</span></p>
     <p class="hd-tip no"><b>${small(ICON.x, 15)}</b><span>${h.miss}</span></p>
-    <div class="btn-row">${is3D(withFocus(ex, fid)) ? `<button class="btn sm" data-act="hold-3d">See the hands in 3D</button>` : ''}<button class="btn sm" data-act="handles">All cable handles</button></div></section>`;
+    <div class="btn-row">${is3D(withFocus(ex, fid)) ? `<button class="btn sm" data-act="hold-3d">See the hands in 3D</button>` : ''}${(n => (n > 1 ? `<button class="btn sm" data-act="handles" data-id="${ex.id}" data-v="${fid}">The ${n} handles for this exercise</button>` : ''))(handlesFor(ex.id).length)}</div></section>`;
 }
-// Every handle: what it looks like, how to hold it and where it is used
-function handlesSheet(first) {
-  const one = ([id, h]) => `<section class="hd-one" id="hd-${id}"><div class="hd-top"><img src="img/pick/h-${id}.webp" alt="" width="96" height="96" loading="lazy"><div><h4>${h.name}</h4><em>Also called: ${h.aka}</em><p>${h.why}</p></div></div>
+// The handles that fit this exercise: what they look like, how to hold them, and the grips to choose. The one in use comes first.
+function handlesSheet(ex, fid) {
+  const now = holdFor(ex.id, fid).handle, list = handlesFor(ex.id).sort((a, b) => (b[0] === now) - (a[0] === now)), grips = ex.focus?.word === 'Grip';
+  const one = ([id, opts], i, all, h = HANDLES[id]) => `<section class="hd-one"><div class="hd-top"><img src="img/pick/h-${id}.webp" alt="" width="96" height="96" loading="lazy"><div><h4>${h.name}</h4><em>Also called: ${h.aka}</em><p>${h.why}</p></div></div>
       <ul class="cues">${h.hold.map(x => `<li>${x}</li>`).join('')}</ul>
-      <div class="alt-links">${usesOf(id).filter(([e, f]) => EX[e] && (!f || EX[e].focus?.word === 'Grip')).map(([e, f]) => `<a href="${exHref(e, f)}" data-s="close">${EX[e].name}${EX[e].focus?.word === 'Grip' && f ? ` (${esc(focusList(EX[e]).find(o => o.id === f).short.toLowerCase())})` : ''}</a>`).join('')}</div></section>`;
-  sheet(`${sheetHead('Cable handles')}<div class="sheet-body handles">
-    <p class="note" style="margin-top:0">They hang on a hook next to the cable machine. Clip one on with the carabiner, pull once to check that it is closed, and start light with a handle you don't know. For every handle: grip it firmly but don't crush it, close your thumb, and keep your wrist straight.</p>
-    ${Object.entries(HANDLES).map(one).join('')}</div>`, el => { if (first) el.querySelector('#hd-' + first)?.scrollIntoView(); });
+      ${grips ? `<div class="hd-opts">${opts.map(f => `<button class="btn sm ${f === fid ? 'on' : ''}" data-act="focus" data-id="${ex.id}" data-v="${f}" data-s="close">${f === fid ? small(ICON.check, 14) + ' ' : ''}${esc(focusList(ex).find(o => (o.id || '') === f).short)}</button>`).join('')}</div>` : ''}</section>`;
+  sheet(`${sheetHead(`${list.length > 1 ? 'Handles' : 'Handle'} for ${ex.name}`)}<div class="sheet-body handles">
+    <p class="note" style="margin-top:0">${grips && list.length > 1 ? 'Tap a grip to use it. ' : ''}Handles hang on a hook next to the cable machine. Clip one on with the carabiner, pull once to check that it is closed, and start light with a handle you don't know. For every handle: grip it firmly but don't crush it, close your thumb, and keep your wrist straight.</p>
+    ${list.map(one).join('')}</div>`);
 }
 // Shown when the exercise is harder to learn than the user's experience level.
 function levelNotice(ex, fid) {
@@ -2035,7 +2036,7 @@ const ACT = {
   },
   'cam-view'(b) { anim?.look(Number(b.dataset.v)); document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.toggle('on', x === b)); },
   'cam-zoom'(b) { anim?.zoom(Number(b.dataset.v)); },
-  handles(b) { handlesSheet(b.dataset.v); },
+  handles(b) { handlesSheet(EX[b.dataset.id], b.dataset.v); },
   'hold-3d'() { const b = $('[data-act="cam-spot"][data-v="grip"]'); if (b) { b.click(); $('.hero').scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
   'form-big'(b) { b.classList.toggle('big'); },
   'anim-show'(b) {
