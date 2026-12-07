@@ -38,11 +38,20 @@ export const BELLIES = {
   obliques: [[[0.12, -0.06, 1.18], [0.088, -0.09, 0.955], 0.034, [0.62, -0.78, 0], 0.35, 0.1]],
 };
 
+// The muscle picture shows her whole and from a distance, so there a muscle in several parts is one calm shape
+const WHOLE = {
+  glute_max: [[[0.002, 0, 0.878], [0.182, 0, 0.848], 0.1, B, 0.5, 0]],
+  hip_flexors: [[[0.066, 0, 0.965], [0.104, 0, 0.79], 0.016, F, 0.4, 0.1]],
+  abs_upper: [1.168, 1.118].map(z => [[0.002, 0, z], [0.068, 0, z + 0.004], 0.0235, F, 0.13, 0]),
+  abs_lower: [...[1.068, 1.018].map(z => [[0.002, 0, z], [0.065, 0, z + 0.002], 0.0235, F, 0.13, 0]), [[0.029, 0, 0.998], [0.016, 0, 0.885], 0.024, F, 0.14, 0.35]],
+  lats: [1.15, 1.115, 1.08, 1.045, 1.01, 0.985].map((z, i) => [[0.006 + 0.0065 * i, 0, z], [0.168 - 0.002 * i, 0, 1.235 - 0.008 * i], 0.026, B, 0.3, 0.1]),
+};
+
 export const MAX_BELLIES = 48;
 // The bellies of the main (1) and helper (2) muscles, as numbers for the shader
-export function bellies(main = [], help = []) {
+export function bellies(main = [], help = [], whole = false) {
   const a = [], b = [], c = [];
-  for (const [list, level] of [[help, 2], [main, 1]]) for (const m of list) for (const [p, q, w, side, blunt, skew] of BELLIES[m] || []) {
+  for (const [list, level] of [[help, 2], [main, 1]]) for (const m of list) for (const [p, q, w, side, blunt, skew] of (whole && WHOLE[m]) || BELLIES[m] || []) {
     if (a.length >= MAX_BELLIES * 4) break;
     const l = Math.hypot(...side) || 1;
     a.push(...p, w); b.push(...q, blunt); c.push(...side.map(x => x / l), level + skew * 0.5);

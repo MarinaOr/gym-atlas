@@ -1,5 +1,5 @@
 // Offline support: serve from cache first, refresh the cache in the background.
-const VERSION = 'gym-atlas-v32';
+const VERSION = 'gym-atlas-v33';
 const IMAGES = 'gym-atlas-img-v6';   // 3D renders: kept across app updates (bump only when most of them change)
 const REDONE = /[/](cable-kickback|pull-through|cable-hip-abduction)-/;   // images remade since then: downloaded again
 const FILES = [

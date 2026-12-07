@@ -3,7 +3,7 @@
 // that figure's own canvas, because phones allow only a few WebGL canvases at a time.
 import { pose3D, skinRows, readBody, frameOf, focusPoints, cameraFor, camDir, camAxes, MATERIALS, PAIR_OF, N_MATS, N_BONES, add, sub, mul, dot, cross, unit, len } from './body3d.js';
 import { PARTS, MARKS, BONES } from './body-rig.js';
-import { makeHair, TIE, HAIR_VERTS, HAIR_INDEX } from './hair3d.js';
+import { makeHair, TIE, HAIR_VERTS, HAIR_INDEX, TAIL_INDEX } from './hair3d.js';
 import { detailFor } from './detail3d.js';
 import { bellies, MAX_BELLIES } from './muscles3d.js';
 
@@ -11,12 +11,14 @@ const BG = [0.012, 0.014, 0.019], FOV = 22 * Math.PI / 180;
 // What she wears, as areas on the resting body: a sports top with straps, and bike shorts. arm = part of an arm
 const f3 = v => v.toFixed(4), Bz = MARKS.bust[2];
 const CLOTHES = `
+uniform float uSoft;                       // 1 in the muscle picture
 float topCloth(vec3 p, vec3 n, float arm) {
   float x = abs(p.x), back = smoothstep(-0.02, 0.05, p.y + 0.02), low = ${f3(Bz - 0.082)};
   float neck = mix(${f3(Bz + 0.058)} + 1.3 * x * x, ${f3(Bz + 0.035)}, back) + smoothstep(0.056, 0.066, x) * 0.6;       // scooped, rising into the straps
-  float hole = mix(0.2, mix(0.108, 0.1, back), smoothstep(${f3(Bz + 0.0)}, ${f3(Bz + 0.075)}, p.z));
+  neck = mix(neck, mix(1.262, 1.275, back) + 0.17 * pow(x / 0.07, 6.0), uSoft);                  // a rounder neckline where she is seen up close
+  float hole = mix(0.2, mix(0.108, 0.1, back) - 0.004 * uSoft, smoothstep(${f3(Bz + 0.0)}, ${f3(Bz + 0.075)}, p.z));
   if (p.z > 1.45) return 0.0;
-  return smoothstep(low - 0.002, low + 0.002, p.z) * (1.0 - smoothstep(neck - 0.002, neck + 0.002, p.z)) * (1.0 - smoothstep(hole - 0.002, hole + 0.002, x)) * (1.0 - smoothstep(0.45, 0.6, arm));
+  return smoothstep(low - 0.002, low + 0.002, p.z) * (1.0 - smoothstep(neck - 0.002, neck + 0.002, p.z)) * (1.0 - smoothstep(hole - 0.002, hole + 0.002, x)) * (1.0 - smoothstep(0.45 + 0.42 * uSoft, 0.6 + 0.38 * uSoft, arm));
 }
 float shorts(vec3 p, float arm) {
   float waist = 0.975 - 0.018 * smoothstep(0.0, -0.1, p.y), hem = 0.645;
@@ -94,15 +96,16 @@ vec4 skinColor(vec3 p, vec3 n, float extra) {
   if (extra < 0.0) c = mix(c, capColor(p), smoothstep(0.1, 0.75, -extra + 0.16 * (noise(p * 420.0) - 0.5)));              // soft hairline
   return vec4(c, r);
 }`;
-// The worked muscles, painted on the skin with their fibres: main muscles red, helpers orange
+// The worked muscles, painted on the skin with their fibres: main muscles red, helpers orange. In the muscle picture
+// (uSoft) the bellies flow together into one shape with a soft edge, so it looks like the body and not like paint.
 const MUSCLE = `
-uniform int uMN; uniform float uMute; uniform vec4 uMA[${MAX_BELLIES}], uMB[${MAX_BELLIES}], uMC[${MAX_BELLIES}];
+uniform int uMN; uniform vec4 uMA[${MAX_BELLIES}], uMB[${MAX_BELLIES}], uMC[${MAX_BELLIES}];
 vec4 muscle(vec3 p, vec3 n, float arm) {
-  vec4 o = vec4(0); float s = p.x < 0.0 ? -1.0 : 1.0; p.x *= s; n.x *= s;
+  vec4 o = vec4(0); vec2 soft = vec2(0), fibre = vec2(0), weight = vec2(0.0001), relief = vec2(0); float s = p.x < 0.0 ? -1.0 : 1.0; p.x *= s; n.x *= s;
   for (int i = 0; i < uMN; i++) {
     vec3 a = uMA[i].xyz, d = uMC[i].xyz, v = p - a, e = uMB[i].xyz - a; float far = dot(v, d), slope = dot(e, d); v -= d * far; e -= d * slope;
     float l2 = dot(e, e), t = dot(v, e) / l2; if (t < 0.0 || t > 1.0 || abs(far - slope * t) > 0.16 || p.z > 1.5) continue;
-    float level = floor(uMC[i].w + 0.5), R = uMA[i].w * (1.0 + (uMC[i].w - level) * 2.0 * (1.0 - 2.0 * t)) * pow(sin(3.14159 * (0.02 + 0.96 * t)), uMB[i].w); vec3 q = v - e * t; float x = length(q); if (x > R + 0.004) continue;
+    float level = floor(uMC[i].w + 0.5), R = uMA[i].w * (1.0 + (uMC[i].w - level) * 2.0 * (1.0 - 2.0 * t)) * pow(sin(3.14159 * (0.02 + 0.96 * t)), uMB[i].w); vec3 q = v - e * t; float x = length(q); if (x > R + 0.004 + 0.03 * uSoft) continue;
     bool round = dot(d, d) < 0.5;
     float in1 = round ? smoothstep(0.0, 0.04, t) * (1.0 - smoothstep(0.96, 1.0, t)) : (1.0 - smoothstep(R - 0.003, R + 0.0015, x)) * smoothstep(0.05, 0.3, dot(n, d));
     if (a.x < 0.14 && uMB[i].x < 0.2) in1 *= 1.0 - smoothstep(0.75, 0.95, arm);            // muscles of the trunk end at the arm
@@ -110,7 +113,18 @@ vec4 muscle(vec3 p, vec3 n, float arm) {
     float fib = noise(vec3(u * 7.0 + float(i) * 3.7, t * 2.2, 4.0)) * 0.6 + noise(vec3(u * 19.0, t * 3.0, float(i))) * 0.4;
     float shade = (round ? 1.0 : 1.08 - 0.5 * u * u * u * u) * (0.62 + 0.7 * fib);
     vec3 col = (level < 1.5 ? vec3(0.86, 0.035, 0.04) : vec3(0.9, 0.30, 0.055)) * shade;
-    o = mix(o, vec4(col, 1.0), in1);
+    if (uSoft > 0.0) {
+      // a field around each belly; neighbours add up, so the gaps between them close (not those of the abs, which are what you recognise)
+      float ends = smoothstep(0.0, 0.06, t) * (1.0 - smoothstep(0.94, 1.0, t)), W = uMB[i].w < 0.15 ? R * 1.5 : R * 0.9 + 0.032 * pow(sin(3.14159 * t), 0.7), e1 = round ? ends : pow(max(0.0, 1.0 - x * x / (W * W)), 1.5) * ends * smoothstep(-0.05, 0.35, dot(n, d));
+      if (a.x < 0.14 && uMB[i].x < 0.2) e1 *= 1.0 - smoothstep(0.6, 0.95, arm);
+      int k = level < 1.5 ? 0 : 1; fibre[k] += e1 * e1 * fib; relief[k] = max(relief[k], e1); weight[k] += e1 * e1; soft[k] += e1;
+    } else o = mix(o, vec4(col, 1.0), in1);
+  }
+  if (uSoft > 0.0) {
+    vec2 tone = (0.7 + 0.35 * smoothstep(0.35, 1.0, relief)) * (0.88 + 0.24 * fibre / weight);
+    soft = smoothstep(0.22, 0.74, soft);
+    vec3 main = vec3(0.78, 0.035, 0.06) * tone.x, help = vec3(0.90, 0.205, 0.03) * tone.y;
+    o = vec4(mix(help, main, soft.x), max(soft.x, soft.y));
   }
   return o;
 }`;
@@ -148,9 +162,9 @@ void main() {
     else {
       vec4 s = skinColor(vRest, vRestN, vTint.w); alb = s.rgb; r = s.a; wrap = 0.3;
       float cl = max(topCloth(vRest, vRestN, vTint.w), shorts(vRest, vTint.w));
+      if (uSoft > 0.0) { vec3 b = vec3(sign(vRest.x) * ${f3(MARKS.bust[0])}, ${f3(MARKS.bust[1])}, ${f3(MARKS.bust[2])}), d = vRest - b; n = normalize(mix(n, normalize(vRest - b - vec3(0.0, 0.075, -0.005)), cl * exp(-dot(d, d) / 0.0011))); }      // smooth fabric
       alb = mix(alb, vec3(0.017, 0.018, 0.022), cl); r = mix(r, 0.72, cl); wrap *= 1.0 - cl;
-      if (uMute > 0.0) { alb = mix(alb, vec3(dot(alb, vec3(0.3, 0.5, 0.2))) * vec3(0.9, 0.97, 1.1) * 0.8, uMute * (1.0 - cl)); alb = mix(alb, vec3(0.05, 0.054, 0.064), cl); }
-      if (uMN > 0) { vec4 mu = muscle(vRest, vRestN, clamp(vTint.w, 0.0, 1.0)); alb = mix(alb, mu.rgb, mu.a * 0.95); glow = mu.rgb * 0.11 * mu.a; r = mix(r, 0.5, mu.a); }
+      if (uMN > 0) { vec4 mu = muscle(vRest, vRestN, clamp(vTint.w, 0.0, 1.0)); alb = mix(alb, mu.rgb, mu.a * mix(0.95, 0.84, uSoft)); glow = mu.rgb * mix(0.11, 0.06, uSoft) * mu.a; r = mix(r, 0.5, mu.a); wrap *= 1.0 - mu.a * uSoft; }
     }
   }
   vec3 f0 = mix(vec3(uSkin ? 0.028 : 0.03), alb, m); alb *= 1.0 - m;
@@ -170,6 +184,7 @@ void main() {
     if (wrap > 0.0) c += alb * vec3(0.42, 0.16, 0.09) * wrap * cK * 0.5 * max(0.0, 1.0 - abs(dot(n, uKey)) * 2.2) * (0.35 + 0.65 * sh);
   }
   vec3 sky = mix(vec3(0.07, 0.07, 0.075), vec3(0.2, 0.208, 0.225), up);
+  sky *= 1.0 + 0.9 * uSoft;                        // softer shadows in the muscle picture
   c += alb * sky + f0 * sky * (1.5 - r) * (1.0 - hair) + fr * 0.04 * (1.0 - r);
   if (uFloor == 1) { float d = length(vPos.xy - uMid.xy); c = mix(c, BG, smoothstep(0.9, 4.2, d)); }
   c = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14);
@@ -191,7 +206,7 @@ export function load() {
 }
 function setup(body) {
   const canvas = document.createElement('canvas');
-  const gl = canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power' });
+  const gl = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'low-power' });
   if (!gl) throw new Error('WebGL2 is not available');
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); if (!gl.getShaderParameter(x, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(x)); return x; };
   const prog = gl.createProgram();
@@ -289,7 +304,7 @@ function setup(body) {
     gl.uniform1i(U.uSkin, 0);
     if (sc.hair) {
       gl.uniformMatrix4fv(U.uModel, false, model([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]));
-      gl.uniform1i(U.uMat, 1); drawMesh(tail); gl.uniform1i(U.uMat, 0);
+      gl.uniform1i(U.uMat, 1); drawMesh(sc.cut ? { ...tail, n: TAIL_INDEX } : tail); gl.uniform1i(U.uMat, 0);
       const [a, b] = sc.tie, M = MATERIALS.dark;                                        // the hair tie
       const z = unit(sub(b, a)), x = unit(cross([1, 0.2, 0], z)), y = cross(z, x);
       gl.uniformMatrix4fv(U.uModel, false, model(mul(x, 0.0165), mul(y, 0.0165), sub(b, a), mul(add(a, b), 0.5))); gl.uniform3fv(U.uColor, M.c); gl.uniform1f(U.uRough, 0.8); gl.uniform1f(U.uMetal, 0); drawMesh(cylinder(16));
@@ -304,7 +319,7 @@ function setup(body) {
       gl.uniform3fv(U.uColor, m.c); gl.uniform1f(U.uRough, m.rough); gl.uniform1f(U.uMetal, m.metal);
       drawMesh(shape);
     }
-    if (!depth) { gl.uniformMatrix4fv(U.uModel, false, model([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0])); gl.uniform1i(U.uFloor, 1); gl.uniform3fv(U.uColor, [0.02, 0.0225, 0.028]); gl.uniform1f(U.uRough, 0.9); gl.uniform1f(U.uMetal, 0); drawMesh(floor); }
+    if (!depth && !sc.cut) { gl.uniformMatrix4fv(U.uModel, false, model([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0])); gl.uniform1i(U.uFloor, 1); gl.uniform3fv(U.uColor, [0.02, 0.0225, 0.028]); gl.uniform1f(U.uRough, 0.9); gl.uniform1f(U.uMetal, 0); drawMesh(floor); }
   }
   // cam: { c: centre, h: visible height, yaw, pitch }
   function draw(sc, cam, mus, w, h) {
@@ -317,7 +332,7 @@ function setup(body) {
     if (sc.hair) for (const n of ['pos', 'nor', 'info', 'tan']) { gl.bindBuffer(gl.ARRAY_BUFFER, tail.buf[n]); gl.bufferSubData(gl.ARRAY_BUFFER, 0, sc.hair[n]); }
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, boneTex);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 3, N_MATS, gl.RGBA, gl.FLOAT, skinRows(sc.mats, rows));
-    gl.uniform1i(U.uMN, mus.n); gl.uniform1f(U.uMute, mus.mute || 0);
+    gl.uniform1i(U.uMN, mus.n); gl.uniform1f(U.uSoft, mus.soft || 0);
     if (mus.n) for (const [name, v] of [['uMA[0]', mus.a], ['uMB[0]', mus.b], ['uMC[0]', mus.c]]) gl.uniform4fv(U[name], v);
     gl.uniformMatrix4fv(U.uLight, false, mm4(ortho(1.9, 0.5, 9), view(add(mid, keyL, 4.5), mid)));
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null);
@@ -327,7 +342,7 @@ function setup(body) {
     gl.disable(gl.POLYGON_OFFSET_FILL);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindTexture(gl.TEXTURE_2D, shTex);
     gl.viewport(0, canvas.height - h, w, h);
-    gl.clearColor(...BG.map(c => { const x = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return x ** (1 / 2.2); }), 1);
+    if (sc.cut) gl.clearColor(0, 0, 0, 0); else gl.clearColor(...BG.map(c => { const x = c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14); return x ** (1 / 2.2); }), 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.uniformMatrix4fv(U.uVP, false, mm4(persp(FOV, w / h, 0.05, 40), view(eye, cam.c)));
     gl.uniform3fv(U.uEye, eye); gl.uniform3fv(U.uMid, mid);
@@ -348,13 +363,22 @@ export function still(canvas, ex, hl, k, cam = {}, frames = undefined, opts = {}
   canvas.getContext('2d').drawImage(GL.draw(sc, { c: f.c, h: f.h, yaw: c.yaw, pitch: c.pitch }, bellies(opts.plain ? [] : ex.pri), canvas.width, canvas.height), 0, 0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
 }
 
-// The muscle picture: the figure from the front and from behind, main muscles red and helpers orange
-const STANCE = { id: 'muscle-picture', pri: [], fig: { v: 'front', s: { P: [120, 80], t: -90, A1: [108, 158], A2: [132, 158], W1: ['S1', -17, 49], W2: ['S2', 17, 49] }, e: {}, props: [] } };
+// The muscle picture: the figure from the front and from behind, main muscles red and helpers orange.
+// No floor or background: those come from the page, so they fit the light and the dark colours.
+const OVER = [[0, 0.0686, 1.574], [-0.02, 0.094, 1.548], [-0.05, 0.082, 1.515], [-0.076, 0.05, 1.478], [-0.086, 0.01, 1.444], [-0.09, -0.032, 1.41], [-0.09, -0.07, 1.375], [-0.089, -0.098, 1.335], [-0.088, -0.12, 1.295], [-0.087, -0.142, 1.26], [-0.086, -0.158, 1.225], [-0.085, -0.164, 1.19]];      // the ponytail over the shoulder
+const STANCE = { id: 'muscle-picture', pri: [], fig: { v: 'front', s: { P: [120, 80], t: -90, A1: [111, 158], A2: [129, 158], W1: ['S1', -13, 50], W2: ['S2', 13, 50] }, e: {}, props: [] } };
 export async function musclePicture(canvas, main, help) {
   await load();
-  const W = canvas.width, H = canvas.height, sc = pose3D(STANCE, 0), mus = { ...bellies(main, help.filter(m => !main.includes(m))), mute: 0.8 }, ctx = canvas.getContext('2d');
-  const half = Math.round(W / 2), h = Math.max(1.8, 0.8 * H / half);
-  [0, 180].forEach((yaw, i) => ctx.drawImage(GL.draw(sc, { c: [0, 0, 0.87], h, yaw, pitch: 3 }, mus, half, H), 0, 0, half, H, i * half, 0, half, H));
+  const W = canvas.width, H = canvas.height, back = [...main, ...help].some(m => /^(traps|lats|delt_rear)/.test(m)) && !main.some(m => /^chest/.test(m)), sc = withHair(pose3D(STANCE, 0), makeHair(back ? OVER : null), 0, true), mus = { ...bellies(main, help.filter(m => !main.includes(m)), true), soft: 1 }, ctx = canvas.getContext('2d');
+  sc.cut = true;
+  const half = Math.round(W / 2), h = Math.max(1.84, 0.82 * H / half);
+  ctx.clearRect(0, 0, W, H);
+  [0, 180].forEach((yaw, i) => {
+    const x = half * (i + 0.5), y = H * 0.945, g = ctx.createRadialGradient(0, 0, 0, 0, 0, half * 0.34);      // soft shadow under the feet
+    g.addColorStop(0, 'rgba(40,20,24,.34)'); g.addColorStop(1, 'rgba(40,20,24,0)');
+    ctx.save(); ctx.translate(x, y); ctx.scale(1, 0.13); ctx.fillStyle = g; ctx.fillRect(-half / 2, -half / 2, half, half); ctx.restore();
+    ctx.drawImage(GL.draw(sc, { c: [0, 0, 0.855], h, yaw, pitch: 3 }, mus, half, H), 0, 0, half, H, i * half, 0, half, H);
+  });
   canvas.classList.add('on');
 }
 

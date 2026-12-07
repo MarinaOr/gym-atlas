@@ -21,6 +21,8 @@ export const HAIR_VERTS = TOTAL * (RINGS + 1) * SIDES, HAIR_INDEX = (() => {
   return new Uint16Array(ix);
 })();
 
+export const TAIL_INDEX = CHAINS[0].locks * RINGS * SIDES * 6;         // the ponytail alone, without the strands at the face
+
 // Solid things the hair rests on: [a, b, radius] capsules, and boxes from the equipment
 function solids(sc) {
   const J = sc.joints, p = (b, v) => sc.point(b, v), caps = [];
@@ -44,11 +46,13 @@ function pushOut(q, S, r) {
   return q;
 }
 
-export function makeHair() {
+// lay: points for a ponytail that is laid somewhere, instead of hanging down
+export function makeHair(lay = null) {
   const buf = { pos: new Float32Array(HAIR_VERTS * 3), nor: new Float32Array(HAIR_VERTS * 3), tan: new Float32Array(HAIR_VERTS * 3), info: new Float32Array(HAIR_VERTS * 4) };
   const state = CHAINS.map(() => ({ pts: null }));
   function tick(sc, S, C, X, rounds) {
     const seg = C.length / (C.n - 1), base = sc.point('head', C.base), dir = unit(sub(sc.point('head', add(C.base, C.out)), base));
+    if (lay && C === CHAINS[0]) { X.pts = lay; return; }
     if (C.still) { X.pts = Array.from({ length: C.n }, (_, i) => { const t = i / (C.n - 1); return sc.point('head', add(add(C.base, C.out, C.length * t), C.still, t * t * 2 - t)); }); return; }
     if (!X.pts) X.pts = Array.from({ length: C.n }, (_, i) => add(base, unit(add(dir, [0, 0, -1], i / C.n * 1.6)), seg * i));
     const p = X.pts;

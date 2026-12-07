@@ -10,7 +10,7 @@
   --top-bg: rgba(15, 14, 16, .9); --nav-bg: #141315; --toast-bg: #2c292e; --toast-fg: #f2eff0; --shadow: rgba(0, 0, 0, .5);
   /* pictures (3D renders and drawings) always sit on a dark stage, in both themes */
   --fig-bg: #131215; --fig-stage: #1d1b20; --fig-hl: #ff5a60;
-  --mus-base: #242226; --mus-idle: #3b383e; --mus-pri: #f0464d; --mus-sec: #f3ae3d;
+  --mus-base: #242226; --mus-idle: #3b383e; --mus-pri: #f0464d; --mus-sec: #f3ae3d; --studio: radial-gradient(120% 75% at 50% 38%, #4a3a41, #2a2227 70%, #221c20);
   --r: 16px; --nav-h: 64px;
   color-scheme: dark;
 }
@@ -23,7 +23,7 @@
   --info: #2b5bc4; --info-soft: rgba(43, 91, 196, .1);
   --bad: #b3261e; --bad-soft: rgba(179, 38, 30, .1); --bad-line: rgba(179, 38, 30, .45);
   --top-bg: rgba(246, 244, 243, .9); --nav-bg: #ffffff; --toast-bg: #2c2527; --toast-fg: #fbf8f8; --shadow: rgba(60, 30, 30, .16);
-  --mus-base: #ebe6e4; --mus-idle: #d6cfcd; --mus-pri: #d4333a; --mus-sec: #e3962a;
+  --mus-base: #ebe6e4; --mus-idle: #d6cfcd; --mus-pri: #d4333a; --mus-sec: #e3962a; --studio: radial-gradient(120% 75% at 50% 38%, #fffaf7, #f3e5de 70%, #ead8d0);
   color-scheme: light;
 }
 /* controls laid over the dark pictures keep dark colours in the light theme */
@@ -147,10 +147,10 @@ svg:not([width]):not(.bm):not(.chart) { max-width: 100%; }
 .dodont .ok figcaption b { color: var(--ok); }
 .dodont .no figcaption b { color: var(--bad); }
 h3.sub { font-size: 14px; margin: 4px 0 8px; }
-.muspic { position: relative; width: 100%; max-width: 440px; aspect-ratio: 1 / 1.08; margin: 0 auto; border-radius: 14px; overflow: hidden; background: #14161c; }
+.muspic { position: relative; width: 100%; max-width: 440px; aspect-ratio: 1 / 1.08; margin: 0 auto; border-radius: 14px; overflow: hidden; background: var(--studio); }
 .muspic canvas { width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .25s; }
 .muspic canvas.on { opacity: 1; }
-.muspic span { position: absolute; top: 9px; left: 11px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: #c9ced8; }
+.muspic span { position: absolute; top: 9px; left: 11px; font-size: 11.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .muspic span + span { left: calc(50% + 11px); }
 .muspic.flat { aspect-ratio: auto; background: none; }
 .hist-list { display: grid; gap: 6px; }
