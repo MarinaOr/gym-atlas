@@ -8,9 +8,9 @@
 <p>Drawn with the app's own 3D figure and saved in img/pick, without background (needs <code>node tools/serve.mjs</code>). <button id="go">Make them</button> <button id="dark">Dark</button> <span id="log"></span></p>
 <div id="g"></div>
 <script type="module">
-  import { EX, MUSCLES, GROUPS } from '/js/data.js';
+  import { EX, MUSCLES, GROUPS, withFocus } from '/js/data.js';
   import { load, cutout } from '/js/viewer3d.js';
-  import { MATERIALS, cameraFor, camDir, frameOf } from '/js/body3d.js';
+  import { MATERIALS, cameraFor, camDir, frameOf, pose3D, add, mul } from '/js/body3d.js';
   const SIZE = 216, $ = id => document.getElementById(id);
   // where to look: [turn, height, side, visible height]. Turn 0 = from the front, 90 = from the right, 180 = from behind
   const VIEW = {
@@ -32,6 +32,8 @@
   const band = () => { const o = [], n = 56, p = i => { const a = 2 * Math.PI * i / n; return [0.19 * Math.cos(a) * (1 + 0.1 * Math.cos(2 * a)), 0.11 * Math.sin(a), 0]; }; for (let i = 0; i < n; i++) { const a = p(i), b = p(i + 1), d = [b[0] - a[0], b[1] - a[1]], l = Math.hypot(...d), c = d[0] / l, s = d[1] / l; o.push(box([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 0.05], [l * 1.12, 0.006, 0.1], 'green', 0.001, [[c, -s, 0], [s, c, 0], [0, 0, 1]])); } return o; };
   const alone = (shapes, c, h, yaw = 28, pitch = 18) => ({ bare: true, props: () => shapes, cam: { c, h, yaw, pitch } });
   const inUse = (id, k, zoom = 1) => { const ex = EX[id], d = cameraFor(ex), f = frameOf(ex, camDir(d.yaw, d.pitch), 1, [k]); return { ex, k, cam: { ...f, ...d, h: f.h / zoom } }; };
+  // the cable handles as they hang in the hands of the figure, without the figure
+  const handle = (id, k, cam, hide = () => false) => { const [e, f] = id.split('@'), sc = pose3D(withFocus(EX[e], f), k), G = sc.grips, c = mul(add(G[1], G[2]), 0.5), [yaw, pitch, h, dx = 0, dz = 0, i] = cam, at = i ? G[i] : c; return { bare: true, props: () => sc.props.filter(p => p.held && p.m !== 'cable'), cam: { c: add(at, [dx, 0, dz]), h, yaw, pitch } }; };
   const PICS = {
     'g-all': { main: ['chest_mid', 'abs_upper', 'abs_lower', 'quad_rf', 'quad_vl', 'quad_vm', 'delt_front', 'biceps', 'obliques'], cam: { c: [0, 0, 0.87], h: 1.8, yaw: -15, pitch: 3 } },
     ...Object.fromEntries(GROUPS.map(g => ['g-' + g.id, muscle(g.id, g.id, g.muscles.filter(m => m !== 'hip_flexors'))])),
@@ -41,6 +43,7 @@
     'e-barbell': alone(barbell(), [-0.06, 0, 0.23], 1.16, 38, 14), 'e-dumbbell': alone([...turned(dumbbell(), 12, [0.03, 0.11]), ...turned(dumbbell(), -14, [-0.02, -0.08])], [0, 0, 0.06], 0.44, 20, 28), 'e-kettlebell': alone(kettlebell(), [0, 0, 0.15], 0.4, 24, 12),
     'e-machine': inUse('leg-press', 0.5), 'e-cable': inUse('cable-crossover', 0.6, 0.82), 'e-bodyweight': inUse('push-up', 0), 'e-bench': alone(bench(), [0, 0, 0.24], 1.1, 34, 16),
     'e-band': alone(band(), [0, 0, 0.05], 0.5, 14, 30), 'e-bar': inUse('pull-up', 0.5), 'e-box': alone(step(), [0, 0, 0.2], 0.72, 32, 20), 'e-cardio': inUse('treadmill', 0.2),
+    'h-lat': handle('lat-pulldown', 0.35, [18, 8, 1.25]), 'h-parallel': handle('lat-pulldown@neutral', 0.35, [30, 14, 0.74, 0, 0.03]), 'h-close': handle('lat-pulldown@close', 0.35, [34, 12, 0.42, 0, 0.1]), 'h-bar': handle('cable-curl', 0.45, [28, 20, 0.62]), 'h-long': handle('seated-cable-row@upper', 0.7, [30, 22, 1.12]), 'h-ez': handle('cable-curl@ez', 0.45, [20, 20, 0.68]), 'h-vbar': handle('triceps-pushdown@vbar', 0.45, [22, 16, 0.4, 0, 0.04]), 'h-rope': handle('triceps-pushdown@rope', 0.2, [20, 6, 0.46, 0, 0.1]), 'h-single': handle('cable-curl@single', 0.5, [-24, 10, 0.36, 0, -0.08, 1]),
   };
   async function make(keep = true, only = null) {
     await load();

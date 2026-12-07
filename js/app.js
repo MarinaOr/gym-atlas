@@ -1,6 +1,7 @@
 import { EXERCISES, EX, MUSCLES, GROUPS, EQUIP, focusList, focusLabel, withFocus } from './data.js';
 import { hlFor } from './figure.js';
 import { howHTML } from './steps.js';
+import { HANDLES, closeProps, holdFor, usesOf } from './grips.js';
 import { bodyMap } from './bodymap.js';
 import { play3D, supported, musclePicture } from './viewer3d.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
@@ -347,7 +348,7 @@ const focusTag = (ex, fid) => focusLabel(ex, fid) + (focusWord(ex) === 'Focus' ?
 function card(ex, fid = '') {
   const d = withFocus(ex, fid);
   const tag = fid ? `<div class="card-tag">${esc(focusTag(ex, fid))}</div>`
-    : ex.focus ? `<div class="card-tag dim">${focusList(ex).length} ${{ Setup: 'setups', Variation: 'variations', Focus: 'focus options' }[focusWord(ex)]}</div>` : '';
+    : ex.focus ? `<div class="card-tag dim">${focusList(ex).length} ${{ Setup: 'setups', Variation: 'variations', Grip: 'grips', Focus: 'focus options' }[focusWord(ex)]}</div>` : '';
   return `<a class="card" href="${exHref(ex.id, fid)}"><div class="fig-box">${thumb(d)}</div><div class="card-body">
     <div class="card-title">${ex.name}</div>${tag}<div class="card-sub">${musclesOf(d.pri)}</div>
     <div class="card-eq">${ex.eq.map(e => EQUIP[e]).join(' · ')} · <span class="${tooHard(ex.id) ? 'hard' : ''}">${HARD_NAME[ex.level]}</span></div></div></a>`;
@@ -405,7 +406,7 @@ function recHTML(ex, last, fid = '') {
   const tip = bodyweightTip(ex, { focus: fid, reps: last?.reps }), tipRow = tip ? `<p class="small ${tip.up ? 'up-sug' : ''}">${tip.text}</p>` : '';
   if (r.bw) return `<div class="rec-big">Bodyweight</div><p class="muted small">Target: ${ex.reps}. ${r.note}</p>${tipRow}${lastRow}`;
   if (r.band) return `<div class="rec-big">${bandRec(ex)}</div><p class="muted small">Target: ${ex.reps}. Pick a band that makes the last 3–4 reps hard.</p>${tipRow}${lastRow}`;
-  const base = startWeight(ex), now = last ? suggest(ex, { focus: fid, reps: last.reps }) : null;
+  const base = startWeight(ex, { focus: fid }), now = last ? suggest(ex, { focus: fid, reps: last.reps }) : null;
   let h = now?.last != null ? '' : `<div class="rec-row"><div><div class="muted small">Starting weight</div><div class="rec-big">${fmtW(base.kg)} <small>${PER_LABEL[r.per]}</small></div></div></div>`;
   if (now?.last != null) {
     const best = Math.max(0, ...last.sets.map(s => e1rm(s.w, s.r) || 0));
@@ -448,13 +449,36 @@ function focusSection(ex, fid) {
   const F = ex.focus, list = focusList(ex), cur = list.find(o => o.id === fid) || list[0], word = focusWord(ex).toLowerCase();
   const cards = (xs, cols) => `<div class="focus-cmp" style="grid-template-columns:repeat(${cols},minmax(0,1fr))">${xs.map(o => `
       <button class="fc ${o.id === cur.id ? 'on' : ''}" aria-pressed="${o.id === cur.id}" data-act="focus" data-id="${ex.id}" data-v="${o.id}">
-        <div class="fig-box">${thumb(withFocus(ex, o.id), F.show || 'e')}</div><b>${esc(o.short || o.label)}</b>${miniWork(F.areas, o.work)}</button>`).join('')}</div>`;
+        <div class="fig-box">${word === 'grip' ? gripPic(holdFor(ex.id, o.id)) : thumb(withFocus(ex, o.id), F.show || 'e')}</div><b>${esc(o.short || o.label)}</b>${miniWork(F.areas, o.work)}</button>`).join('')}</div>`;
   return `<section class="sec"><h2>Choose your ${word}</h2>
     <p class="note" style="margin-top:-4px">The bars show what works more or less compared with the other ${word === 'focus' ? 'options' : word + 's'} of this exercise. Tap one to see the movement and what it does to your body.</p>
     ${F.groups ? F.groups.map(([h, name]) => `<h3 class="fc-h">${name}</h3>${cards(list.filter(o => o.h === h), 3)}`).join('') : cards(list, list.length === 3 && word === 'focus' ? 3 : 2)}
     <h3 class="cues-h">${esc(cur.label)}: what it does</h3><p class="fx">${cur.fx}</p>${workHTML(F.areas, cur.work)}
     <h3 class="cues-h">How to set up: ${esc(cur.label)}</h3>
     <ul class="cues">${cur.cues.map(c => `<li>${c}</li>`).join('')}</ul><p class="note">${F.note}</p></section>`;
+}
+// How to hold the handle: both hands, one hand up close, and what to pay attention to
+const gripPic = (h, near) => (h ? `<img class="r3d" src="img/ex/${near ? h.nearPic : h.pic}.webp" alt="" loading="lazy" decoding="async">` : '');
+function holdHTML(ex, fid) {
+  const h = holdFor(ex.id, fid);
+  if (!h) return '';
+  const row = (l, t) => `<div><dt>${l}</dt><dd>${t}</dd></div>`;
+  return `<section class="sec hold"><h2>How to hold it</h2>
+    <button class="hd-name" data-act="handles" data-v="${h.handle}"><img src="img/pick/h-${h.handle}.webp" alt="" width="64" height="64" loading="lazy"><span><b>${h.info.name}</b><em>${h.info.aka}</em></span>${small(ICON.next, 18)}</button>
+    <div class="hd-pics"><div class="fig-box">${gripPic(h)}</div><div class="fig-box">${gripPic(h, true)}</div></div>
+    <dl class="hd-list">${row('Palms', h.palms)}${row('Hands', h.width)}${row('Thumbs', h.thumb)}${row('Wrists', h.wrist)}</dl>
+    <p class="hd-tip ok"><b>${small(ICON.check, 15)}</b><span>${h.tip}</span></p>
+    <p class="hd-tip no"><b>${small(ICON.x, 15)}</b><span>${h.miss}</span></p>
+    <div class="btn-row">${is3D(withFocus(ex, fid)) ? `<button class="btn sm" data-act="hold-3d">See the hands in 3D</button>` : ''}<button class="btn sm" data-act="handles">All cable handles</button></div></section>`;
+}
+// Every handle: what it looks like, how to hold it and where it is used
+function handlesSheet(first) {
+  const one = ([id, h]) => `<section class="hd-one" id="hd-${id}"><div class="hd-top"><img src="img/pick/h-${id}.webp" alt="" width="96" height="96" loading="lazy"><div><h4>${h.name}</h4><em>Also called: ${h.aka}</em><p>${h.why}</p></div></div>
+      <ul class="cues">${h.hold.map(x => `<li>${x}</li>`).join('')}</ul>
+      <div class="alt-links">${usesOf(id).filter(([e, f]) => EX[e] && (!f || EX[e].focus?.word === 'Grip')).map(([e, f]) => `<a href="${exHref(e, f)}" data-s="close">${EX[e].name}${EX[e].focus?.word === 'Grip' && f ? ` (${esc(focusList(EX[e]).find(o => o.id === f).short.toLowerCase())})` : ''}</a>`).join('')}</div></section>`;
+  sheet(`${sheetHead('Cable handles')}<div class="sheet-body handles">
+    <p class="note" style="margin-top:0">They hang on a hook next to the cable machine. Clip one on with the carabiner, pull once to check that it is closed, and start light with a handle you don't know. For every handle: grip it firmly but don't crush it, close your thumb, and keep your wrist straight.</p>
+    ${Object.entries(HANDLES).map(one).join('')}</div>`, el => { if (first) el.querySelector('#hd-' + first)?.scrollIntoView(); });
 }
 // Shown when the exercise is harder to learn than the user's experience level.
 function levelNotice(ex, fid) {
@@ -529,6 +553,7 @@ function exerciseView(id, fid = '') {
     ${howHTML(ex)}
     ${levelNotice(ex, fid)}
     ${ex.focus ? focusSection(ex, fid) : ''}
+    ${holdHTML(ex, fid)}
     <section class="sec"><h2>Muscles worked</h2>${musclePic(d.pri, d.sec)}
       <div class="legend list"><div class="small muted">Main target</div>${legendRows(d.pri, 'is-pri')}
       ${d.sec.length ? `<div class="small muted" style="margin-top:6px">Also works</div>${legendRows(d.sec, 'is-sec')}` : ''}</div></section>
@@ -1870,12 +1895,16 @@ const ACT = {
   'anim-slow'(b) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); anim?.speed(on ? 0.5 : 1); },
   'hero-grow'() { $('.hero').classList.toggle('big'); $('.hero').scrollIntoView({ block: 'nearest' }); },
   'cam-spot'(b) {
-    anim?.focus(b.dataset.v);
+    const [, , id, fid] = location.hash.split('/'), h = b.dataset.v === 'grip' && holdFor(id, fid);
+    anim?.focus(b.dataset.v, h ? closeProps(h.key) : null, h ? h.view[4] : 0);
+    if (h) anim?.look(h.view[1], h.view[2]);
     document.querySelectorAll('[data-act="cam-spot"]').forEach(x => x.classList.toggle('on', x === b));
     if (b.dataset.v === 'all') document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.remove('on'));
   },
   'cam-view'(b) { anim?.look(Number(b.dataset.v)); document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.toggle('on', x === b)); },
   'cam-zoom'(b) { anim?.zoom(Number(b.dataset.v)); },
+  handles(b) { handlesSheet(b.dataset.v); },
+  'hold-3d'() { const b = $('[data-act="cam-spot"][data-v="grip"]'); if (b) { b.click(); $('.hero').scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
   'form-big'(b) { b.classList.toggle('big'); },
   'anim-show'(b) {
     anim?.show(Number(b.dataset.k));

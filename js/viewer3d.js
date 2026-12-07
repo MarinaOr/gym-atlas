@@ -56,7 +56,7 @@ float hash(vec3 p) { p = fract(p * 0.3183 + 0.1); p *= 17.0; return fract(p.x * 
 float noise(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(hash(i), hash(i + vec3(1,0,0)), f.x), mix(hash(i + vec3(0,1,0)), hash(i + vec3(1,1,0)), f.x), f.y), mix(mix(hash(i + vec3(0,0,1)), hash(i + vec3(1,0,1)), f.x), mix(hash(i + vec3(0,1,1)), hash(i + vec3(1,1,1)), f.x), f.y), f.z); }
 const float EYER = ${f3(MARKS.eyeR)};
-const vec3 EYE = vec3(${E.map(f3)}), MOUTH = vec3(${M0.map(f3)}),  TIE = vec3(${TIE.map(f3)});
+const vec3 EYE = vec3(${E.map(f3)}), MOUTH = vec3(${M0.map(f3)}), NOSTRIL = vec3(${MARKS.nostril.map(f3)}), TIE = vec3(${TIE.map(f3)});
 // dark blond at the roots, blonder toward the ends
 vec3 hairColor(float t, float strand, float along) {
   float s = noise(vec3(strand * 3.0, along, 2.0)), f = noise(vec3(strand * 14.0, along * 0.6, 9.0));
@@ -98,8 +98,9 @@ vec4 skinColor(vec3 p, vec3 n, float extra) {
     float b = (1.0 - smoothstep(th * 0.55, th * 1.25, abs(e.y - arch))) * smoothstep(-0.08, 0.34, u) * (1.0 - smoothstep(0.85, 1.03, u));
     c = mix(c, vec3(0.060, 0.034, 0.023), b * (0.74 + 0.22 * noise(vec3((x * 1.2 - p.z * 0.8) * 900.0, p.z * 250.0, 3.0))));
   }
+  if (x < 0.02) { vec3 q = vec3(x, p.yz) - NOSTRIL; q = vec3(q.x * 0.92 - q.y * 0.38, q.x * 0.38 + q.y * 0.92, q.z); float hole = (1.0 - smoothstep(0.55, 1.15, length(q / vec3(0.0034, 0.0066, 0.0052)))) ; c = mix(c, vec3(0.07, 0.022, 0.016), hole * 0.92); r = mix(r, 1.0, hole); }
   float paint = smoothstep(1.35, 2.4, extra), lip = paint * step(${f3(M0[2] - 0.05)}, p.z);
-  c = mix(c, vec3(0.36, 0.075, 0.082), lip * 0.92); r = mix(r, 0.48, lip);
+  c = mix(c, vec3(0.43, 0.125, 0.115), lip * 0.86); r = mix(r, 0.48, lip);
   float inside = lip * max(smoothstep(-0.5, -0.1, n.y), smoothstep(0.42, 0.75, n.z)); c = mix(c, vec3(0.12, 0.03, 0.028), inside * 0.9); r = mix(r, 0.9, inside);     // the line between the lips
   c = mix(c, vec3(0.62, 0.34, 0.26), paint - lip);                                                                        // nails
   if (extra < 0.0) { float h = smoothstep(0.1, 0.75, -extra + 0.16 * (noise(p * 420.0) - 0.5)); c = mix(c, capColor(p) * vec3(1.15, 0.95, 0.8), h); r = mix(r, 1.5, h); }              // soft hairline
@@ -435,7 +436,7 @@ export function play3D(host, ex, hl, opts = {}) {
   let playing = true, pos = 0, rep = 0, speed = 1, lastT = 0, raf = 0, stopped = false, dirty = true, calm = 0;
   const hair = makeHair(), mus = bellies(ex.pri);
   const base = cameraFor(ex, hl), home = { ...base }, cam = { c: [0, 0, 0.9], h: 2, ...base };
-  let goal = null, fitAsp = 0, spot = 'all', touched = false;
+  let goal = null, fitAsp = 0, spot = 'all', touched = false, only = null, one = 0, held = null;
   // position in the repetition (0..1) -> moment of the movement, and whether it is the way back
   const at = p => { if (cyc) return p < 0.5 ? [(1 - Math.cos(p * 2 * Math.PI)) / 2, false] : [(1 - Math.cos(p * 2 * Math.PI)) / 2, true]; if (p < MOVE) return [ease(p / MOVE), false]; if (p < MOVE + HOLD) return [1, false]; const q = (p - MOVE - HOLD) / MOVE; return q < 1 ? [1 - ease(q), true] : [0, true]; };
   const now3D = () => { const [k, back] = at(pos); return pose3D(ex, k, (back ? 1 : 0) + (walks && rep % 2 && detailFor(ex).leg1 ? 2 : 0)); };      // a walk goes on with the other leg
@@ -457,6 +458,8 @@ export function play3D(host, ex, hl, opts = {}) {
     if (playing) calm = 0;
     const sc = dirty || goal || spot !== 'all' ? now3D() : null;
     if (spot !== 'all' && !touched && sc) goal = { ...goal, ...focusPoints(sc, hl)[spot] };      // follow the spot while it moves
+    if (spot === 'grip' && one && goal && sc) { goal.c = sc.grips[one]; goal.h = 0.5; }
+    if (spot === 'grip' && goal?.c) { if (held) cam.c = add(cam.c, sub(goal.c, held), 0.8); held = goal.c; } else held = null;      // stays on the hands, also when they move fast
     if (goal) {
       const e = 1 - Math.exp(-dt / 130);
       let rest = 0;
@@ -467,7 +470,9 @@ export function play3D(host, ex, hl, opts = {}) {
     }
     if (!dirty) return;
     dirty = false;
-    ctx.drawImage(GL.draw(withHair(sc || now3D(), hair, dt / 1000), cam, mus, w, h), 0, 0, w, h, 0, 0, w, h);
+    const now3 = sc || now3D();
+    if (only && cam.h < 0.95) now3.props = only(now3.props);
+    ctx.drawImage(GL.draw(withHair(now3, hair, dt / 1000), cam, mus, w, h), 0, 0, w, h, 0, 0, w, h);
     canvas.classList.add('on');
     opts.onFrame?.(pos, playing);
   }
@@ -477,8 +482,8 @@ export function play3D(host, ex, hl, opts = {}) {
     seek(p) { playing = false; pos = Math.min(0.9999, Math.max(0, p)); dirty = true; calm = 0; },
     show(v) { playing = false; rep = 0; pos = v ? MOVE + HOLD / 2 : 0; dirty = true; calm = 0; },
     speed(s) { speed = s; },
-    // zoom to 'all', 'target', 'grip' or 'feet'
-    focus(s) { spot = s; touched = false; goal = s === 'all' ? { c: home.c, h: home.h, yaw: home.yaw, pitch: home.pitch } : {}; dirty = true; },
+    // zoom to 'all', 'target', 'grip' or 'feet'. near(shapes): what is left of the equipment as long as you are that close; hand: only that one
+    focus(s, near = null, hand = 0) { spot = s; only = near; one = hand; held = null; touched = false; goal = s === 'all' ? { c: home.c, h: home.h, yaw: home.yaw, pitch: home.pitch } : {}; dirty = true; },
     look(yaw, pitch = 8) { touched = spot === 'all' ? touched : false; goal = { ...goal, yaw: yaw + 360 * Math.round((cam.yaw - yaw) / 360), pitch }; dirty = true; },
     zoom(f) { spot = 'all'; touched = true; goal = null; cam.h *= f; limit(); dirty = true; opts.onMove?.(); },
     stop() { stopped = true; cancelAnimationFrame(raf); },

@@ -7,6 +7,8 @@ import { cableStack, sideStack } from './machines.js';
 import { BONES } from './body-rig.js';
 import { sceneData, FLOOR } from './figure.js';
 import { detailFor } from './detail3d.js';
+import { grasp, REST_THUMB, FINGERS, PALM, SKIN } from './grasp.js';
+import { HANDLE, RIGID, RADIUS } from './handles.js';
 
 // ---------- small vector maths (3x3 matrices are arrays of 3 rows) ----------
 export const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -49,8 +51,7 @@ const dist = (a, b) => len(sub(h0(b), h0(a)));
 const UA = dist('upperarm_l', 'lowerarm_l'), FA = dist('lowerarm_l', 'hand_l'), TH = dist('thigh_l', 'calf_l'), CA = dist('calf_l', 'foot_l');
 export const S = (TH + CA) / 78;         // metres per 2D unit
 const CX = 120, HIP0 = mul(add(h0('thigh_l'), h0('thigh_r')), 0.5), ANKLE = h0('foot_l')[2], ANKLE_2D = (FLOOR - 158) * S;
-const FINGERS = ['index', 'middle', 'ring', 'pinky'];
-const PALM = 0.085, GRIP = 0.028;        // from the wrist to the middle of a held handle: along the hand, out of the palm
+const LOOSE = 0.028, HOLD = 0.0145;      // from the palm's bones to the middle of what an open hand touches; radius of a handle
 const REST = {};
 for (const s of ['l', 'r']) {
   const u = unit(sub(h0('lowerarm_' + s), h0('upperarm_' + s))), f = unit(sub(h0('hand_' + s), h0('lowerarm_' + s)));
@@ -178,8 +179,11 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
   const rackPoint = () => (D.bar === 'back' ? point('spine_03', [0, 0.098, 1.385]) : D.bar === 'front' ? point('spine_03', [0, -0.118, 1.365]) : D.bar === 'hips' ? point('pelvis', [0, -0.165, 0.885]) : null);
   let balls = [];
   const shift = { 1: [0, 0, 0], 2: [0, 0, 0] };       // what moves the hands out of the body
+  // where the cable of a hand comes from
+  const cables = d.props.filter(p => p.k === 'cable'), pulleys = { 1: null, 2: null };
+  for (const i of '12') { const c = cables.find(p => p.refs?.to === 'W' + i) || cables[0]; if (c) pulleys[i] = add(map(c.from), side ? [0, 0, 0] : [0, 0.1, 0]); if (D.pulley) pulleys[i] = D.pulley; }
   const kinds = new Set(d.props.filter(p => Object.values(p.refs).some(j => j && j[0] === 'W')).map(p => p.k));
-  const joined = !D.one && (kinds.has('bar') || kinds.has('barF') || kinds.has('kb') || kinds.has('wheel') || !!D.goblet || !!D.barhalf || !!D.hands);      // both hands on one thing
+  const joined = !D.one && (kinds.has('bar') || kinds.has('barF') || kinds.has('kb') || kinds.has('wheel') || !!D.goblet || !!D.barhalf || !!D.hands || RIGID.has(D.handle));      // both hands on one thing
   // a flat hand lies on the floor, the mat or the bench it is drawn on
   const flatAt = g => {
     if (g[2] < 0.07) return d.props.some(p => p.k === 'mat') ? 0.005 : 0;
@@ -191,6 +195,7 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
     for (const i of '12') {
       const s = SIDE[i], sg = s === 'l' ? 1 : -1, out = [sg, 0, 0], r0 = REST[s];
       const Q = D['arm' + i] ? { ...D, ...D['arm' + i] } : D, v = (n, def) => val(Q[n] ?? def, kk);
+      let along = null;
       let g = rack && !Q.free ? add(rack, out, v('g', 0.3)) : J3((side && Q.h === 'flat' ? 'G' : 'W') + i);
       if (side && !(rack && !Q.free)) g = add(g, out, v('g', 0.2));
       if (Q.off) g = add(g, val3(Q.off, kk, sg));
@@ -199,8 +204,9 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
         const [a, b, c] = D.hands, q = 1 - kk, m = [0, 1, 2].map(j => 2 * b[j] - (a[j] + c[j]) / 2);
         g = add([0, 1, 2].map(j => q * q * a[j] + 2 * q * kk * m[j] + kk * kk * c[j]), out, v('g', 0.04));
         if (Q.hoff) g = add(g, Q.hoff);
+        if (D.stack) { const u = unit(sub(pulleys[1], g)), a = unit(perp(D.stack, u)); g = add(g, a, i === '1' ? 0.046 : -0.046); along = a; }      // one hand above the other on the same handle
       }
-      if (Q.h === 'hip') g = point('pelvis', Q.hip ? val3(Q.hip, kk, sg) : [sg * 0.178, -0.05, 0.965]);                           // hand on the hip
+      if (Q.h === 'hip') g = point('pelvis', Q.hip ? val3(Q.hip, kk, sg) : [sg * 0.165, -0.05, 0.965]);                           // hand on the hip
       if (Q.on) { const [b, t, o] = Q.on, n = b.replace('*', s), e = NEXT[b.split('_')[0]], a = h0(n); g = point(n, add(e ? add(a, sub(h0(e + '_' + n.slice(-1)), a), t) : [0, 0, 0], val3(o, kk, sg))); }
       g = add(g, shift[i]);
       if (side && Q.h === 'flat' && !Q.on && !Q.grab && !Q.palm) { const top = flatAt(g); if (top != null) g = [g[0], g[1], top + 0.017]; }
@@ -239,6 +245,9 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
       pole = unit(pole);
       const type = Q.h ?? 'neu', flat = type === 'flat' || type === 'hip';
       let wrist = g, at, el, fd, y, n, Rh;
+      // fingers: closed around a handle (1), relaxed, or flat on the floor
+      const curl = Q.curl ?? (flat ? 0.02 : d.props.some(p => Object.values(p.refs).some(j => j && j[0] === 'W')) || rack || D.hang ? 1 : 0.35);
+      const holds = curl === 1 && !flat, rad = Q.r ?? RADIUS[D.handle] ?? HOLD, pulley = pulleys[i], GRIP = holds ? rad + SKIN : LOOSE, bent = v('wrist', 0) * RAD;
       for (let it = 0; it < 6; it++) {
         const dd = sub(wrist, sh), max = (UA + FA) * 0.998;
         at = len(dd) > max ? add(sh, unit(dd), max) : wrist;
@@ -258,10 +267,18 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
             const a = val(type, kk) * RAD, b = cross(fd, flex);
             th = add(mul(flex, Math.cos(a)), b, sg * Math.sin(a));
           }
-          if (Q.thumb) th = val3(Q.thumb, kk, sg);
+          if (along) th = along;
+          else if (Q.thumb) th = val3(Q.thumb, kk, sg);
+          else if (pulley && (type === 'par' || Q.slope)) {                          // the handle turns with the cable
+            const u = unit(perp(sub(pulley, g), X)), a = v('slope', 0) * RAD;
+            th = type === 'par' ? mul(cross(X, u), -1) : add(mul(th, Math.cos(a)), u, Math.sin(a));
+          }
+          else if (pulley && D.handle === 'single' && (!D.one || D.one == i)) { const t = perp(th, unit(sub(pulley, g))); if (len(t) > 0.2) th = t; }      // hangs straight on its cable
+          else if (pulley && D.handle === 'rope' && D.knob && Q.h !== 'pro') th = add(unit(th), unit(sub(pulley, g)), -D.knob * v('give', 0.6));      // the rope lies slanting in the hand, the way the cable pulls it
           th = unit(th);
           y = perp(fd, th);
           y = unit(len(y) < 0.3 ? add(y, perp(fr, th), 0.5) : y);
+          if (bent) y = rot(turn(unit(cross(rot(frameRot(r0.th, r0.y, th, y), r0.n), y)), bent), y);      // + bent back, - curled in
           Rh = frameRot(r0.th, r0.y, th, y);
           n = rot(Rh, r0.n);
           wrist = add(add(g, y, -PALM), n, -GRIP);
@@ -278,14 +295,14 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
       set(N_BONES + PAIRS.indexOf('lowerarm_' + s), frameRot(r0.f, r0.th, fd, hand[i].th), el);
       set('hand_' + s, Rh, at);
       joints['S' + i] = sh; joints['E' + i] = el; joints['W' + i] = at;
-      // fingers: closed around a handle (1), relaxed, or flat on the floor
-      const curl = Q.curl ?? (flat ? 0.02 : d.props.some(p => Object.values(p.refs).some(j => j && j[0] === 'W')) || rack || D.hang ? 1 : 0.35);
+      const closed = holds && grasp(rad), dir = v => add(add(mul(y, v[0]), hand[i].th, v[1]), n, v[2]), apart = unit(cross(y, hand[i].th));
       const fold = unit(cross(y, n)), acrossPalm = unit(cross(hand[i].th, n)), tipIn = unit(cross(y, mul(hand[i].th, -1)));
       for (const f of [...FINGERS, 'thumb']) {
         let R = Rh;
         for (const j of [1, 2, 3]) {
           const b = `${f}_0${j}_${s}`, p = head(b, j === 1 ? 'hand_' + s : `${f}_0${j - 1}_${s}`);
-          if (f !== 'thumb') R = mm(turn(fold, [0, 50, 78, 45][j] * curl * RAD), R);
+          if (closed) R = f === 'thumb' ? mm(swingRot(dir(REST_THUMB[j - 1]), dir(closed.thumb[j - 1])), Rh) : mm(turn(fold, closed[f].slice(1, j + 1).reduce((a, b) => a + b)), mm(turn(apart, closed[f][0]), Rh));
+          else if (f !== 'thumb') R = mm(turn(fold, [0, 50, 78, 45][j] * curl * RAD), R);
           else R = mm(turn(j === 1 ? acrossPalm : tipIn, [0, 48, 30, 38][j] * curl * RAD), R);       // the thumb closes over the fingers
           set(b, R, p);
         }
@@ -402,7 +419,7 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
     build(); solveLegs(); solveArms();
   }
   // hands, forearms and what they hold stay outside the body
-  const pushes = !D.fix && !D.bar, away = D.away || (joined && !side ? [0, -1, 0] : null);
+  const pushes = !D.fix && !D.bar, stick = !D.one && (RIGID.has(D.handle) || D.handle === 'rope' || D.clear), away = D.away || ((joined && !side) || stick ? [0, -1, 0] : null);
   const table = pushes && raw !== 'push' ? shiftTable(ex) : null;
   if (table) {
     const x = clamp(kk, 0, 1) * (table.length - 1), i0 = Math.min(table.length - 2, Math.floor(x));
@@ -421,6 +438,7 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
       const E = joints['E' + i], W = joints['W' + i], list = [[mixv(E, W, 0.35), 0.046, 0.75], [mixv(E, W, 0.7), 0.04, 0.9], [W, 0.032, 1], [add(W, hand[i].y, 0.06), 0.03, 1], [add(add(W, hand[i].y, 0.085), hand[i].n, 0.03), 0.034, 1]];
       if (kinds.has('db') && !D.goblet) for (const g of [-0.11, 0.11]) list.push([add(G[i], hand[i].th, g), 0.052, 1]);
       if (D.goblet && i === '1') { const c = mul(add(G[1], G[2]), 0.5); for (const z of [-0.1, 0, 0.1]) list.push([[0, c[1], c[2] + D.goblet + z], z ? 0.082 : 0.03, 1]); }
+      if (stick && i === '1') { const c = mul(add(G[1], G[2]), 0.5), w = Math.abs(G[1][0] - c[0]), u = pulleys[1] ? unit(sub(pulleys[1], c)) : X; for (const x of D.handle === 'rope' ? [0] : [0, 0.4, 0.8]) for (const s of [-1, 1]) list.push([add(D.handle === 'rope' ? add(c, u, Math.sqrt(Math.max(0.0049, 0.055 - w * w))) : c, X, s * x * w), 0.024, 1]); }      // the bar between the hands
       if (kinds.has('kb') && i === '1') list.push([add(mul(add(G[1], G[2]), 0.5), hand[1].y, 0.14), 0.095, 1]);
       for (const [p, R, f] of list) { let o = pushOff(p, R, balls, /torso|thigh|calf|head/); if (joined && !away) { const l = Math.hypot(o[1], o[2]), t = len(o); o = t < 1e-6 ? o : l > t * 0.25 ? mul([0, o[1], o[2]], Math.min(2.2, t * t / (l * l))) : [0, -t, 0]; } if (len(o) / f > len(need[i])) need[i] = mul(o, 1 / f); }
     }
@@ -519,6 +537,7 @@ function fitProps(ex, sc) {
 export const MATERIALS = {
   metal: { c: [0.42, 0.45, 0.5], rough: 0.32, metal: 0.75 }, dark: { c: [0.035, 0.04, 0.05], rough: 0.55, metal: 0 },
   frame: { c: [0.09, 0.1, 0.12], rough: 0.4, metal: 0.5 }, plate: { c: [0.06, 0.065, 0.075], rough: 0.45, metal: 0.2 },
+  steel: { c: [0.62, 0.64, 0.67], rough: 0.24, metal: 0.85 }, knurl: { c: [0.4, 0.42, 0.45], rough: 0.5, metal: 0.8 }, rubber: { c: [0.028, 0.03, 0.036], rough: 0.62, metal: 0 }, rope: { c: [0.1, 0.105, 0.12], rough: 0.85, metal: 0 }, rope2: { c: [0.05, 0.053, 0.062], rough: 0.85, metal: 0 },
   cable: { c: [0.6, 0.62, 0.66], rough: 0.3, metal: 0.8 }, band: { c: [0.15, 0.7, 0.45], rough: 0.5, metal: 0 }, strap: { c: [0.3, 0.32, 0.36], rough: 0.7, metal: 0 }, pad: { c: [0.035, 0.04, 0.05], rough: 0.5, metal: 0 }, belt: { c: [0.012, 0.013, 0.016], rough: 0.9, metal: 0 }, screen: { c: [0.05, 0.28, 0.42], rough: 0.2, metal: 0 }, weight: { c: [0.075, 0.08, 0.095], rough: 0.5, metal: 0.3 }, print: { c: [0.13, 0.145, 0.175], rough: 0.9, metal: 0 }, arrow: { c: [0.62, 0.05, 0.05], rough: 0.8, metal: 0 }, mat: { c: [0.05, 0.06, 0.08], rough: 0.8, metal: 0 },
 };
 function buildProps(sc) {
@@ -527,6 +546,7 @@ function buildProps(sc) {
   const box = (c, size, m, b = 0.012, Rm = ID) => { const o = { k: 'box', c, size, R: Rm, m, b, src, rides }; out.push(o); return o; };
   const cyl = (a, b, r, m, v = 28) => out.push({ k: 'cyl', a, b, r, m, v });
   const ball = (c, r, m) => out.push({ k: 'ball', c, r, m });
+  const held = HANDLE[D.handle];
   const mid = mul(add(G[1], G[2]), 0.5), hands = side ? [0, mid[1], mid[2]] : mid;
   // 3D point of a prop coordinate; follows the 3D body where the drawing attached it to a joint
   const at = (pr, key) => {
@@ -580,9 +600,9 @@ function buildProps(sc) {
     } else if (k === 'circ') {
       const j = pr.refs.at, r = (pr.r || 6) * S;
       if (D.hang) cyl([-0.62, hands[1], hands[2]], [0.62, hands[1], hands[2]], 0.016, 'metal');
+      else if (j && j[0] === 'W' && held) continue;
       else if (j && j[0] === 'W' && (pr.r || 6) < 5) {
-        if (D.rope) for (const i of [1, 2]) { const e = add(G[i], hand[i].th, -0.07); cyl(add(G[i], hand[i].th, 0.07), e, 0.013, 'cable', 12); ball(e, 0.022, 'dark'); }
-        else cyl(add(hands, X, -(D.barhalf ?? 0.25)), add(hands, X, D.barhalf ?? 0.25), 0.015, 'metal');
+        cyl(add(hands, X, -(D.barhalf ?? 0.25)), add(hands, X, D.barhalf ?? 0.25), 0.015, 'metal');
       } else {
         const c = at(pr, 'at'), h = D.roller ?? 0.2;
         if (side) { c[0] = 0; cyl(add(c, X, -h), add(c, X, h), r, 'dark'); } else cyl(add(c, Y, -0.1), add(c, Y, 0.1), r, 'dark');
@@ -608,6 +628,7 @@ function buildProps(sc) {
       for (const g of [-1, 1]) cyl(add(hands, X, g * 0.055), add(add(hands, X, g * 0.045), dn, 0.07), 0.014, 'plate');
       ball(add(hands, dn, 0.14), 0.095, 'plate');
     } else if (k === 'handle') {
+      if (held) continue;
       if (D.barhalf) cyl(add(hands, X, -D.barhalf), add(hands, X, D.barhalf), 0.015, 'metal');
       else for (const i of D.one ? [D.one] : side ? [1, 2] : [pr.refs.at?.[1] || 1]) cyl(add(G[i], hand[i].th, -0.065), add(G[i], hand[i].th, 0.065), 0.016, 'dark');
       if (D.levers) for (const i of [1, 2]) cyl(G[i], val3(D.levers, sc.k, i === 2 ? 1 : -1), 0.018, 'frame');     // arms of a machine
@@ -617,9 +638,10 @@ function buildProps(sc) {
     } else if (k === 'cable') {
       const a = map(pr.from), j = pr.refs.to || '';
       if (!side) a[1] = 0.1;
-      const ends = j[0] !== 'W' ? [at(pr, 'to')] : !side ? [G[j[1]]] : D.two ? [G[1], G[2]] : [D.one ? G[D.one] : hands];
+      const ends = j[0] !== 'W' ? [at(pr, 'to')] : !side ? [G[j[1]]] : [D.one ? G[D.one] : hands];
       if (side && j[0] !== 'W') a[0] = ends[0][0];
-      for (const e of ends) cyl(a, e, 0.004, 'cable', 8);
+      if (held && j[0] === 'W') { const i = +j[1]; held({ ...tools, p: a, pulley: () => a, hands: [D.one || i], shared: D.shared, knob: D.knob, only: D.handle === 'rope' && D.one, reach: D.reach }); }
+      else for (const e of ends) cyl(a, e, 0.004, 'cable', 8);
       cyl(add(a, side ? X : Y, -0.025), add(a, side ? X : Y, 0.025), 0.04, 'frame');
     } else if (k === 'band') {
       const pt = key => (pr.refs[key]?.[0] === 'W' ? G[pr.refs[key][1]] : at(pr, key)), a = pt('a'), b = pt('b');
@@ -677,7 +699,7 @@ export function focusPoints(sc, hl = []) {
   const ps = hl.filter(p => part[p]).map(p => part[p]());
   return {
     target: { c: ps.length ? m(...ps) : mid(0.5), h: 0.8 },
-    grip: { c: m(sc.grips[1], sc.grips[2]), h: Math.max(0.5, len(sub(sc.grips[1], sc.grips[2])) * 0.85 + 0.25) },
+    grip: { c: m(sc.grips[1], sc.grips[2]), h: Math.max(0.42, len(sub(sc.grips[1], sc.grips[2])) * 0.85 + 0.22) },
     feet: { c: m(J.A1, J.A2, J.A1, J.A2, J.K1, J.K2), h: Math.max(0.75, len(sub(J.A1, J.A2)) * 0.85 + 0.45) },
   };
 }
@@ -709,4 +731,9 @@ export function skinRows(mats, out = new Float32Array(N_MATS * 12)) {
     out.set([...ax, j < 2 ? w * 0.8 : w, ...p, 0, 0, 0, 0, 0], (N_BONES + j) * 12);       // the shoulder takes a part of the arm's twist
   });
   return out;
+}
+// The camera for a close-up of the hands. view: [moment, turn, height angle, visible height, hand (none = both)]
+export function gripCam(ex, [k, yaw, pitch, h, i]) {
+  const G = pose3D(ex, k).grips;
+  return { c: i ? G[i] : mul(add(G[1], G[2]), 0.5), h, yaw, pitch };
 }

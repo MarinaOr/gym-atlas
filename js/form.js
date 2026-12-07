@@ -11,7 +11,7 @@
 //         h: height of the view in metres, move: shifts it [right, up], point: which point of the line the arrow belongs to,
 //         wide: a wide picture, for lying exercises, own: the equipment moves with the mistake, keep: shows the near rail too,
 //         setup: the option it belongs to (data.js),
-//         clear: leaves out the foot plate, way: direction of the arrow [right, up], false = no arrow, far: its distance from the line
+//         clear: leaves out the foot plate, open: leaves out the machine in front of the body, way: direction of the arrow [right, up], false = no arrow, far: its distance from the line
 import { EX, withFocus } from './data.js';
 
 const ROUND = { sp: 24, h: 16 }, ARCH = { sp: -20, h: -8 };
@@ -83,11 +83,13 @@ export const FORM = {
   'assisted-pull-up': [['s', { shr: 9, h: 14 }, 'Shoulders active, away from the ears', 'Hanging loose, shoulders at the ears', 'shrug', { yaw: 180, pitch: 4 }]],
   'scapular-pull-up': [['e', { P: [114, 54] }, 'Arms stay straight, only the shoulder blades move', 'Bending the elbows', 'arms', { yaw: 180, pitch: 4 }]],
   'dead-hang': [['s', { A1: [142, 126], A2: [140, 128], t: -102 }, 'Body still and long', 'Swinging the legs', 'hang', SIDE]],
-  'lat-pulldown': [['e', { t: -134, sp: -6 }, 'Upper body almost upright', 'Leaning far back, turning it into a row', 'torso', SIDE]],
+  'lat-pulldown': [['e', { t: -134, sp: -6 }, 'Upper body almost upright', 'Leaning far back, turning it into a row', 'torso', SIDE],
+    ['s', {}, 'Hands a little wider than the shoulders', 'Hands at the ends of the bar: a much shorter way down', 'arms', { yaw: 0, pitch: 4, d: { g: 0.6 }, h: 1.2, wide: true, open: true, move: [0, -0.02], way: false }]],
   'bb-row': [['s', { sp: 24, h: 14 }, 'Back flat from hips to head', 'Rounded back', 'spine', SIDE]],
   'tbar-row': [['s', { sp: 24, h: 14 }, 'Back flat from hips to head', 'Rounding the back at the bottom', 'spine', SIDE]],
   'db-row': [['e', { sp: 24, h: 14 }, 'Back flat from hips to head', 'Rounding the back', 'spine', SIDE]],
-  'seated-cable-row': [['e', { t: -124, sp: -6 }, 'Upper body upright and still', 'Leaning far back to swing the weight', 'torso', SIDE]],
+  'seated-cable-row': [['e', { t: -124, sp: -6 }, 'Upper body upright and still', 'Leaning far back to swing the weight', 'torso', SIDE],
+    ['e', {}, 'Wrists straight, the elbows pull', 'Wrists curled in: the forearms get tired before the back', 'wrist', { yaw: 60, pitch: 62, d: { wrist: -50 }, h: 0.6, way: false }]],
   'machine-row': [['e', { t: -108, P: [88, 114] }, 'Chest stays on the pad', 'Lifting the chest off the pad to heave the weight', 'torso', SIDE]],
   'face-pull': [['e', { t: -114 }, 'Body upright, only the arms move', 'Leaning back and pulling with your body weight', 'torso', SIDE]],
   'back-extension': [['e', { sp: -20, h: -18 }, 'Stop in a straight line', 'Over-arching past a straight line', 'spine', SIDE]],
@@ -105,10 +107,15 @@ export const FORM = {
   'front-raise': [['e', { t: -106, sp: -8 }, 'Body upright and still', 'Leaning back to swing the weights up', 'torso', SIDE]],
   'upright-row': [['e', { W1: [112, 34], W2: [118, 34] }, 'Elbows stop at shoulder height', 'Elbows high above the shoulders', 'arms', { ...FRONT, d: { pole: [1, 0, 1.5] } }]],
   'bb-curl': [['e', { t: -106, sp: -7, h: -6 }, 'Body upright and still', 'Leaning back to swing the weight', 'torso', SIDE]],
-  'cable-curl': [['e', { t: -106, sp: -7 }, 'Body upright and still', 'Leaning back to swing the weight', 'torso', SIDE]],
+  'cable-curl': [['e', { t: -106, sp: -7 }, 'Body upright and still', 'Leaning back to swing the weight', 'torso', SIDE],
+    ['e', {}, 'Wrist in line with the forearm', 'Wrist bent back under the bar', 'wrist', { yaw: 90, pitch: 6, d: { wrist: 55 }, h: 0.6, way: false }],
+    ['e', {}, 'Wrist straight, knuckles lead', 'Wrist dropping under the weight', 'wrist', { yaw: 90, pitch: 6, setup: 'over', d: { wrist: -55 }, h: 0.6, way: false }]],
   'hammer-curl': [['e', { t: -106, sp: -7 }, 'Body upright and still', 'Leaning back to swing the dumbbells', 'torso', SIDE]],
   'preacher-curl': [['e', { t: -102, W1: ['S', 18, 6] }, 'Upper arms stay on the pad', 'Leaning back so the arms lift off the pad', 'arm1', SIDE]],
-  'triceps-pushdown': [['e', { t: -58, sp: 8, h: 8 }, 'Upper body still, elbows at your sides', 'Leaning your body weight onto the bar', 'torso', SIDE]],
+  'triceps-pushdown': [['e', { t: -58, sp: 8, h: 8 }, 'Upper body still, elbows at your sides', 'Leaning your body weight onto the bar', 'torso', SIDE],
+    ['s', {}, 'Wrist straight, push with the heel of your hand', 'Wrist bent back, the bar hangs on the fingers', 'wrist', { yaw: 90, pitch: 6, d: { wrist: 55 }, h: 0.6, way: false }],
+    ['e', {}, 'Ends pulled apart, arms straight next to the thighs', 'Ends stay together: the last part is missing', 'arms', { yaw: 0, pitch: 6, setup: 'rope', d: { g: 0.05 }, h: 0.95, open: true, way: false }],
+    ['s', {}, 'Wrist held straight', 'Wrist giving way under the bar', 'wrist', { yaw: 90, pitch: 6, setup: 'under', d: { wrist: 55 }, h: 0.6, way: false }]],
   'overhead-extension': [['e', { sp: -20, h: -10 }, 'Ribs down, back straight', 'Arching the lower back', 'spine', SIDE]],
   'cable-overhead-extension': [['e', { sp: -20, h: -10 }, 'Ribs down, back straight', 'Arching the lower back', 'spine', SIDE]],
   'skull-crusher': [['e', { W1: ['S', 22, -26] }, 'Upper arms stay still, only the elbows bend', 'Upper arms moving, turning it into a press', 'arm1', { ...WIDE, h: 0.95, move: [0.15, -0.05] }]],

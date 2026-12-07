@@ -45,6 +45,8 @@ const TABLE = {
 const KIND = {};
 for (const [family, t] of Object.entries(TABLE)) for (const pace of ['fast', 'mid', 'slow']) for (const id of (t[pace] || '').split(' ').filter(Boolean)) KIND[id] = { family, area: t.area, pace };
 const idOf = ex => ex.baseId || ex.id;
+// With another grip the same person uses more or less weight (data.js, load of the option): the rope is less stable than a bar, one arm has half of it
+const gripLoad = (ex, focus) => EX[idOf(ex)]?.focus?.options.find(o => o.id === focus)?.load || 1;
 export const kindOfLift = ex => KIND[idOf(ex)] || { family: idOf(ex), area: 'core', pace: 'slow' };
 export const PACE = {
   fast: { name: 'Goes up quickly', text: 'A big lift that uses a lot of muscle, so one step is a small change. The weight goes up as soon as you have a few reps to spare.' },
@@ -96,7 +98,7 @@ function fromSimilar(ex, ref) {
     const x = sessionsOf(EX[id], ref)[0];
     if (!x || days(x.date, ref) > 182 || !x.reps1 || isTimed(x.reps)) continue;
     const exp = profileWeight(EX[id], x.reps1, myLevel(EX[id]));
-    found.push({ id, date: x.date, f: x.top * (1 - lossSince(EX[id], x.date, ref)) / Math.max(exp, EX[id].rec.min || 0) });
+    found.push({ id, date: x.date, f: x.top / gripLoad(EX[id], x.focus) * (1 - lossSince(EX[id], x.date, ref)) / Math.max(exp, EX[id].rec.min || 0) });
   }
   if (!found.length) return null;
   found.sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -105,11 +107,11 @@ function fromSimilar(ex, ref) {
   return { f: Math.min(1.6, Math.max(0.6, 1 + 0.6 * (avg - 1))), ids: use.map(x => x.id) };
 }
 // { kg, ids } - ids are the similar exercises from the log that were used
-export function startWeight(ex, { reps, level = myLevel(ex), before } = {}) {
+export function startWeight(ex, { reps, level = myLevel(ex), before, focus } = {}) {
   if (!ex.rec?.std) return null;
   const ref = refDay(before), lo = isTimed(reps) ? null : parseReps(reps || ex.reps)[0];
   const sim = fromSimilar(ex, ref);
-  const kg = profileWeight(ex, lo, level) * (sim?.f || 1);
+  const kg = profileWeight(ex, lo, level) * (sim?.f || 1) * gripLoad(ex, focus);
   return { kg: roundTo(ex, Math.max(kg, ex.rec.min || 0)), ids: sim?.ids || [] };
 }
 export const bandRec = (ex, level = myLevel(ex)) => ['Light band', 'Medium band', 'Heavy band'][LV[level] ?? 0];
@@ -227,11 +229,18 @@ export function suggest(ex, { before, focus, reps, level = myLevel(ex) } = {}) {
 function fromLog(ex, { before, focus, reps, level }) {
   const ref = refDay(before), S = sessionsOf(ex, before, ex.focus ? focus : undefined).filter(x => x.top > 0), x = S[0];
   if (!ex.rec.std) return { kg: null, last: null, why: '' };
-  if (!x) { const s = startWeight(ex, { reps, level, before }); return { kg: s.kg, last: null, fill: s.kg, ids: s.ids, why: 'starting estimate' }; }
+  if (!x) { const s = startWeight(ex, { reps, level, before, focus }); return { kg: s.kg, last: null, fill: s.kg, ids: s.ids, why: 'starting estimate' }; }
   const top = x.top, P = plan(ex, top, reps || x.reps), { lo, hi, timed } = P, min = ex.rec.min || 0;
   const res = o => ({ kg: top, last: top, fill: o.kg ?? top, date: x.date, up: false, down: false, plan: P, ...o });
   const up = (kg, why) => (off >= 14 ? res({ why: `${span(off)} since last time, so repeat this weight first` }) : res({ kg, up: true, fill: top, why }));
   const off = days(x.date, ref);
+
+  // Never done with this grip: the weight of the other one, adjusted
+  const ratio = x.other ? gripLoad(ex, focus) / gripLoad(ex, x.focus) : 1;
+  if (ratio !== 1) {
+    const kg = Math.max(min, roundTo(ex, top * ratio * (1 - lossSince(ex, x.date, ref))));
+    return res({ kg, moved: true, why: kg === top ? 'another grip than last time, so see how it feels' : `with this grip most people use ${ratio < 1 ? 'less' : 'more'} weight than with the one from last time` });
+  }
 
   // 1. After a break: lighter, and in the boxes right away
   const loss = lossSince(ex, x.date, ref);

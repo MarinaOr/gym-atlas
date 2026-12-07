@@ -1081,11 +1081,11 @@ export const EXERCISES = [
     fig: {
       vb: [0, -20, 240, 200],
       s: { P: [96, 118], t: -100, A1: [140, 158], A2: [136, 158], W1: [110, 22] },
-      e: { t: -106, W1: ['S', 12, -6] },
+      e: { t: -106, W1: ['S', 15, -5] },
       props: [
         { k: 'rect', x: 70, y: 125, w: 46, h: 9 }, { k: 'line', a: [92, 134], b: [92, 164], w: 5 },
         { k: 'pad', a: [122, 103], b: [140, 103], w: 8, z: 'f' },
-        { k: 'cable', from: [112, -5], to: 'W1' }, { k: 'circ', at: 'W1', r: 3.5, c: 'dbk', z: 'f' },
+        { k: 'cable', from: [112, -13], to: 'W1' }, { k: 'circ', at: 'W1', r: 3.5, c: 'dbk', z: 'f' },
       ],
     },
   },
@@ -2468,17 +2468,6 @@ const FOCUS = {
         s: { P: [110, 62], t: -92, A1: [104, 128], A2: [106, 128] }, e: { P: [108, 98], t: -90, A1: [100, 150], A2: [102, 150] } },
     ],
   },
-  'seated-cable-row': {
-    base: 'Balanced', baseCues: ['Pull the handle to your belly button.', 'Elbows travel back at about 45° from your body.'],
-    options: [
-      { id: 'lats', label: 'Lats (elbows tucked)', pri: ['lats'], sec: ['traps_mid', 'biceps'],
-        cues: ['Use a close or neutral grip.', 'Pull toward your lower belly, elbows close to your sides.', 'Think about driving your elbows down toward your back pockets.'],
-        e: { t: -98, W1: ['P', 8, 15, 'l'] } },
-      { id: 'upper', label: 'Upper back (elbows high)', pri: ['traps_mid', 'delt_rear'], sec: ['lats', 'biceps'],
-        cues: ['Use a wide grip (long bar).', 'Pull to your lower chest with elbows flared out near shoulder height.', 'Squeeze your shoulder blades together and pause.'],
-        e: { t: -92, W1: ['P', 32, 16, 'l'] } },
-    ],
-  },
 };
 // ---------- cable glute variations: main glute (kickback, pull-through) and side glute (hip abduction) ----------
 // work: how hard each area works, 1 to 3. fx: what the variation does to the body.
@@ -2596,6 +2585,146 @@ FOCUS['cable-side-crunch'] = {
 // ---------- what the focus options do to the body ----------
 // Per exercise: the areas that are compared, then [work (1 to 3), effect] for the base ('') and each option, and what it is based on.
 const LEGS = { quads: 'Quads', main: 'Main glute', hams: 'Hamstrings', side: 'Side glute' };
+// ---------- cable grips: the same exercise with another handle ----------
+// load: how much of the weight of the first grip is realistic to start with. How to hold each one: js/grips.js
+FOCUS['lat-pulldown'] = {
+  word: 'Grip', base: 'Wide overhand', first: { short: 'Wide, palms forward' },
+  baseCues: ['Long lat bar, hands on the sloping ends, a bit wider than your shoulders.', 'Palms face forward, thumbs point to each other.', 'Elbows go down and out to the sides. The bar comes to your upper chest.'],
+  baseWork: { lats: 3, mid: 2, rear: 2, arms: 2 }, baseFx: 'The elbows travel out to the sides, so the lats and the back of the shoulders pull the upper arms down. The palms face forward, where the biceps is weaker, so the back has to do more of the work.',
+  areas: { lats: 'Lats', mid: 'Mid back', rear: 'Rear shoulder', arms: 'Biceps' },
+  note: `The bars are an estimate. For the lats the handle matters less than people say: palms forward gave a little more than palms toward you, and the width made no difference (${link(20543740, 'Lusk et al. 2010')}); grips from one to two times shoulder width were about the same (${link(24662157, 'Andersen et al. 2014')}). A V-handle worked the lats as much as a bar in front, with more biceps and less rear shoulder (${link(19855327, 'Sperandei et al. 2009')}). Pulling behind the neck had no benefit. So take the handle that feels good for your shoulders and lets you reach a full stretch, or change it every few weeks.`,
+  options: [
+    { id: 'neutral', label: 'Parallel grip, shoulder width', short: 'Palms facing, medium', pri: ['lats'], sec: ['traps_mid', 'biceps', 'delt_rear', 'brachialis'], work: { lats: 3, mid: 2, rear: 2, arms: 2 }, load: 1,
+      fx: 'Palms facing each other is the most relaxed position for shoulders, elbows and wrists. You usually get a long stretch at the top and a strong pull.',
+      cues: ['Bar with two parallel grips, about as wide as your shoulders.', 'Palms face each other, thumbs point toward your face.', 'Elbows go down and slightly forward, next to your ribs.'],
+      steps: ['Hook on the parallel bar, stand up to take a grip in each hand, then sit down with your thighs under the pads.', 'Arms long, chest up, lean back only a little.', 'Pull your elbows down next to your ribs until the grips are in front of your upper chest.', 'Let the bar rise slowly until your arms are straight again.'] },
+    { id: 'close', label: 'Close V-handle', short: 'Close V-handle', pri: ['lats'], sec: ['biceps', 'brachialis', 'traps_mid'], work: { lats: 3, mid: 2, rear: 1, arms: 3 }, load: 1,
+      fx: 'The elbows stay in front of the body and bend far, so the biceps helps more and the back of the shoulders less. The lats work about as much as with the wide bar.',
+      cues: ['V-handle: two short grips next to each other.', 'Palms face each other, knuckles point to the ceiling.', 'Lean back a little more so the handle passes your face, and pull it to the top of your chest.'],
+      steps: ['Hook on the V-handle, take it with both hands and sit down with your thighs under the pads.', 'Arms long, lean back a little and lift your chest to meet the handle.', 'Pull your elbows down in front of you and then past your ribs, until the handle almost touches your upper chest.', 'Let it rise slowly until you feel the stretch at the sides of your back.'],
+      e: { t: -112, W1: ['S', 17, 2] } },
+    { id: 'under', label: 'Underhand, shoulder width', short: 'Palms toward you', pri: ['lats'], sec: ['biceps', 'traps_mid', 'delt_rear'], work: { lats: 3, mid: 2, rear: 1, arms: 3 }, load: 1,
+      fx: 'With the palms toward you the biceps is in its strongest position, and the elbows travel down in front of the body. Many people can use a bit more weight. The lats worked slightly less than with palms forward in one study.',
+      cues: ['Straight bar, hands shoulder width apart.', 'Palms face you, thumbs point outwards.', 'Elbows stay close and point down. Stop if your wrists hurt and take the parallel grip.'],
+      steps: ['Take the bar with palms toward you, hands as wide as your shoulders, and sit down with your thighs under the pads.', 'Arms long, chest up, lean back only a little.', 'Pull your elbows straight down to your sides until the bar is at your upper chest.', 'Let the bar rise slowly. Don\'t let it pull your shoulders up to your ears with a jerk.'],
+      e: { t: -108, W1: ['S', 15, 0] } },
+  ],
+};
+FOCUS['seated-cable-row'] = {
+  word: 'Grip', base: 'Close V-handle', first: { short: 'Close V-handle' },
+  baseCues: ['V-handle: two short grips next to each other.', 'Palms face each other, thumbs on top.', 'Pull to your belly button, elbows close past your ribs.'],
+  baseWork: { lats: 3, mid: 2, rear: 1, arms: 2 }, baseFx: 'With the hands close together the elbows brush past your ribs. The lats do most of the pulling and the muscles between the shoulder blades finish it.',
+  areas: { lats: 'Lats', mid: 'Mid back', rear: 'Shoulders', arms: 'Biceps' },
+  note: `The bars are an estimate based on close against wide, the only part that was measured. In a row the grip does matter: a narrow grip gave more lats, a wide grip more of the whole trapezius and the side of the shoulder (${link(43081124, 'Padovan et al. 2026')}, 14 trained men), and a review also found more lats with a narrower grip in the seated row (${link(42647355, 'Di Fonza et al. 2026')}). The other muscles still work in each of them.`,
+  options: [
+    { id: 'lats', label: 'Underhand bar, elbows tucked (lats)', short: 'Palms up, lats', pri: ['lats'], sec: ['biceps', 'traps_mid', 'delt_rear'], work: { lats: 3, mid: 1, rear: 1, arms: 3 }, load: 0.95,
+      fx: 'Palms up keeps the elbows tight to the body and puts the biceps in its strongest position. Pulled low, it is mostly lats and biceps.',
+      cues: ['Straight bar, hands shoulder width apart, palms up.', 'Pull to your lower belly, elbows close to your sides.', 'Think about driving your elbows toward your back pockets. Wrists stay straight.'],
+      steps: ['Take the bar with palms up, hands as wide as your shoulders, feet on the plate and knees a little bent.', 'Sit tall with long arms and let your shoulders reach forward.', 'Pull the bar low to your belly, elbows brushing your sides.', 'Pause, then let your arms get long again slowly.'],
+      e: { t: -98, W1: ['P', 14, 17, 'l'] } },
+    { id: 'neutral', label: 'Parallel grip, shoulder width', short: 'Palms facing, medium', pri: ['traps_mid', 'lats'], sec: ['biceps', 'delt_rear', 'brachialis'], work: { lats: 2, mid: 2, rear: 2, arms: 2 }, load: 1,
+      fx: 'In between close and wide. The elbows travel back at about 45°, so lats, mid back and rear shoulder share the work. Easy on wrists and shoulders.',
+      cues: ['Bar with two parallel grips, about as wide as your shoulders.', 'Palms face each other, thumbs on top.', 'Pull to your upper belly with the elbows a little away from your body.'],
+      e: { t: -96, W1: ['P', 24, 17, 'l'] } },
+    { id: 'upper', label: 'Wide overhand bar (upper back)', short: 'Wide, palms down', pri: ['traps_mid', 'delt_rear'], sec: ['traps_upper', 'lats', 'biceps'], work: { lats: 1, mid: 3, rear: 2, arms: 2 }, load: 0.8,
+      fx: 'With a wide grip and the elbows out, the shoulder blades pull together: more mid back and shoulders, less lats. You need less weight than with the V-handle.',
+      cues: ['Long bar, hands clearly wider than your shoulders, palms down.', 'Pull to your lower chest with the elbows out, a little below shoulder height.', 'Squeeze your shoulder blades together and pause.'],
+      steps: ['Take the long bar wide with palms down, feet on the plate and knees a little bent.', 'Sit tall with long arms and let your shoulder blades spread.', 'Pull the bar to your lower chest, elbows going out and back.', 'Squeeze your shoulder blades together for a moment, then return slowly.'],
+      e: { t: -92, W1: ['P', 32, 18, 'l'] } },
+  ],
+};
+FOCUS['triceps-pushdown'] = {
+  word: 'Grip', base: 'Straight bar', first: { short: 'Straight bar' },
+  baseCues: ['Short straight bar, hands a little narrower than your shoulders, palms down.', 'Push with the heel of your hand. Knuckles and forearm stay in one line.', 'Elbows stay pinned to your sides.'],
+  baseWork: { lat: 3, long: 2, fore: 1, sta: 1 }, baseFx: 'The steady, strong version. The bar doesn\'t move in your hands, so you can use the most weight and think only about straightening the elbows.',
+  areas: { lat: 'Outer triceps', long: 'Long head', fore: 'Forearms', sta: 'Balance work' },
+  note: `The bars are an estimate. We found no study that compares rope, bar, V-bar and reverse grip in the pushdown. What is known: another shape of handle changed the work of the forearms and not that of the triceps (${link(26694502, 'Rendos et al. 2016')}). So choose by comfort of wrists and elbows. What does make a difference for the long head is the arm position: training overhead made it grow more than training with the arms at the sides (${link(35819335, 'Maeo et al. 2023')}), so also do an overhead extension now and then.`,
+  options: [
+    { id: 'vbar', label: 'V-bar', short: 'V-bar', pri: ['triceps_lat'], sec: ['triceps_long'], work: { lat: 3, long: 2, fore: 1, sta: 1 }, load: 1,
+      fx: 'The same exercise for the triceps, but the wrists are turned half way in. That is kinder to wrists and elbows, and most people feel just as strong as with the straight bar.',
+      cues: ['Short bar in the shape of a V upside down, one hand on each side.', 'Thumbs higher than little fingers. The rims at the ends stop your hands from sliding off.', 'Push straight down, elbows at your sides.'] },
+    { id: 'rope', label: 'Rope', short: 'Rope', pri: ['triceps_lat', 'triceps_long'], sec: ['forearms'], work: { lat: 3, long: 2, fore: 2, sta: 2 }, load: 0.8,
+      fx: 'You can spread the ends at the bottom and get your arms completely straight, without a bar hitting your thighs. The rope is less stable, so forearms and grip work more and the weight is lower.',
+      cues: ['Hold the rope just above the knobs, palms facing each other, thumbs up.', 'Little fingers rest on the knobs.', 'In the last part pull the ends apart, next to your thighs. Wrists stay straight.'],
+      steps: ['Hook a rope to the high pulley and hold it just above the knobs, palms facing each other.', 'Take a small step back, elbows at your sides, lean forward very slightly.', 'Push down, and when your arms are almost straight, pull the ends apart to the outside of your thighs.', 'Squeeze, bring the ends together again and let your forearms rise slowly.'],
+      avoid: ['Bending the wrists to move the ends apart. The arms do it.', 'Elbows moving forward and up.', 'Too much weight, so that you can\'t spread the rope.'] },
+    { id: 'under', label: 'Reverse grip (palms up)', short: 'Palms up', pri: ['triceps_lat', 'triceps_long'], sec: ['forearms'], work: { lat: 2, long: 2, fore: 2, sta: 1 }, load: 0.7,
+      fx: 'With palms up you can\'t lean on the bar, so it is strict and light. The wrists have to hold the bar, which makes the forearms work. A nice last exercise, not one for heavy weight.',
+      cues: ['Straight bar, palms up, hands shoulder width apart.', 'Thumbs around the bar, wrists straight. They want to bend back: that\'s the sign to use less weight.', 'Pull the bar down in a curve until your arms are straight.'],
+      steps: ['Take the bar from below with palms up, hands shoulder width apart.', 'Elbows at your sides, wrists straight.', 'Straighten your elbows until the bar is in front of your thighs.', 'Let it come up slowly to just above elbow height.'] },
+    { id: 'single', label: 'One arm, single handle', short: 'One arm', pri: ['triceps_lat'], sec: ['triceps_long'], work: { lat: 3, long: 2, fore: 1, sta: 2 }, load: 0.45,
+      fx: 'Each arm has to do its own work, which shows and evens out a difference between left and right. The weight is a bit less than half.',
+      cues: ['Single handle, palm down, thumb around the grip.', 'The other hand rests on your hip.', 'Do all reps with one arm, then the other. Start with the weaker one.'],
+      steps: ['Hook on a single handle and take it with your palm down, the other hand on your hip.', 'Stand with the working arm in line with the cable, elbow at your side.', 'Push down until the arm is straight, without turning your body.', 'Come up slowly. After all reps, change arms.'] },
+  ],
+};
+FOCUS['cable-curl'] = {
+  word: 'Grip', base: 'Straight bar, palms up', first: { short: 'Straight bar, palms up' },
+  baseCues: ['Short straight bar, palms up, hands shoulder width apart.', 'The bar lies across the base of your fingers, thumbs around it.', 'Knuckles in line with your forearms, elbows at your sides.'],
+  baseWork: { bi: 3, bra: 2, fore: 1 }, baseFx: 'Palms up is the position in which the biceps pulls best. This grip gave the most biceps work in a study on the cable.',
+  areas: { bi: 'Biceps', bra: 'Brachialis', fore: 'Forearms' },
+  note: `Measured on a cable in 10 bodybuilders: palms up gave the most biceps, about 19% more than palms down and 12% more than the rope; with the other two grips the front of the shoulder helped more (${link(36976950, 'Coratella et al. 2023')}). The EZ bar and the straight bar were close together (${link(30013836, 'Marcolin et al. 2018')}), so there comfort decides. The bars for the brachialis, the muscle under the biceps, and for the forearms are an estimate.`,
+  options: [
+    { id: 'ez', label: 'EZ bar', short: 'EZ bar', pri: ['biceps'], sec: ['brachialis', 'forearms'], work: { bi: 3, bra: 2, fore: 1 }, load: 1,
+      fx: 'Nearly the same work for the biceps as the straight bar. The bends turn your hands a little toward each other, which many wrists and elbows like better.',
+      cues: ['Hands on the sloping parts, palms up and turned a little toward each other.', 'Thumb side higher than the little finger side.', 'Elbows at your sides, wrists straight.'] },
+    { id: 'rope', label: 'Rope (hammer grip)', short: 'Rope, palms facing', pri: ['brachialis', 'biceps'], sec: ['forearms', 'delt_front'], work: { bi: 2, bra: 3, fore: 2 }, load: 0.85,
+      fx: 'Palms facing each other is the hammer curl on a cable. The muscle under the biceps and the thumb side of the forearm take over a part of the work.',
+      cues: ['Hold the rope just below the knobs, palms facing each other.', 'The knobs sit on top, against your thumbs and index fingers.', 'Thumbs go up toward your shoulders. Don\'t turn your palms.'],
+      steps: ['Hook a rope to the low pulley and hold it with palms facing each other, the knobs on top of your hands.', 'Stand tall with long arms and your elbows at your sides.', 'Curl up with your thumbs leading until your hands are in front of your shoulders.', 'Lower slowly until your arms are straight.'],
+      s: { W1: ['S', 15, 50] } },
+    { id: 'over', label: 'Overhand (palms down)', short: 'Palms down', pri: ['brachialis', 'forearms'], sec: ['biceps', 'delt_front'], work: { bi: 1, bra: 3, fore: 3 }, load: 0.6,
+      fx: 'With palms down the biceps can pull less, so the forearms and the muscle under the biceps do more. You need clearly less weight.',
+      cues: ['Straight bar, palms down, hands shoulder width apart, thumbs around the bar.', 'Knuckles stay in line with your forearms. Don\'t let the wrists drop.', 'Use a light weight and go slowly.'],
+      steps: ['Take the bar from above with palms down, hands shoulder width apart.', 'Stand tall with long arms, elbows at your sides and wrists straight.', 'Curl the bar up until your forearms are almost upright, back of the hands toward you.', 'Lower slowly, wrists still straight.'] },
+    { id: 'single', label: 'One arm, single handle', short: 'One arm', pri: ['biceps'], sec: ['brachialis', 'forearms'], work: { bi: 3, bra: 2, fore: 1 }, load: 0.45,
+      fx: 'The same as with the bar, one arm at a time. You can put your attention on one biceps and even out a difference between left and right.',
+      cues: ['Single handle, palm up, thumb around the grip.', 'The other hand rests on your hip.', 'Elbow at your side. Do all reps, then change arms.'],
+      steps: ['Hook a single handle to the low pulley and take it with your palm up, the other hand on your hip.', 'Stand with the working arm in line with the cable, arm long.', 'Curl up until your hand is in front of your shoulder, body still.', 'Lower slowly. After all reps, change arms.'] },
+  ],
+};
+FOCUS['straight-arm-pulldown'] = {
+  word: 'Grip', base: 'Straight bar', first: { short: 'Straight bar' },
+  baseCues: ['Straight bar, palms down, hands shoulder width apart.', 'Elbows a little bent and locked in that position.', 'Press the bar down with your palms until it touches your thighs.'],
+  baseWork: { lats: 3, long: 2, rear: 1 }, baseFx: 'Simple and stable. The lats sweep the arms down while the elbows don\'t move, so the biceps can\'t help.',
+  areas: { lats: 'Lats', long: 'Triceps, long head', rear: 'Rear shoulder' },
+  note: 'The bars are an estimate. We found no study that compares the bar with the rope in this exercise. The difference is how far you can go and what feels better.',
+  options: [
+    { id: 'rope', label: 'Rope', short: 'Rope', pri: ['lats'], sec: ['triceps_long', 'delt_rear', 'abs_upper'], work: { lats: 3, long: 2, rear: 2 }, load: 0.85,
+      fx: 'Your thighs don\'t stop a rope, so the hands can go past the front of your legs, next to your hips, and the lats shorten further. With palms facing each other the shoulders are more relaxed.',
+      cues: ['Hold the rope just above the knobs, palms facing each other, thumbs up.', 'Elbows a little bent and locked in that position.', 'At the end pull the rope apart and bring your hands next to your hips.'],
+      steps: ['Hook a rope to the high pulley, hold it just above the knobs, step back and hinge forward slightly.', 'Arms long in front of you at about eye level, palms facing each other.', 'Sweep the rope down by squeezing your lats and pull the ends apart until your hands are next to your hips.', 'Let it rise slowly back to eye level.'],
+      e: { W1: ['S', 1, 53] } },
+  ],
+};
+FOCUS['face-pull'] = {
+  word: 'Grip', base: 'Rope, thumbs back', first: { short: 'Thumbs toward you' },
+  baseCues: ['Hold the rope with your thumbs at the knobs, pointing toward you.', 'Palms face each other.', 'Finish like a double biceps pose: hands beside your ears, elbows high.'],
+  baseWork: { rear: 3, mid: 2, cuff: 3, up: 1 }, baseFx: 'With the thumbs back you can also turn the arms outwards at the end. That adds the small muscles that keep the shoulder stable to the work of the rear shoulder.',
+  areas: { rear: 'Rear shoulder', mid: 'Mid back', cuff: 'Outward rotators', up: 'Upper traps' },
+  note: `The bars are an estimate. We found no study on grips in the face pull. In a similar exercise, the reverse fly, palms facing each other gave more rear shoulder and more outward rotator work than palms down (${link(23302754, 'Schoenfeld et al. 2013')}), so that is the first choice here.`,
+  options: [
+    { id: 'over', label: 'Rope, palms down', short: 'Palms down', pri: ['delt_rear', 'traps_mid'], sec: ['traps_upper', 'biceps'], work: { rear: 2, mid: 3, cuff: 1, up: 2 }, load: 1.1,
+      fx: 'More like a high row. The hands stop in front of the face, the shoulder blades squeeze together, and there is less turning in the shoulder. Good if turning the arms back is uncomfortable.',
+      cues: ['Hold the rope with palms down, thumbs toward the pulley, little fingers at the knobs.', 'Pull toward your nose with the elbows out to the sides at shoulder height.', 'Hands and elbows stay at the same height.'],
+      steps: ['Set the rope at face height and hold it with palms down, little fingers at the knobs.', 'Step back until your arms are straight and the cable is tight.', 'Pull toward your nose, elbows wide, and pull the rope apart.', 'Squeeze your shoulder blades together, then return slowly.'],
+      avoid: ['Elbows dropping below the hands.', 'Leaning back and pulling with your body weight.', 'Shrugging your shoulders up to your ears.'],
+      e: { W1: ['S', 15, -7] } },
+  ],
+};
+FOCUS['cable-overhead-extension'] = {
+  word: 'Grip', base: 'Rope', first: { short: 'Rope' },
+  baseCues: ['Hold the rope just below the knobs, palms facing each other, thumbs at the knobs.', 'Elbows next to your head, pointing forward.', 'Pull the ends apart a little when the arms get straight.'],
+  baseWork: { long: 3, lat: 2, fore: 2 }, baseFx: 'The arms are overhead, so the long head of the triceps works from a deep stretch. The rope lets the hands go behind your head easily, and the wrists can turn as they like.',
+  areas: { long: 'Long head', lat: 'Outer triceps', fore: 'Forearms' },
+  note: `The bars are an estimate; we found no study that compares the handles here. What was measured: 12 weeks of overhead extensions made the long head grow 28.5%, against 19.6% with the arms at the sides (${link(35819335, 'Maeo et al. 2023')}). So overhead matters more than the handle.`,
+  options: [
+    { id: 'bar', label: 'Straight bar', short: 'Straight bar', pri: ['triceps_long'], sec: ['triceps_lat'], work: { long: 3, lat: 2, fore: 1 }, load: 1.1,
+      fx: 'More stable than the rope, so you can use a bit more weight. The wrists can\'t turn. If they or your elbows complain, go back to the rope.',
+      cues: ['Short bar, hands close together, palms facing the ceiling when your arms are out.', 'Bar low in the palm, thumbs around it, wrists straight.', 'Elbows next to your head. They stay there.'],
+      steps: ['Hook a short bar to the pulley, take it overhead with both hands close together and turn away from the machine in a split stance.', 'Lean forward slightly, elbows next to your head, the bar behind it.', 'Straighten your arms forward and up.', 'Bend only at the elbows to return to a deep stretch.'] },
+  ],
+};
 const EFFECTS = {
   'bulgarian-split-squat': { areas: LEGS,
     '': [[2, 2, 1, 2], 'Knee and hip bend about the same, so the quads and the main glute share the work. The side glute keeps you from tipping over.'],
@@ -2649,11 +2778,6 @@ const EFFECTS = {
     '': [[3, 2, 2], 'Leaning forward moves the upper arms away from the body under load, so the lower chest does more. The shoulders stretch further: stop if it pinches.'],
     triceps: [[2, 3, 2], 'Upright, with the elbows close, the elbows do more of the pushing, so the triceps work most.'],
     note: `The bars are an estimate; we found no study that compares leaning forward with staying upright. What was measured: the triceps work hard in every bar dip (${link(36293792, 'McKenzie et al. 2022')}), so the difference is in how much the chest helps.` },
-  'seated-cable-row': { areas: { lats: 'Lats', mid: 'Mid back', rear: 'Shoulders', arms: 'Biceps' },
-    '': [[2, 2, 1, 2], 'Lats and the muscles between the shoulder blades share the work.'],
-    lats: [[3, 1, 1, 2], 'With a narrow grip and the elbows close, the upper arm pulls down and back: more lats.'],
-    upper: [[1, 3, 2, 2], 'With a wide grip and the elbows out, the shoulder blades pull together: more mid back and shoulders, less lats.'],
-    note: `Measured in 14 trained men: a narrow grip gave more lats, a wide grip more of the whole trapezius and the side of the shoulder (${link(43081124, 'Padovan et al. 2026')}). The other muscles still work in both.` },
 };
 for (const [id, { areas, note, ...o }] of Object.entries(EFFECTS)) {
   const f = FOCUS[id], work = v => Object.fromEntries(Object.keys(areas).map((k, i) => [k, v[i]]));

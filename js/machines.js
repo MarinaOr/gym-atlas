@@ -187,7 +187,7 @@ const rowMachine = q => {
   tower(q, { y: -0.78 });
 };
 const latPulldown = q => {
-  const k = kit(q), { both, pipe, seat, cyl, hold } = k, C = -0.58, T = zOf(-5) + 0.06;
+  const k = kit(q), { both, pipe, seat, cyl, hold } = k, C = -0.58, T = zOf(-13) + 0.06;
   seat(0.25, 0.475, 0.26, 0.16); pipe([[0, 0.28, 0.035], [0, 0.28, 0.34]], 0.034); pipe([[0, 0.42, 0.035], [0, -1.05, 0.035]], 0.034);
   pipe([[0, C, 0.035], [0, C, T], [0, yOf(112) + 0.02, T]], 0.034); cyl([-0.02, C, T], [0.02, C, T], 0.06, 'metal'); hold([0, yOf(112), T], [0.06, 0.16, 0.07], 'dark', 0.02).show = 0.05;
   pipe([[0, C, 0.62], [0, -0.03, 0.64]], 0.024); cyl([-0.25, -0.03, 0.64], [0.25, -0.03, 0.64], 0.016, 'metal'); both(s => cyl([s * 0.05, -0.03, 0.64], [s * 0.24, -0.03, 0.64], 0.056, 'pad'));   // holds the thighs down

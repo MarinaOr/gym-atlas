@@ -818,3 +818,31 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .hero.is3d + .cam-row { display: block; }
 .cam-2 { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; }
 .cam-row .note { margin: 8px 0 0; }
+
+/* ---------- how to hold a handle ---------- */
+.hd-name { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.hd-name img, .hd-top img { flex: none; border-radius: 10px; background: var(--card2); object-fit: contain; }
+.hd-name span { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.hd-name b { font-size: 15.5px; }
+.hd-name em, .hd-top em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.hd-pics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 4px; }
+.hd-pics .fig-box { border-radius: 12px; overflow: hidden; }
+.hd-list { margin: 8px 0 10px; display: grid; }
+.hd-list > div { display: grid; grid-template-columns: 66px 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; line-height: 1.4; }
+.hd-list > div:first-child { border-top: 0; }
+.hd-list dt { color: var(--muted); }
+.hd-list dd { margin: 0; }
+.hd-tip { display: flex; gap: 8px; margin: 0 0 8px; font-size: 14px; line-height: 1.4; }
+.hd-tip b { flex: none; display: inline-flex; margin-top: 2px; }
+.hd-tip.ok b { color: var(--ok); }
+.hd-tip.no b { color: var(--bad); }
+.hero { scroll-margin-top: 64px; }
+.sec.hold, .sec:has(> .opts) { scroll-margin-top: 72px; }
+.hold .btn-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.hd-one { padding: 14px 0; border-top: 1px solid var(--line); scroll-margin-top: 8px; }
+.hd-top { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 10px; }
+.hd-top h4 { margin: 0; font-size: 16px; }
+.hd-top p { margin: 5px 0 0; font-size: 14px; line-height: 1.4; }
+.hd-one .alt-links { margin-top: 10px; }
+.hd-one .alt-links a { color: inherit; text-decoration: none; }
+:root:not([data-theme="light"]) .hd-name img, :root:not([data-theme="light"]) .hd-top img { background: #57505a; }

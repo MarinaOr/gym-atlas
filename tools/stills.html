@@ -4,7 +4,7 @@
 <base href="/">
 <style>body { background: #111; color: #ddd; font: 14px system-ui; padding: 20px } canvas { width: 480px; display: block; margin-top: 12px }</style>
 <h1>Still pictures</h1>
-<p>Draws the start (-s) and end (-e) picture of every exercise, and its right/wrong pairs (-1-ok, -1-no …), with the app's own 3D viewer and saves them in img/ex
+<p>Draws the start (-s) and end (-e) picture of every exercise, its right/wrong pairs (-1-ok, -1-no …) and how to hold a cable handle (-g both hands, -h one hand), with the app's own 3D viewer and saves them in img/ex
   (needs <code>node tools/serve.mjs</code>). Then run <code>node tools/list-renders.mjs</code>.</p>
 <p><button id="go">Make all pictures</button> <label>Only these ids: <input id="only" placeholder="bench-press,back-squat"></label> <span id="log"></span></p>
 <canvas id="show" width="960" height="720"></canvas>
@@ -15,6 +15,8 @@
   import { drawForm } from '/tools/marks.js';
   import { hlFor } from '/js/figure.js';
   import { load, still } from '/js/viewer3d.js';
+  import { gripCam } from '/js/body3d.js';
+  import { HOLD, closeProps } from '/js/grips.js';
   const W = 960, H = 720, $ = id => document.getElementById(id);
   async function make(only) {
     await load();
@@ -22,6 +24,7 @@
     const add = ex => { for (const w of ['s', 'e']) jobs.push([ex, w]); };
     for (const e of EXERCISES) { add(e); for (const o of e.focus?.options || []) add(withFocus(e, o.id)); for (const p of e.form || []) for (const w of ['ok', 'no']) jobs.push([e, w, p]); }
     for (const m of MOVES.filter(m => !m.use)) add(m);
+    for (const k of Object.keys(HOLD)) { const [id, fid] = k.split('@'); for (const w of ['g', 'h']) jobs.push([withFocus(EX[id], fid), w]); }      // the hands up close
     const list = jobs.filter(([ex]) => !only || only.includes(ex.id) || only.includes(ex.id.split('@')[0]));
     // drawn at double size and scaled down, for clean edges
     const big = document.createElement('canvas'); big.width = W * 2; big.height = H * 2;
@@ -29,9 +32,10 @@
     let n = 0, bytes = 0;
     const show = $('show');
     for (const [ex, w, pair] of list) {
-      const [x, y] = !pair ? [W, H] : pair.wide ? [900, 522] : [720, 900];
+      const [x, y] = 'gh'.includes(w) ? [640, 480] : !pair ? [W, H] : pair.wide ? [900, 522] : [720, 900];
       show.width = x; show.height = y; big.width = x * 2; big.height = y * 2;
       if (pair) drawForm(show, big, pair, w);
+      else if ('gh'.includes(w)) { const v = HOLD[ex.id][w === 'g' ? 'view' : 'near']; still(big, ex, [], v[0], gripCam(ex, v), undefined, { plain: true, props: closeProps(ex.id) }); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(big, 0, 0, x, y); }
       else { still(big, ex, Object.keys(hlFor(ex, MUSCLES)), { s: 0, e: 1 }[w], {}, [{ s: 0, e: 1 }[w]]); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(big, 0, 0, x, y); }
       const blob = await new Promise(r => $('show').toBlob(r, 'image/webp', 0.82));
       let res;

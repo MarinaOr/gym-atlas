@@ -24,15 +24,11 @@ SHAPE = {
     'forehead/forehead-scale-vert-incr': 0.1,
     'cheek/*-cheek-bones-incr': 0.2, 'cheek/*-cheek-volume-incr': 0.35, 'cheek/*-cheek-inner-incr': 0.15,
     'chin/chin-height-decr': 0.35, 'chin/chin-width-decr': 0.35, 'chin/chin-prominent-decr': 0.1, 'chin/chin-bones-decr': 0.3,
-    'nose/nose-point-width-incr': 0.75, 'nose/nose-scale-horiz-incr': 0.15,
-    'nose/nose-septumangle-incr': 1.0, 'nose/nose-point-down': 0.24, 'nose/nose-nostrils-angle-down': 0.4, 'nose/nose-flaring-incr': 0.2, 'nose/nose-scale-depth-decr': 0.3,      # a level underside, the tip not turned up
-    'mouth/mouth-upperlip-volume-incr': 0.15, 'mouth/mouth-lowerlip-volume-incr': 0.15, 'mouth/mouth-laugh-lines-in': 0.1,
+    'mouth/mouth-laugh-lines-in': 0.1,
     'eyes/*-eye-height2-decr': 0.55, 'eyes/*-eye-scale-incr': 0.25, 'eyebrows/eyebrows-trans-down': 0.3,
     'stomach/stomach-tone-incr': 0.8, 'buttocks/buttocks-volume-incr': 0.3, 'torso/measure-waist-circ-decr': 0.5, 'torso/torso-vshape-decr': 0.15,
 }
 EYE_SIZE, EYE_OUT, EYE_REACH = 1.12, 0.0028, 0.04      # size, distance further out and how far around it the face follows, metres
-SMILE, LIPS, MOUTH_WIDE = 0.008, 0.95, 1.16          # how far the corners go up (metres), height of the lips, width of the mouth
-LIP_UP, LIP_OUT, NOSE_STRAIGHT = 0.0042, 0.0016, 0.95        # closes and fills the lower lip; 1 = the bridge of the nose is a straight line
 JAW = 0.1            # how much narrower the face gets from the cheeks down to the chin
 HAIR = 0.012          # thickness of the hair over the head, metres
 
@@ -83,42 +79,117 @@ for side in ('l', 'r'):
         t = max(0.0, min(1.0, (EYE_REACH - Vector((d.x, d.y * 0.6, d.z * 1.15)).length) / (EYE_REACH - 0.017)))
         t = t * t * (3 - 2 * t)
         v.co = v.co + d * (EYE_SIZE - 1) * t + Vector((EYE_OUT * (1 if c.x > 0 else -1) * t, 0, 0))
-# a closed smile: the mouth wider, the corners up and a little back
-lip = [me.vertices[i].co for i, g in enumerate(groups) if g.get('lips', 0) > 0.5]
-c = sum(lip, Vector()) / len(lip)
-half = max(abs(p.x) for p in lip)
-for v in me.vertices:
-    d = v.co - c
-    if d.y > 0.05: continue
-    t = max(0.0, 1 - (d.x / (half * 2.1)) ** 2 - (d.z / 0.034) ** 2)
-    t = t * t * (3 - 2 * t)
-    u = min(1.0, abs(d.x) / half)
-    v.co.z += t * (SMILE * (u * u - 0.35) - d.z * (1 - LIPS) * max(0.0, 1 - (d.z / 0.02) ** 2))
-    v.co.x += t * d.x * (MOUTH_WIDE - 1)
-    v.co.y += t * 0.0025 * u * u
-    # the lips on one line from the side, the lower one a little fuller
-    k = d.z + 0.0045 - 0.005 * u * u
-    w = max(0.0, 1 - (d.x / (half * 1.25)) ** 2)
-    if k > 0: v.co.z -= w * 0.4 * max(0.0, min(0.009, -0.0035 + 0.004 * u * u - d.y)) * max(0.0, min(1.0, (0.017 - k) / 0.009))      # the upper lip rests on the lower one
-    v.co.y += w * (0.001 * max(0.0, 1 - ((k - 0.007) / 0.011) ** 2) - 0.0022 * max(0.0, 1 - ((k + 0.0045) / 0.0085) ** 2))
-# the lower lip comes up and forward until the lips close: LIP_UP and LIP_OUT metres in the middle, less towards the corners
-for v in me.vertices:
-    x, d = abs(v.co.x), v.co - c
-    if x > 0.028 or d.y > 0.012 or 'body' not in groups[v.index]: continue
-    low = -0.0042 + 0.226 * x - d.z            # how far below the line between the lips
-    if low <= 0: continue
-    side, fall = max(0.0, 1 - (x / 0.019) ** 2), max(0.0, 1 - low / 0.013)
-    v.co.z += LIP_UP * (1 - 20 * x) * min(1.0, (0.028 - x) / 0.004) * fall
-    v.co.y -= LIP_OUT * side * max(0.0, 1 - ((low - 0.004) / 0.0125) ** 2)
-# a straight bridge: the line of the nose from between the eyes to the tip
-mid = sorted((v.co.z, v.co.y) for v in me.vertices if abs(v.co.x) < 0.001 and 0.02 < v.co.z - c.z < 0.1 and v.co.y < c.y + 0.01 and 'body' in groups[v.index])
-y_at = lambda z: np.interp(z, [p[0] for p in mid], [p[1] for p in mid])
-top, end = c.z + 0.0664, min(mid, key=lambda p: p[1])[0] + 0.005
-y0, y1 = y_at(top), y_at(end)
-for v in me.vertices:
-    if end < v.co.z < top and abs(v.co.x) < 0.03 and v.co.y < c.y + 0.03 and 'body' in groups[v.index]:
-        line = y1 + (y0 - y1) * (v.co.z - end) / (top - end)
-        v.co.y += (line - y_at(v.co.z)) * NOSE_STRAIGHT * np.exp(-(v.co.x / 0.0095) ** 2)
+# the lower half of the face in a finer mesh (one Catmull-Clark step), so that the nose and the lips are round
+WARP = 0.003      # how softly the points in between follow, metres
+OLD_N = len(me.vertices)
+eye_at = [sum((me.vertices[i].co for i, g in enumerate(groups) if f'helper-{s}-eye' in g), Vector()) / sum(f'helper-{s}-eye' in g for g in groups) for s in 'lr']
+P = np.array([v.co[:] for v in me.vertices])
+polys = [list(p.vertices) for p in me.polygons]
+def in_face(p):
+    if len(p) != 4 or any('body' not in groups[i] or 'scalp' in groups[i] for i in p): return False
+    q = P[p].mean(0)
+    return abs(q[0]) < 0.048 and q[1] < -0.085 and 1.398 < q[2] < 1.512 and all((Vector(q) - e).length > 0.019 for e in eye_at)
+fine = [k for k, p in enumerate(polys) if in_face(p)]
+is_fine = set(fine)
+edge_faces, vert_faces, vert_edges = {}, {}, {}
+for k, p in enumerate(polys):
+    if 'body' not in groups[p[0]]: continue
+    for a, b in zip(p, p[1:] + p[:1]):
+        edge_faces.setdefault(frozenset((a, b)), []).append(k)
+    for a in p: vert_faces.setdefault(a, []).append(k)
+for e in edge_faces:
+    for a in e: vert_edges.setdefault(a, []).append(e)
+def blend(ids):
+    g = {}
+    for i in ids:
+        for k, w in groups[i].items(): g[k] = g.get(k, 0.0) + w / len(ids)
+    return g
+newP, mid_of, centre_of = list(P), {}, {}
+middle = {k: P[polys[k]].mean(0) for k in fine}
+for k in fine:
+    centre_of[k] = len(newP); newP.append(middle[k]); groups.append(blend(polys[k]))
+for e, fs in edge_faces.items():
+    if not any(f in is_fine for f in fs): continue
+    a, b = e
+    inner = len(fs) == 2 and all(f in is_fine for f in fs)
+    mid_of[e] = len(newP)
+    newP.append((P[a] + P[b] + middle[fs[0]] + middle[fs[1]]) / 4 if inner else (P[a] + P[b]) / 2)
+    groups.append(blend([a, b]))
+for a, fs in vert_faces.items():
+    es = vert_edges[a]
+    if all(f in is_fine for f in fs) and all(len(edge_faces[e]) == 2 for e in es):
+        n = len(fs)
+        newP[a] = (sum(middle[f] for f in fs) / n + 2 * sum(P[list(e)].mean(0) for e in es) / n + (n - 3) * P[a]) / n
+newF = []
+for k, p in enumerate(polys):
+    es = [mid_of.get(frozenset((a, b))) for a, b in zip(p, p[1:] + p[:1])]
+    if k in is_fine:
+        newF += [[a, es[i], centre_of[k], es[i - 1]] for i, a in enumerate(p)]
+    else:
+        newF.append([x for a, m in zip(p, es) for x in (a, m) if x is not None])
+P = np.array(newP)
+print('FACE MODEL', len(fine), 'faces finer,', len(P) - OLD_N, 'new points')
+
+# the nose, the lips and the chin follow a measured profile: (y, z) in mm, from between the eyes down to under the chin.
+# Each group: mesh points on the middle line of the face, and the piece of the profile they are spread over.
+PROFILE = [
+    ([135, 131, 5063, 164, 201, 291, 5134, 294, 5054, 297],
+     [(-145.6, 1500.0), (-146.4, 1496.3), (-148.4, 1492.4), (-151.6, 1487.3), (-154.8, 1482.8), (-158.1, 1477.6), (-159.9, 1474.7), (-160.6, 1471.3)]),
+    ([297, 302, 307, 312, 317, 343],
+     [(-160.6, 1471.3), (-160.1, 1468.6), (-158.5, 1466.3), (-156.0, 1465.1), (-153.6, 1464.3), (-149.2, 1463.9), (-147.9, 1463.0)]),
+    ([343, 5072, 5342, 362], [(-147.9, 1463.0), (-147.9, 1460.5), (-148.3, 1458.8), (-149.2, 1455.6), (-150.1, 1453.0)]),
+    ([362, 455, 466, 467, 509, 468, 474, 523], [(-150.1, 1453.0), (-150.3, 1450.6), (-149.8, 1448.8), (-148.5, 1447.3), (-146.8, 1446.4), (-143.6, 1446.0)]),
+    ([520, 493, 494, 513, 495], [(-143.4, 1445.8), (-145.9, 1444.1), (-147.2, 1442.2), (-147.2, 1441.2)]),
+    ([495, 496, 492], [(-147.2, 1441.2), (-146.6, 1440.0), (-145.0, 1438.8)]),
+    ([492, 491, 724], [(-145.0, 1438.8), (-142.7, 1435.8), (-140.9, 1434.0), (-139.6, 1432.5), (-138.9, 1430.3)]),
+    ([724, 733, 5162, 5211, 5171, 5225, 5296, 732],
+     [(-138.9, 1430.3), (-139.4, 1424.7), (-139.4, 1420.1), (-138.7, 1416.8), (-136.1, 1412.9), (-132.2, 1409.9), (-127.6, 1409.0), (-123.5, 1408.8)]),
+]
+# the same beside the middle: mesh point -> (x, y, z) in mm, for her left side; the right side is its mirror image
+BESIDE = {
+    # the round tip, the wing and the nostril
+    11668: (8.6, -155.2, 1471.4), 11674: (11.4, -150.6, 1471.0), 7056: (12.9, -146.6, 1466.2), 11672: (15.5, -141.0, 1469.0), 11673: (15.9, -137.2, 1467.6), 7080: (14.6, -138.8, 1464.2),
+    7083: (10.6, -146.6, 1465.0), 7068: (3.4, -152.4, 1465.0), 7055: (12.8, -137.4, 1462.6), 7094: (7.4, -142.7, 1463.5), 7155: (7.0, -147.6, 1472.6), 7153: (7.9, -145.0, 1471.6),
+    # the edge of the upper lip, the line between the lips, the lower lip and its edge
+    7117: (4.2, -149.4, 1453.9), 7116: (6.5, -148.6, 1453.7), 11966: (11.4, -145.0, 1452.2), 11943: (14.0, -142.0, 1451.3), 7135: (16.8, -138.6, 1450.5), 7123: (19.8, -134.8, 1449.8), 7129: (23.2, -130.3, 1449.4),
+    7226: (9.1, -142.4, 1446.5), 7225: (13.0, -139.0, 1447.0), 7247: (17.4, -135.0, 1447.9), 7249: (21.0, -131.2, 1448.8),
+    7236: (9.7, -141.4, 1446.2), 7231: (14.1, -137.4, 1446.3), 7251: (17.8, -134.0, 1447.3),
+    7244: (5.6, -146.6, 1440.4), 7238: (11.6, -142.4, 1442.1), 7233: (16.0, -137.4, 1444.2),
+    7241: (6.0, -143.8, 1438.4), 7235: (12.0, -139.9, 1440.6), 7130: (16.0, -135.6, 1443.0), 7131: (20.0, -132.2, 1445.6), 7133: (22.0, -130.8, 1447.6),
+}
+goal = {}
+for ids, line in PROFILE:
+    line = np.array(line) / 1000
+    a = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    b = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P[ids][:, 1:], axis=0), axis=1))]
+    for i, t in zip(ids, b / b[-1] * a[-1]):
+        goal[i] = np.array([0.0, np.interp(t, a, line[:, 0]), np.interp(t, a, line[:, 1])])
+skin_ids = np.array([i for i, g in enumerate(groups) if 'body' in g and g.get('head', 0) > 0.5 and P[i][1] < 0])
+for i, q in BESIDE.items():
+    q = np.array(q) / 1000
+    twin = skin_ids[np.argmin(np.linalg.norm(P[skin_ids] * [-1, 1, 1] - P[i], axis=1))]
+    goal[i] = q
+    goal[int(twin)] = q * [-1, 1, 1]
+# what must stay where it is: the eyes, the brows, the cheekbones, the jaw and everything behind them
+still = [i for i in skin_ids if i < OLD_N and (abs(P[i][0]) > 0.036 or P[i][2] > 1.506 or P[i][1] > -0.09 or P[i][2] < 1.395 or min(np.linalg.norm(P[i] - np.array(e)) for e in eye_at) < 0.02)]
+keep = []
+for i in still:
+    if all(np.linalg.norm(P[i] - P[j]) > 0.007 for j in keep): keep.append(i)
+at = np.array([P[i] for i in goal] + [P[i] for i in keep])
+by = np.array([goal[i] - P[i] for i in goal] + [np.zeros(3)] * len(keep))
+R = lambda a, b: np.sqrt(((a[:, None] - b[None]) ** 2).sum(2) + WARP ** 2)
+pull = np.linalg.solve(R(at, at) - np.eye(len(at)) * 1e-5, by)
+face_ids = np.array([i for i in range(len(P)) if P[i][2] > 1.385 and P[i][1] < -0.05 and groups[i].get('head', 1) > 0.5])
+P[face_ids] += R(P[face_ids], at) @ pull
+print('FACE MODEL', len(goal), 'points moved,', len(keep), 'kept, most', round(float(np.abs(by).max() * 1000), 1), 'mm')
+me = bpy.data.meshes.new('figure')
+me.from_pydata([tuple(p) for p in P], [], newF)
+me.update()
+link = {}
+for e in me.edges:
+    a, b = e.vertices
+    link.setdefault(a, []).append(b); link.setdefault(b, []).append(a)
+c = Vector((0, 0, 1.446))
 for i, v in enumerate(me.vertices):
     k = max(0.0, min(1.0, (c.z + 0.03 - v.co.z) / 0.05)) * groups[i].get('head', 0.0)
     v.co.x *= 1 - JAW * k * k * (3 - 2 * k)
@@ -171,6 +242,10 @@ for v in me.vertices:
 quads = []
 def face(keys):
     ks = [index[k] for k in keys]
+    while len(ks) > 4:                 # beside the finer mesh: cut corners off until four are left
+        n = next(i for i, k in enumerate(keys) if isinstance(k, int) and k >= OLD_N)
+        quads.append([ks[n - 2], ks[n - 1], ks[n], ks[n]])
+        ks = [k for i, k in enumerate(ks) if i != (n - 1) % len(ks)]; keys = [k for i, k in enumerate(keys) if i != (n - 1) % len(keys)]
     quads.append(ks if len(ks) == 4 else ks[:3] + [ks[2]])
 for p in me.polygons:
     if all(kinds[i] is not None for i in p.vertices):
@@ -247,7 +322,7 @@ nipple = [me.vertices[i].co for i, g in enumerate(groups) if 'nipple' in g and m
 mean = lambda ps: sum(ps, Vector()) / len(ps)
 bones = [[b.name, names.index(b.parent.name) if b.parent and b.parent.name in names else -1, r(b.head_local), r(b.tail_local)] for b in B if b.name in names]
 marks = {
-    'eye': r(eye), 'eyeR': round(eye_r * UP, 4), 'mouth': r(mean(lips)), 'bust': r(mean(nipple)),
+    'eye': r(eye), 'eyeR': round(eye_r * UP, 4), 'mouth': r(mean(lips)), 'nostril': r(mean([me.vertices[i].co for i in (7126, 7155, 7153, 7145, 7157)])), 'bust': r(mean(nipple)),
     'hairTop': round(max(p.z for p in hair) * UP, 4), 'hairBack': round(max(p.y for p in hair) * UP, 4), 'hairFront': round(min(p.y for p in hair) * UP, 4), 'hairSide': round(max(p.x for p in hair) * UP, 4), 'hairLow': round(min(p.z for p in hair) * UP, 4),
 }
 with open(os.path.join(ROOT, 'js', 'body-rig.js'), 'w', encoding='utf-8', newline='\n') as f:

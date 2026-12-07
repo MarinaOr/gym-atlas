@@ -24,6 +24,7 @@ export const MARKS = {
   feet: { far: 0.06, lines: s => ['r'].map(n => { const x = -0.172; return [s.point('foot_' + n, [x, 0.03, 0.005]), s.point('ball_' + n, [x, -0.13, 0.002]), s.point('ball_' + n, [x, -0.2, 0.004])]; }) },
   foot2: { far: 0.1, lines: s => [[s.joints.K2, s.joints.A2, s.point('ball_l', [0.177, -0.19, 0.02])]] },
   arm1: { point: 1, far: 0.08, lines: ({ joints: J }) => [[J.S1, J.E1, J.W1]] },
+  wrist: { point: 1, far: 0.05, lines: s => [[mid(s.joints.E1, s.joints.W1), s.joints.W1, add(s.joints.W1, s.hand[1].y, 0.1)]] },
   arms: { point: 1, far: 0.08, lines: ({ joints: J }) => [[J.S1, J.E1, J.W1], [J.S2, J.E2, J.W2]] },
   shrug: { far: 0.08, lines: ({ joints: J }) => [[J.S1, J.N], [J.S2, J.N]] },
   shoulders: { far: 0.1, lines: ({ joints: J }) => [[J.S1, J.S2]] },
@@ -56,7 +57,7 @@ function curve(p, n = 14) {
 export function drawForm(canvas, big, pair, way) {
   const W = canvas.width, H = canvas.height, ctx = canvas.getContext('2d'), F = frame(pair, W / H), M = MARKS[pair.mark], bad = way === 'no';
   // what stands between the camera and the body is left out: weight plates and rails on the near side
-  const hide = p => (p.k === 'cyl' && ((p.m === 'plate' && p.r > 0.06) || (p.m === 'frame' && !pair.keep)) && dot(mid(p.a, p.b), F.dir) > 0.24) || (pair.clear && p.rides);
+  const hide = p => (p.k === 'cyl' && ((p.m === 'plate' && p.r > 0.06) || (p.m === 'frame' && !pair.keep)) && dot(mid(p.a, p.b), F.dir) > 0.24) || (pair.clear && p.rides) || (pair.open && !p.held && dot(p.c || mid(p.a, p.b), F.dir) > 0.24);
   // seats, pads and benches stay where they are when the body moves wrong
   const fixed = F.scenes[0].props, stay = (p, i) => (bad && !pair.own && p.k === 'box' && !p.rides && fixed[i]?.k === 'box' ? fixed[i] : p);
   still(big, pair.ex, [], bad ? 'bad' : pair.k, F.cam, undefined, { plain: true, props: list => list.map(stay).filter(p => !hide(p)) });
