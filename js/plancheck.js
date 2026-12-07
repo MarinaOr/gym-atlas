@@ -18,6 +18,9 @@ const ISOLATION = new Set(['face-pull', 'reverse-pec-deck', 'db-reverse-fly', 'p
   'glute-kickback-machine', 'hip-abduction', 'hip-adduction', 'cable-hip-abduction', 'side-lying-abduction', 'band-walk', 'donkey-kick',
   'standing-calf-raise', 'seated-calf-raise', 'shrug', 'straight-arm-pulldown']);
 
+// Big lifts that stay big lifts in an option with fewer muscles (hip thrust for hamstrings, close pulldown...).
+const MULTI = new Set(['hip-thrust', 'step-up', 'hack-squat', 'lat-pulldown', 'glute-bridge']);
+
 // Multi-joint exercises that use several big muscle groups go first.
 export function kind(it) {
   const d = full(it);
@@ -27,8 +30,8 @@ export function kind(it) {
   const calves = [...priG].every(g => g === 'calves');
   const lowBackIso = d.pri.includes('lower_back') && span <= 3 && !EX[it.ex].eq.includes('barbell');
   const iso = ISOLATION.has(it.ex);
-  const compound = span >= 3 && !core && !calves && !iso;
-  return { span, core, calves, compound, lowBackIso, isolation: (iso || span <= 2) && !core && !calves };
+  const compound = (span >= 3 || MULTI.has(it.ex)) && !core && !calves && !iso;
+  return { span, core, calves, compound, lowBackIso, isolation: (iso || span <= 2) && !compound && !core && !calves };
 }
 // Higher = should come earlier.
 function priority(it) {
@@ -250,7 +253,7 @@ export function evaluate(items, maxLevel = 2) {
 // They return an action descriptor the app carries out:
 //   { type: 'move', from, to } | { type: 'add', date, ex, focus, sets?, reps? } | { type: 'plan' } (open the week planner)
 export const MAIN = ['glutes', 'quads', 'hamstrings', 'chest', 'back', 'shoulders'];
-const GROUP_MUSCLES = {};
+export const GROUP_MUSCLES = {};
 for (const [m, v] of Object.entries(MUSCLES)) if (m !== 'lower_back') (GROUP_MUSCLES[v.group] = GROUP_MUSCLES[v.group] || []).push(m);
 export const GROUP_NAME = { glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', chest: 'Chest', back: 'Back', shoulders: 'Shoulders', core: 'Core', thighs: 'Inner & outer thigh', calves: 'Calves', biceps: 'Biceps', triceps: 'Triceps' };
 const LOWER_G = new Set(['glutes', 'quads', 'hamstrings', 'thighs', 'calves']);

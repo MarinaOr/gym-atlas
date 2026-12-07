@@ -2816,8 +2816,8 @@ export const TEMPLATES = [
     ['leg-extension', 3, '12–15'], ['hip-abduction', 3, '15–20'], ['cable-kickback', 3, '12–15'],
   ]),
   T('t-glute-ham', 'Glutes & Hamstrings Day', 'The back of the legs: hinges, curls and glute isolation.', [
-    ['rdl', 4, '8–10'], ['hip-thrust', 4, '10–12'], ['lying-leg-curl', 3, '10–12'],
-    ['pull-through', 3, '12–15'], ['back-extension', 3, '12–15', 'glutes'], ['band-walk', 3, '15'],
+    ['rdl', 4, '8–10'], ['hip-thrust', 4, '10–12'], ['pull-through', 3, '12–15'],
+    ['back-extension', 3, '12–15', 'glutes'], ['lying-leg-curl', 3, '10–12'], ['band-walk', 3, '15'],
   ]),
   T('t-quads', 'Quad Focus Day', 'Squat patterns and machines for the front of the thighs.', [
     ['front-squat', 4, '5–8'], ['leg-press', 4, '10–12', 'quads'], ['hack-squat', 3, '8–12', 'quads'],
@@ -2841,9 +2841,9 @@ export const TEMPLATES = [
     ['pull-through', 3, '12–15'], ['seated-db-press', 3, '10–12'], ['plank', 3, '30–45'],
   ]),
   T('t-machines', 'Machines Only', 'A full-body session on machines and cables. Easy to learn and safe to push hard.', [
-    ['leg-press', 3, '10–12'], ['seated-leg-curl', 3, '10–12'], ['machine-chest-press', 3, '10–12'],
-    ['machine-row', 3, '10–12'], ['pec-deck', 3, '12–15'], ['reverse-pec-deck', 3, '12–20'],
-    ['machine-shoulder-press', 3, '10–12'], ['ab-crunch-machine', 3, '12–15'],
+    ['leg-press', 3, '10–12'], ['machine-chest-press', 3, '10–12'], ['machine-row', 3, '10–12'],
+    ['machine-shoulder-press', 3, '10–12'], ['seated-leg-curl', 3, '10–12'], ['pec-deck', 3, '12–15'],
+    ['reverse-pec-deck', 3, '12–20'], ['ab-crunch-machine', 3, '12–15'],
   ]),
   T('t-core', 'Core Blast', 'Abs and obliques from every angle.', [
     ['plank', 3, '45–60'], ['crunch', 3, '15–20'], ['hanging-leg-raise', 3, '8–12'],

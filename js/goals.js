@@ -147,6 +147,8 @@ export function targetsFor(p) {
   const levelOf = gr => areas[areaOfGroup(gr)?.id] || 'goal';
   const groups = {};
   for (const gr of [...MAIN_G, 'thighs', 'calves', 'biceps', 'triceps', 'core']) groups[gr] = { level: levelOf(gr), ...groupTargets(gr, levelOf(gr), g) };
+  // with more experience a muscle needs (and takes) more sets to keep growing, when there is time for them
+  if (g.sets[0] >= 10) for (const gr of MAIN_G) { const t = groups[gr]; if (t.level !== 'keep') t.plan = Math.min(t.hi - 2, t.plan + 2 * lvl); }
   // the split leans toward the half of the body with more areas to grow
   const growN = lower => AREAS.filter(a => !!a.lower === lower && areas[a.id] === 'grow').length;
   const emphasis = growN(true) > growN(false) ? 'lower' : growN(false) > growN(true) ? 'upper' : 'balanced';

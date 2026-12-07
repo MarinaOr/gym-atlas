@@ -1286,7 +1286,7 @@ function weekPlans(start) {
     const items = d => { const x = countedItems(d); return x.length ? x : null; };
     WK.plan = buildWeek({ ...base, start, today: today(), existing: items, extra: dayEffect });
     // the same week with nothing planned yet: used for the weeks after this one
-    WK.template = buildWeek({ ...base, start, today: start, existing: () => null });
+    WK.template = () => buildWeek({ ...base, start, today: start, existing: () => null });
     WK.key = key;
     WK.edited = false;
   }
@@ -1324,7 +1324,7 @@ function weekPlanView(startArg) {
     if (x?.keep) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">Past</span></div><div class="small muted">${esc(x.name)} day · already over</div></div>`;
     return `<div class="wk-day rest"><b>${DAY_LONG(d.date)}</b><span class="small muted">Rest</span></div>`;
   };
-  const lowTime = r.findings.some(f => /Below your goal's volume|Not trained/.test(f.title));
+  const lowSets = r.findings.some(f => f.type !== 'good' && /Below your goal's volume|Not trained/.test(f.title)), lowCardio = r.findings.some(f => (f.type === 'warn' || f.type === 'info') && /min of cardio/.test(f.title)), lowTime = lowSets || lowCardio;
   const dayChip = i => {
     const date = addDays(start, i), past = date < t, on = T.days.includes(i);
     return `<button class="chip ${on ? 'on' : ''}" data-act="wk-day" data-v="${i}" ${past ? 'disabled' : ''}>${DAY_NAMES[i]} ${parseISO(date).getDate()}</button>`;
@@ -1347,7 +1347,7 @@ function weekPlanView(startArg) {
     ${fresh.length ? `<p class="note" style="margin-top:-4px">Review the suggestion: swap or remove exercises, change sets and reps, hold an exercise for 2 seconds to move it, or skip a day. The week check below updates as you go.</p>` : ''}
     ${days.map(dayCard).join('')}
     ${scoreHTML(r, 'Week check with these workouts')}
-    ${lowTime ? `<p class="note">${plan.some(d => d.keep) ? "Part of this week is already over or planned, so the new workouts can't reach every target. Next week's plan starts fresh." : `${T.days.length} × ${T.minutes} min doesn't fit all the sets your goal asks for (2–3 min rests included). More time per workout or one more day closes the gap.`}</p>` : ''}
+    ${lowTime ? `<p class="note">${plan.some(d => d.keep) ? "Part of this week is already over or planned, so the new workouts can't reach every target. Next week's plan starts fresh." : `${T.days.length} × ${T.minutes} min doesn't fit all the ${[lowSets && 'sets', lowCardio && 'cardio'].filter(Boolean).join(' and ')} your goal asks for (warm-up, stretching and 2–3 min rests included), so this plan is the closest that fits. ${lowSets ? 'More time per workout or one more day closes the gap.' : WK.restCardio ? 'Brisk walks count too: log them as an activity.' : 'Turn on cardio on rest days to close the gap.'}`}</p>` : ''}
     ${findingsHTML(r.findings.filter(f => f.type !== 'good').map(f => ({ ...f, action: null })))}
     ${criteriaHTML(T)}
     ${fresh.length ? `<div class="field" style="margin-top:14px"><label>Add to the calendar for</label><div class="seg">${[1, 2, 4].map(n => `<button data-act="wk-weeks" data-v="${n}" class="${WK.weeks === n ? 'on' : ''}">${n === 1 ? 'This week' : n + ' weeks'}</button>`).join('')}</div>
@@ -1368,8 +1368,9 @@ function applyWeekPlan(start) {
   for (const d of plan) if (d.items) put(d.date, d);
   // later weeks repeat the reviewed days; days that were already over this week come from the full template
   const reviewed = Object.fromEntries(plan.filter(d => d.items || d.skipped).map(d => [d.date, d]));
+  const full = WK.weeks > 1 ? template() : [];
   for (let w = 1; w < WK.weeks; w++) {
-    for (const d of template) {
+    for (const d of full) {
       const own = reviewed[d.date];
       if (own?.skipped) continue;
       const use = own?.items ? own : d;

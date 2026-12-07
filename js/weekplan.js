@@ -1,10 +1,12 @@
 // Builds a week of workouts from the profile: goal, area goals, training days, time per workout, level.
 // The split follows the frequency evidence (each muscle about twice a week); sets and reps follow the goal;
-// cardio is added after the strength work when the goal calls for it.
+// cardio is added when the goal calls for it, after the strength work or on free days.
+// A first version of the week is built workout by workout; after that single exercises and sets are changed as long
+// as that brings the week closer to the targets of the goal (see misfit).
 import { EX, MUSCLES } from './data.js';
-import { options, cardioItem as anyCardio, defaultsFor, levelOf } from './plangen.js';
-import { bestOrder, kind, groupCredit, groupSets, pushPull, MAIN } from './plancheck.js';
-import { workoutTime } from './timing.js';
+import { options, CARDIO, usable, defaultsFor, levelOf } from './plangen.js';
+import { bestOrder, kind, groupCredit, groupSets, pushPull, MAIN, GROUP_MUSCLES } from './plancheck.js';
+import { workoutTime, exerciseTime } from './timing.js';
 import { GOALS } from './goals.js';
 
 const DAY_TYPES = {
@@ -27,6 +29,11 @@ const SPLITS = {
   upper: { 1: ['fullUpper'], 2: ['fullUpper', 'fullUpper'], 3: ['upper', 'lower', 'fullUpper'], 4: ['upper', 'lower', 'upper', 'lower'], 5: ['push', 'pull', 'legs', 'upper', 'lower'], 6: ['push', 'pull', 'legs', 'push', 'pull', 'legs'] },
 };
 const FULL = new Set(['fullA', 'fullB', 'fullC', 'fullLower', 'fullUpper']);
+
+// The smaller areas fit in wherever the rest of that half of the body is trained; without this, "grow calves" or
+// "grow arms" had no day to go to in a full-body week.
+const SMALL = { calves: ['lower', 'legs', 'gq', 'gh'], thighs: ['lower', 'legs', 'gq', 'gh'], biceps: ['upper', 'pull'], triceps: ['upper', 'push'], core: Object.keys(DAY_TYPES) };
+const dayGroups = type => [...DAY_TYPES[type][1], ...Object.keys(SMALL).filter(g => !DAY_TYPES[type][1].includes(g) && (FULL.has(type) || SMALL[g].includes(type)))];
 
 // Day types for the chosen weekdays (0 = Monday). Full-body days on back-to-back days would train the
 // same muscles without 48 hours of rest, so those pairs become an upper and a lower day.
@@ -56,10 +63,12 @@ function arrange(split, weekdays) {
   return best;
 }
 
-// Longer cardio on a machine that is easy on the joints; jump rope only when nothing else is available.
+// Cardio on a machine you can keep going on for that long (the stair climber and the rower are for short blocks);
+// jump rope only when nothing else is available.
 function cardioItem(minutes, equip, seed) {
-  for (let k = 0; k < 6; k++) { const c = anyCardio(minutes, equip, seed + k); if (!c || c.ex !== 'jump-rope') return c; }
-  return anyCardio(minutes, equip, seed);
+  const most = id => Number(EX[id].reps.match(/(\d+)\s*min/)?.[1]) || 0, all = CARDIO.filter(id => usable(EX[id], equip));
+  const list = [all.filter(id => most(id) >= Math.min(40, minutes)), all.filter(id => id !== 'jump-rope'), all].find(l => l.length);
+  return list ? { ex: list[Math.abs(seed) % list.length], focus: '', sets: 1, reps: `${minutes} min` } : null;
 }
 const plainReps = r => /^\d+(\s*[–-]\s*\d+)?$/.test(String(r).trim());
 const isIso = it => { const k = kind(it); return k.isolation || k.core || k.calves; };
@@ -69,7 +78,7 @@ export function areaLevel(it, T) {
   const lv = Object.entries(groupCredit(it.ex, it.focus)).filter(([, w]) => w === 1).map(([g]) => T.groups[g]?.level || 'goal');
   return lv.includes('grow') ? 'grow' : lv.length && lv.every(x => x === 'keep') ? 'keep' : 'goal';
 }
-// Sets and reps for the goal; timed and per-side exercises keep their own reps.
+// Sets and reps for the goal; timed, per-side and bodyweight exercises keep their own reps (you can't add weight to make 8 squats hard).
 // Areas to grow get muscle-building sets and reps (4 sets of the big lifts once past beginner);
 // areas to maintain get fewer sets, kept heavy.
 export function shapeFor(it, T) {
@@ -77,7 +86,7 @@ export function shapeFor(it, T) {
   const lv = areaLevel(it, T);
   const sets = lv === 'grow' ? (iso || !T.level ? 3 : 4) : lv === 'keep' ? Math.min(G.setsPer[k], iso ? 2 : 3) : G.setsPer[k];
   const R = lv === 'grow' ? GOALS.muscle.reps : G.reps;
-  return { ex: it.ex, focus: it.focus || '', sets, reps: plainReps(reps) ? R[k] : reps };
+  return { ex: it.ex, focus: it.focus || '', sets, reps: plainReps(reps) && !EX[it.ex].rec.bw ? R[k] : reps };
 }
 // Areas to grow go first in the workout, while you are fresh.
 export const orderFor = (items, T) => bestOrder(items, it => (areaLevel(it, T) === 'grow' ? 2 : 0));
@@ -91,11 +100,10 @@ const weekTargets = T => Object.fromEntries(Object.entries(T.groups).map(([g, t]
 
 // One workout: exercises picked one at a time for the muscle groups furthest from today's share of the
 // weekly target, until the time per workout is used up.
-function dayWorkout(type, { G, T, pool, quota, week, cap, bal, usedWeek, usedType, rnd, cardioMin, equip, seed }) {
-  const groups = new Set(DAY_TYPES[type][1]);
+function dayWorkout(type, { G, T, pool, quota, week, cap, bal, usedWeek, usedType, rnd, cardio }) {
+  const groups = new Set(dayGroups(type));
   const day = {}, items = [];
-  const cardio = cardioMin ? cardioItem(cardioMin, equip, seed) : null;
-  const fits = list => workoutTime(cardio ? [...list, cardio] : list).hi <= T.minutes + 4;
+  const fits = list => workoutTime(cardio ? [...list, cardio] : list).hi <= T.minutes + SLACK;
   for (let k = 0; k < 12; k++) {
     let best = null, bs = 0.8;
     for (const o of pool) {
@@ -115,12 +123,12 @@ function dayWorkout(type, { G, T, pool, quota, week, cap, bal, usedWeek, usedTyp
       const pp = pushPull(o);
       const ppScore = pp === 'pull' && bal.pull < bal.push ? 1.5 : pp === 'push' && bal.push > bal.pull + 4 ? -2 : 0;
       // a different movement for each exercise of the day
-      const same = items.filter(x => x.sig === o.sig).length * 2.5;
-      const s = gain - over * 0.8 + ppScore - same - (o.easy ? 1.5 : 0) + (o.compound && items.length < 2 ? 2.5 : 0) - (usedWeek.has(o.ex) ? 1.2 : 0) - (o.adv ? 0.6 : 0) + rnd() * 1.5;
+      const same = items.filter(x => x.sig === o.sig || (o.fam && x.fam === o.fam)).length * 2.5;
+      const s = gain - over * 0.8 + ppScore - same - (o.easy ? 1 + T.level / 2 : 0) + (o.compound && items.length < 2 ? 2.5 : 0) - (usedWeek.has(o.ex) ? 1.2 : 0) - (o.adv ? 0.6 : 0) + rnd() * 1.5;
       if (s > bs) { bs = s; best = o; }
     }
     if (!best) break;
-    if (items.length >= 3 && !fits([...items, best].map(x => x.shaped))) break;
+    if (items.length >= 2 && !fits([...items, best].map(x => x.shaped))) break;
     items.push(best);
     const pp = pushPull(best);
     if (pp) bal[pp] += best.shaped.sets;
@@ -128,10 +136,123 @@ function dayWorkout(type, { G, T, pool, quota, week, cap, bal, usedWeek, usedTyp
   }
   for (const [g, v] of Object.entries(day)) week[g] = (week[g] || 0) + v;
   items.forEach(o => { usedWeek.add(o.ex); usedType.add(o.ex); });
-  const out = orderFor(items.map(o => o.shaped), T);
-  if (cardio) out.push(cardio);
-  return out;
+  return items.map(o => ({ o, sets: o.shaped.sets }));
 }
+// Exercises that are nearly the same movement: not two of them in one workout
+const FAMILY = {};
+[['deadlift', 'sumo-deadlift', 'rdl', 'single-leg-rdl', 'good-morning'], ['back-squat', 'front-squat', 'smith-squat', 'goblet-squat', 'bw-squat', 'sumo-squat', 'hack-squat', 'wall-sit'],
+  ['hip-thrust', 'hip-thrust-machine', 'glute-bridge'], ['bulgarian-split-squat', 'walking-lunge', 'step-up'], ['lat-pulldown', 'pull-up', 'chin-up', 'assisted-pull-up', 'negative-pull-up', 'scapular-pull-up'],
+  ['bb-row', 'tbar-row', 'db-row', 'seated-cable-row', 'machine-row'], ['bench-press', 'machine-chest-press', 'push-up'], ['dips', 'machine-dip', 'bench-dip'], ['ohp', 'seated-db-press', 'machine-shoulder-press'],
+  ['pec-deck', 'db-fly', 'cable-crossover'], ['face-pull', 'reverse-pec-deck', 'db-reverse-fly'], ['lateral-raise', 'machine-lateral-raise', 'cable-lateral-raise'], ['lying-leg-curl', 'seated-leg-curl', 'nordic-curl']]
+  .forEach((l, i) => l.forEach(id => { FAMILY[id] = i + 1; }));
+const SLACK = 4;      // minutes a workout may take longer than asked, at the longest rests
+
+// ---------- how far a week is from the goal (0 = every target met) ----------
+// before: what is already in the week, per weekday; types: day type per weekday; cardio: minutes after the strength work.
+// week: { [weekday]: [{ o: exercise from the pool, sets }] }. Changes it, one thing at a time (a set more or less, an
+// exercise added, removed or replaced), while that brings it closer to the goal. rounds = 0: only measures.
+function improve(week, { T, pool, before, types, cardio, room }, rounds = 60) {
+  const GR = Object.keys(T.groups), N = GR.length, tg = GR.map(g => T.groups[g]), main = GR.map(g => MAIN.includes(g)), wds = Object.keys(week).map(Number);
+  const weight = tg.map(t => (t.level === 'grow' ? 1.6 : 1)), hard = tg.map(t => (t.level === 'keep' ? 6 : 12));
+  const BIT = {}; Object.keys(MUSCLES).forEach((m, i) => { BIT[m] = 1 << i; });
+  // the parts of each big muscle that should all be trained once it gets a lot of work
+  const parts = GR.map((g, i) => (main[i] && tg[i].level !== 'keep' ? GROUP_MUSCLES[g].filter(m => m !== 'traps_upper').map(m => BIT[m]) : []));
+  const inDay = {}; for (const wd of wds) { const set = new Set(dayGroups(types[wd])); inDay[wd] = GR.map(g => set.has(g)); }
+  for (const o of pool) o.vec ??= GR.flatMap((g, i) => (o.credit[g] ? [[i, o.credit[g]]] : []));
+  // what one workout adds up to; own: what is wrong with the workout itself
+  const sum = (list, wd) => {
+    const g = new Float64Array(N);
+    let bars = 0, mus = 0, push = 0, pull = 0, time = cardio, own = 0, lowBack = 0, big = 0;
+    for (let i = 0; i < list.length; i++) {
+      const { o, sets } = list[i];
+      for (const [j, w] of o.vec) { g[j] += sets * w; if (w === 1 && !inDay[wd][j]) own += 0.8 * sets; }       // trains a group that isn't part of this day
+      for (const m of o.pri) mus |= BIT[m];
+      if (o.pp === 'push') push += sets; else if (o.pp === 'pull') pull += sets;
+      if (o.credit.lowerback === 1) lowBack++;
+      if (o.compound) big++;
+      if (o.bar) bars++;
+      for (let j = 0; j < i; j++) if (list[j].o.sig === o.sig || (o.fam && list[j].o.fam === o.fam)) { own += o.fam && list[j].o.fam === o.fam ? 5 : 2.5; break; }       // a different movement for each exercise
+      time += o.time(sets);
+      own += o.taste + Math.abs(sets - o.shaped.sets) * 0.4;
+    }
+    own += Math.max(0, lowBack - 1) * 8 + Math.max(0, bars - 2) * 5 + Math.max(0, Math.min(2, list.length - 1) - big) * 3;
+    for (let j = 0; j < N; j++) if (main[j] && g[j] > hard[j]) own += (g[j] - hard[j]) * 1.5;
+    return { g, mus, push, pull, own, time };
+  };
+  const days = {}, limit = {}, zero = new Float64Array(N), base = before.days.map(d => GR.map(g => d[g] || 0));
+  for (const wd of wds) { days[wd] = sum(week[wd], wd); limit[wd] = limitFor(week[wd], T, cardio); }
+  // the rest of the week without one day, so that only that day has to be counted again
+  const others = wd => {
+    const r = { sets: new Float64Array(N), freq: new Float64Array(N), near: new Float64Array(N), cost: 0, push: before.push, pull: before.pull, mus: 0, ex: new Set() };
+    for (let j = 0; j < N; j++) {
+      let prev = 0;
+      for (let i = 0; i < 7; i++) {
+        const x = i === wd ? 0 : base[i][j] + (days[i]?.g || zero)[j];
+        r.sets[j] += x;
+        if (x >= 2) r.freq[j]++;
+        if (main[j] && x >= 6 && prev >= 6) r.cost += 10;
+        if (main[j] && x >= 6 && Math.abs(i - wd) === 1) r.near[j]++;
+        prev = x;
+      }
+    }
+    for (const i of wds) {
+      if (i === wd) continue;
+      const d = days[i];
+      r.cost += d.own + Math.max(0, d.time - limit[i]) * 4; r.push += d.push; r.pull += d.pull;
+      r.mus |= d.mus;
+      for (const x of week[i]) { if (r.ex.has(x.o.ex)) r.cost += 2.5; r.ex.add(x.o.ex); }
+    }
+    return r;
+  };
+  const misfit = (d, wd, r, list) => {
+    let cost = r.cost + d.own + Math.max(0, d.time - limit[wd]) * 4;
+    for (let j = 0; j < N; j++) {
+      const t = tg[j], x = base[wd][j] + d.g[j], sets = r.sets[j] + x, freq = r.freq[j] + (x >= 2 ? 1 : 0);
+      if (x >= 6 && main[j]) cost += 10 * r.near[j];                                       // hard on two days in a row
+      if (sets < t.lo) { const f = (t.lo - sets) / t.lo; cost += weight[j] * (3 + 30 * f + 45 * f * f); }       // a little short everywhere is better than one muscle left behind
+      else if (sets < t.plan) cost += (main[j] ? 0.9 : 0.5) * (t.plan - sets);
+      if (sets > t.hi) cost += (t.level === 'keep' ? 2.5 : 1.5) * (sets - t.hi);
+      if (t.lo) cost += 5 * weight[j] * Math.max(0, Math.min(t.freq, room) - freq);
+      if (GR[j] === 'core' && sets < 2) cost += 5;
+      if (sets >= 8) for (const m of parts[j]) if (!((r.mus | d.mus) & m)) cost += 1.5;
+    }
+    for (const x of list) if (r.ex.has(x.o.ex)) cost += 2.5;
+    const push = r.push + d.push, pull = r.pull + d.pull;
+    if (push >= 6) cost += 3 * Math.max(0, push * 0.9 - pull);
+    if (pull >= 6) cost += 0.5 * Math.max(0, pull * 0.4 - push);
+    return cost;
+  };
+  const now = () => misfit(days[wds[0]], wds[0], others(wds[0]), week[wds[0]]);
+  if (!wds.length) return 0;
+  const fits = Object.fromEntries(wds.map(wd => [wd, pool.filter(o => o.days.has(types[wd]))])), top = o => (o.compound && !T.level ? 3 : 4);
+  let cost = now();
+  // day after day the best change, until no day can be made better
+  for (let round = 0, calm = 0; round < rounds && calm < wds.length; round++) {
+    const wd = wds[round % wds.length], list = week[wd], old = days[wd], r = others(wd), ids = new Set(list.map(x => x.o.ex));
+    let best = null, bc = cost - 0.05;
+    const test = next => {
+      const d = sum(next, wd);
+      if (d.time > limit[wd] && d.time >= old.time) return;
+      const c = misfit(d, wd, r, next);
+      if (c < bc) { bc = c; best = next; }
+    };
+    const put = (i, x) => { const n = list.slice(); n[i] = x; return n; };
+    list.forEach((x, i) => {
+      if (x.sets < top(x.o)) test(put(i, { ...x, sets: x.sets + 1 }));
+      if (x.sets > 2) test(put(i, { ...x, sets: x.sets - 1 }));
+      if (list.length > 2) test(list.filter((_, j) => j !== i));
+      for (const o of fits[wd]) if (o.ex === x.o.ex ? o !== x.o : !ids.has(o.ex)) test(put(i, { o, sets: o.shaped.sets }));
+    });
+    for (const o of fits[wd]) if (!ids.has(o.ex)) test([...list, { o, sets: o.shaped.sets }]);
+    if (!best) { calm++; continue; }
+    calm = 0;
+    week[wd] = best; limit[wd] = limitFor(best, T, cardio); days[wd] = sum(best, wd);
+    cost = now();
+  }
+  return cost;
+}
+// Minutes left for the exercises after the warm-up and the stretches that go with them
+const limitFor = (list, T, cardio) => { const items = list.map(x => ({ ...x.o.shaped, sets: x.sets })), t = workoutTime(cardio ? [...items, { ex: 'stair-climber', focus: '', sets: 1, reps: `${cardio} min` }] : items); return T.minutes + SLACK - 0.5 - t.warm - t.stretch; };
 
 // start: Monday of the week (ISO date). existing(date) -> that day's workout items, or null when it is free.
 // Days before today and days that already have a workout are kept as they are, and count toward the targets.
@@ -141,14 +262,19 @@ function dayWorkout(type, { G, T, pool, quota, week, cap, bal, usedWeek, usedTyp
 export function buildWeek({ T, start, today, existing, equip = null, seed = 1, maxLevel = 2, addDays, restCardio = true, extra = () => null }) {
   const G = GOALS[T.goal];
   const weekdays = T.days.slice(0, 6);
-  const split = splitFor(weekdays, T.emphasis);
-  const rnd = rng(seed * 7919 + 13);
+  const taste = rng(seed * 104729 + 7);
   // carries and holds (distance or seconds) are left out, except for core work
   const pool = options(equip).filter(o => levelOf(o.ex) <= maxLevel && !/\d\s*m\b/.test(EX[o.ex].reps) && !(/\d\s*s\b/.test(EX[o.ex].reps) && !kind(o).core)).map(o => {
     const shaped = shapeFor(o, T), ex = EX[o.ex];
-    return { ...o, shaped, credit: groupCredit(o.ex, o.focus), compound: kind(o).compound, adv: ex.level === 'Advanced', sig: [...new Set(o.pri.map(m => MUSCLES[m].group))].sort().join(),
-      // easy bodyweight moves are hard to make heavier, so experienced lifters get them only when nothing else fits
-      easy: maxLevel >= 1 && ex.rec.bw && levelOf(o.ex) === 0 && !kind(o).core };
+    // easy bodyweight moves are hard to make heavier, so they come in only when nothing else fits as well
+    const easy = ex.rec.bw && levelOf(o.ex) === 0 && !kind(o).core, adv = ex.level === 'Advanced', credit = groupCredit(o.ex, o.focus), times = {};
+    const mine = Object.keys(credit).filter(g => credit[g] === 1 && g !== 'lowerback');
+    return { ...o, shaped, credit, compound: kind(o).compound, adv, easy, sig: [...new Set(o.pri.map(m => MUSCLES[m].group))].sort().join(), pp: pushPull(o), fam: FAMILY[o.ex],
+      bar: ex.eq.includes('barbell') && kind(o).compound && (o.pri.includes('lower_back') || o.sec.includes('lower_back') || mine.some(g => ['glutes', 'quads', 'hamstrings'].includes(g))),      // heavy on the back or the legs
+      days: new Set(Object.keys(DAY_TYPES).filter(t => mine.some(g => dayGroups(t).includes(g)))),
+      time: n => times[n] ??= exerciseTime({ ...shaped, sets: n })[1],
+      // a different choice of exercises every time you shuffle
+      taste: (easy ? 1.5 + maxLevel : 0) + (adv ? 0.8 : 0) + taste() * 2.5 };
   });
   // the week so far: workouts already planned or done count toward the targets
   const week = {};
@@ -158,59 +284,75 @@ export function buildWeek({ T, start, today, existing, equip = null, seed = 1, m
   for (const items of already) for (const [g, v] of Object.entries(groupSets(items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio)))) week[g] = (week[g] || 0) + v;
   const acts = [0, 1, 2, 3, 4, 5, 6].map(wd => extra(addDays(start, wd)));
   for (const x of acts) for (const [g, v] of Object.entries(x?.sets || {})) week[g] = (week[g] || 0) + v;
-  // each day's share of the weekly target: by how often the group appears in that day's list
-  const W = weekTargets(T);
-  const weight = (t, g) => DAY_TYPES[t][1].filter(x => x === g).length;
-  const open = split.map((t, i) => (keep[i] ? null : t));
-  const quotaFor = t => {
-    const q = {};
-    for (const g of Object.keys(W)) {
-      const tot = open.reduce((s, x) => s + (x ? weight(x, g) : 0), 0);
-      if (tot && weight(t, g)) q[g] = Math.max(0, W[g] - (week[g] || 0)) * weight(t, g) / tot;
-    }
-    return q;
-  };
-  const quotas = open.map(t => t && quotaFor(t));
+  const W = weekTargets(T), open = weekdays.map((wd, i) => (keep[i] ? null : wd)), nOpen = open.filter(x => x != null).length;
   // a hard day for a group, so the next day can train something else
   const cap = Object.fromEntries(Object.keys(W).map(g => [g, T.groups[g].level === 'keep' ? 5 : Math.max(6, Math.ceil(T.groups[g].hi / 2))]));
-  // cardio from the goal, spread over the open days, minus the other activity in the profile
-  const nOpen = open.filter(Boolean).length;
-  const done = already.reduce((s, items) => s + cardioPerSession(items), 0) + acts.reduce((s, x) => s + (x?.cardio || 0), 0);
-  const want = G.sessionCardio ? Math.max(0, Math.min(G.cardio[1], 200) - T.otherCardio - done) : 0;
-  // at most about a third of the workout, so the strength work keeps its time
-  const per = want && nOpen ? Math.min(40, Math.floor(T.minutes / 3 / 5) * 5, Math.max(10, Math.round(want / nOpen / 5) * 5)) : 0;
-  const bal = { push: 0, pull: 0 };
-  for (const items of already) for (const it of items) { const pp = EX[it.ex] && pushPull(it); if (pp) bal[pp] += it.sets; }
+  const before = { push: 0, pull: 0, days: already.map((items, wd) => { const g = groupSets(items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio)); for (const [k, v] of Object.entries(acts[wd]?.sets || {})) g[k] = (g[k] || 0) + v; return g; }) };
+  for (const items of already) for (const it of items) { const pp = EX[it.ex] && pushPull(it); if (pp) before[pp] += it.sets; }
 
-  const count = {}, seen = {}, usedWeek = new Set(), usedType = {};
-  split.forEach(t => { count[t] = (count[t] || 0) + 1; });
-  const plan = weekdays.map((wd, i) => {
-    const date = addDays(start, wd), type = split[i], base = DAY_TYPES[type][0];
-    seen[type] = (seen[type] || 0) + 1;
-    const name = base + (count[type] > 1 ? ` ${'ABC'[seen[type] - 1]}` : '');
-    if (keep[i]) return { date, type, name, keep: true };
-    const items = dayWorkout(type, { G, T, pool, quota: quotas[i], week, cap, bal, usedWeek, usedType: usedType[base] = usedType[base] || new Set(), rnd, cardioMin: per, equip, seed: seed + i });
-    return { date, type, name, items };
-  });
-  // cardio the strength days can't hold goes on free days, keeping at least one full rest day
-  if (restCardio && G.cardioMust) {
-    const planned = done + plan.reduce((s, d) => s + (d.items ? cardioPerSession(d.items) : 0), 0);
-    let need = Math.max(0, (T.goal === 'lose' ? 200 : G.cardio[0]) - T.otherCardio - planned);
-    const free = [0, 1, 2, 3, 4, 5, 6].filter(wd => !weekdays.includes(wd)).map(wd => addDays(start, wd))
-      .filter(date => date >= today && !(existing(date) || []).length && !extra(date)?.any);
-    // days with nothing at all in them after this plan: at least one stays a full rest day
-    const restDays = [0, 1, 2, 3, 4, 5, 6].filter(wd => !weekdays.includes(wd) && !already[wd].length && !acts[wd]?.any).length;
-    const k = Math.min(free.length, Math.max(0, restDays - 1), Math.ceil(need / 45));
-    // spread over the free days
-    const pick = k ? Array.from({ length: k }, (_, j) => free[Math.floor((j + 0.5) * free.length / k)]) : [];
-    for (const [j, date] of pick.entries()) {
-      const m = Math.min(45, Math.max(20, Math.ceil(need / (k - j) / 5) * 5));
-      const c = cardioItem(m, equip, seed + j + 3);
-      if (!c) break;
-      need -= m;
-      plan.push({ date, type: 'cardio', name: 'Cardio', items: [c], cardioDay: true });
+  // ---- cardio from the goal: after the strength work, or on free days with at least one full rest day left
+  const done = already.reduce((s, items) => s + cardioPerSession(items), 0) + acts.reduce((s, x) => s + (x?.cardio || 0), 0) + T.otherCardio;
+  const free = restCardio && G.cardioMust ? [0, 1, 2, 3, 4, 5, 6].filter(wd => !weekdays.includes(wd)).map(wd => addDays(start, wd)).filter(date => date >= today && !(existing(date) || []).length && !extra(date)?.any) : [];
+  const restDays = [0, 1, 2, 3, 4, 5, 6].filter(wd => !weekdays.includes(wd) && !already[wd].length && !acts[wd]?.any).length;
+  const most = Math.min(free.length, Math.max(0, restDays - 1)), longest = Math.max(30, Math.min(50, T.minutes));
+  // per: minutes after each strength workout. The free days take what is still missing.
+  const cardioPlan = per => {
+    const aim = T.goal === 'lose' ? 200 : G.cardio[0], need = Math.max(0, aim - done - per * nOpen), k = Math.min(most, Math.ceil(need / longest));
+    const mins = []; let left = need;
+    for (let j = 0; j < k; j++) { const m = Math.min(longest, Math.max(20, Math.ceil(left / (k - j) / 5) * 5)); mins.push(m); left -= m; }
+    const total = done + per * nOpen + mins.reduce((x, y) => x + y, 0);
+    return { per, mins, cost: (total < G.cardio[0] && G.cardioMust ? 6 + (G.cardio[0] - total) * (G.sets[0] >= 10 ? 1.1 : 2) : 0) + Math.max(0, aim - total) * 0.1 + Math.max(0, total - Math.max(aim, done)) * 0.06 + k * 2 };
+  };
+  const pers = G.sessionCardio && nOpen && done < G.cardio[1] ? [0, 10, 15, 20, 25, 30, 35, 40].filter(m => !m || (m <= T.minutes / 2 && m * nOpen <= Math.max(10 * nOpen, G.cardio[1] - done + 25))) : [0];
+
+  // ---- first versions: every way to divide the body over the days, with every amount of cardio
+  const tries = [], names = new Set();
+  for (const em of [T.emphasis, 'balanced', 'lower', 'upper']) {
+    const split = splitFor(weekdays, em);
+    if (names.has(split.join())) continue;
+    names.add(split.join());
+    const types = Object.fromEntries(weekdays.map((wd, i) => [wd, split[i]]));
+    const weight = (t, g) => dayGroups(t).filter(x => x === g).length;
+    const quotaFor = t => {
+      const q = {};
+      for (const g of Object.keys(W)) {
+        const tot = open.reduce((s, wd) => s + (wd == null ? 0 : weight(types[wd], g)), 0);
+        if (tot && weight(t, g)) q[g] = Math.max(0, W[g] - (week[g] || 0)) * weight(t, g) / tot;
+      }
+      return q;
+    };
+    for (const per of pers) {
+      const rnd = rng(seed * 7919 + 13), sofar = { ...week }, bal = { push: before.push, pull: before.pull }, usedWeek = new Set(), usedType = {}, lifts = {};
+      for (const wd of open) {
+        if (wd == null) continue;
+        const type = types[wd], base = DAY_TYPES[type][0];
+        lifts[wd] = dayWorkout(type, { G, T, pool, quota: quotaFor(type), week: sofar, cap, bal, usedWeek, usedType: usedType[base] = usedType[base] || new Set(), rnd, cardio: per ? cardioItem(per, equip, seed) : null });
+      }
+      const ctx = { T, pool, before, types, cardio: per, room: new Set([...Object.keys(lifts).map(Number), ...before.days.map((g, i) => (Object.keys(g).length ? i : -1)).filter(i => i >= 0)]).size };
+      const C = cardioPlan(per), extra = C.cost + (em === T.emphasis ? 0 : 5);
+      tries.push({ split, lifts, ctx, C, extra, first: improve(lifts, ctx, 0) + extra });
     }
   }
-  return plan.sort((a, b) => (a.date < b.date ? -1 : 1));
+  // ---- the most promising ones are worked out, and the one closest to the goal is the plan
+  tries.sort((x, y) => x.first - y.first);
+  const bySplit = {}, short = tries.filter(x => (bySplit[x.split.join()] = (bySplit[x.split.join()] || 0) + 1) <= 2).slice(0, 3);
+  for (const x of short) x.cost = improve(x.lifts, x.ctx) + x.extra;
+  const { split, lifts, C } = short.sort((x, y) => x.cost - y.cost)[0];
+
+  const count = {}, seen = {};
+  split.forEach(t => { const b = DAY_TYPES[t][0]; count[b] = (count[b] || 0) + 1; });
+  const plan = weekdays.map((wd, i) => {
+    const date = addDays(start, wd), type = split[i], base = DAY_TYPES[type][0];
+    seen[base] = (seen[base] || 0) + 1;
+    const name = base + (count[base] > 1 ? ` ${'ABC'[seen[base] - 1]}` : '');
+    if (keep[i]) return { date, type, name, keep: true };
+    const items = orderFor(lifts[wd].map(x => ({ ...x.o.shaped, sets: x.sets })), T), c = C.per ? cardioItem(C.per, equip, seed + i) : null;
+    return { date, type, name, items: c ? [...items, c] : items };
+  });
+  C.mins.forEach((m, j) => {
+    const c = cardioItem(m, equip, seed + j + 3);      // spread over the free days
+    if (c) plan.push({ date: free[Math.floor((j + 0.5) * free.length / C.mins.length)], type: 'cardio', name: 'Cardio', items: [c], cardioDay: true });
+  });
+  return plan.sort((x, y) => (x.date < y.date ? -1 : 1));
 }
 export const cardioPerSession = items => items.filter(it => EX[it.ex]?.rec.cardio).reduce((s, it) => s + (parseInt(it.reps) || 0), 0);
