@@ -1,5 +1,6 @@
 // Warm-up drills and stretches, and the routine recommended for a workout's muscle groups.
 import { EX, MUSCLES, withFocus } from './data.js';
+import { FLEX_MOVES } from './flex.js';
 
 const STAND = { P: [110, 80], t: -90, A1: [114, 158], A2: [110, 158], W1: ['S', 3, 53] };
 const SUPINE = { P: [118, 152], t: 181, h: 4, A1: [160, 158], A2: [156, 158] };
@@ -243,6 +244,15 @@ export const MOVES = [
       e: { h: 26, W1: ['S1', -8, 53] },
     },
   },
+  // ---------------- CORE (for the guided routines) ----------------
+  { id: 'co-vacuum', kind: 'core', use: 'stomach-vacuum', name: 'Stomach vacuum', dose: '3 × 20 s', sec: 90, steps: ['Stand tall and breathe out through your mouth until your lungs feel empty.', 'Pull your belly button in toward your spine and hold it for 20 seconds with small breaths.', 'Take two normal breaths and repeat.'] },
+  { id: 'co-dead-bug', kind: 'core', use: 'dead-bug', name: 'Dead bug', dose: '8 each side', sec: 60, steps: ['Lie on your back, arms up, hips and knees at 90°.', 'Lower the opposite arm and leg slowly while your lower back stays on the floor.', 'Return and change sides with every rep.'] },
+  { id: 'co-bird-dog', kind: 'core', use: 'bird-dog', name: 'Bird dog', dose: '8 each side', sec: 70, steps: ['On hands and knees, pull your belly in so your back is flat.', 'Stretch one arm forward and the opposite leg back, level with your body.', 'Hold for 2 seconds and change sides with every rep.'] },
+  { id: 'co-side-plank', kind: 'core', use: 'side-plank', name: 'Side plank', dose: '30 s each side', sec: 60, steps: ['Lie on your side, elbow under your shoulder.', 'Lift your hips until your body is one straight line.', 'Too hard? Keep the lower knee on the floor.'] },
+  { id: 'co-plank', kind: 'core', use: 'plank', name: 'Plank', dose: '40 s', sec: 40, steps: ['Elbows under your shoulders, body in one straight line.', 'Squeeze your glutes and belly and keep breathing.', 'Put your knees down when your lower back starts to sink.'] },
+  { id: 'co-hollow', kind: 'core', use: 'hollow-hold', name: 'Hollow hold', dose: '2 × 20 s', sec: 60, steps: ['Lie on your back and press your lower back into the floor.', 'Lift your head, shoulders and legs. Arms past your ears, or forward to make it easier.', 'Hold for 20 seconds, rest for 20 and repeat.'] },
+  // ---------------- MOBILITY, FLEXIBILITY, POSITIONS ----------------
+  ...FLEX_MOVES,
 ];
 
 // Fill in borrowed illustrations and the muscle fields the figure engine expects.

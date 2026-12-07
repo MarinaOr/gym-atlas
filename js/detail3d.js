@@ -91,6 +91,7 @@ const sideCrunch = (h, b) => {
 };
 const HIP = { h: 'hip', pole: [1, 0.5, 0] };                            // the free hand
 const LAT = { st: 0.14, yaw: 125, noprops: ['rect', 'line', 'pad'], extra: M.latPulldown };
+const LOWROW = { st: 0.14, pro: [10, -16], noprops: ['rect', 'line', 'pad', 'handle'], extra: M.lowRow, yaw: 68, pitch: 9 };
 const ROW = { st: 0.12, to: 0, pro: [8, -14], plate: ['pad'], noprops: ['line'], extra: M.cableRow };
 // Plate-loaded hip thrust machine: the seat with the belt swings up on two arms, the back pad tilts with the body
 const thrustMachine = ({ box, cyl, point, add, sub, unit, frameRot, X, Y, Z, R, G }) => {
@@ -240,6 +241,9 @@ const D = {
   'seated-cable-row@lats': { ...ROW, handle: 'bar', g: 0.185, h: 'sup', fl: 8 },
   'seated-cable-row@neutral': { ...ROW, handle: 'parallel', g: 0.235, h: 'par', fl: 34 },
   'seated-cable-row@upper': { ...ROW, handle: 'long', g: [0.4, 0.4], h: 'pro', fl: 75 },
+  'diverging-low-row': { ...LOWROW, g: [0.1, 0.27], h: 'neu', fl: 16 },
+  'diverging-low-row@wide': { ...LOWROW, g: [0.12, 0.33], h: [70, 70], fl: 52 },
+  'diverging-low-row@single': { ...LOWROW, arm1: { g: [0.1, 0.27], h: 'neu', fl: 16 }, arm2: { g: 0.1, h: 'neu', fl: 16, pro: 8 } },
   'machine-row': { g: 0.2, h: 'neu', fl: 22, st: 0.14, pro: [8, -14], noprops: ['rect', 'line', 'pad'], extra: M.rowMachine },
   'face-pull': { handle: 'rope', g: [0.05, 0.22], h: 'neu', fl: [10, 80], knob: 1, pro: [6, -12] },
   'face-pull@over': { handle: 'rope', g: [0.07, 0.2], h: 'pro', fl: [30, 85], knob: -1, pro: [6, -12] },
@@ -277,6 +281,10 @@ const D = {
   'cable-crunch': { handle: 'rope', g: 0.1, fl: 25, knob: -1, st: 0.12, to: 0 },
   'dead-bug': { g: 0.17, st: 0.1, to: 0, curl: 0.1 },
   'lying-leg-raise': { h: 'flat', g: 0.27, st: 0.05, to: 0 },
+  'stomach-vacuum': { body: { at: [0, 0.02, 0.87], belly: [0, 1] }, legs: { at: [0.12, 0.02, 0.07], foot: [0.14, -1, 0], kpole: [0, -1, 0] }, h: 'flat', hand: [0.1, 0.12, 1.6], fingers: [-1, 0.25, 0.3], palm: [-0.15, -1, 0.1], pole: [1, 0.15, 0.2], yaw: 72, pitch: 4, fit: 0.62, rise: 0.36, sec: 5 },
+  'bird-dog': { body: { at: [0, 0.2, 0.44], up: [0, -1, 0.05], nod: -12 }, leg1: { at: [0.1, 0.62, 0.065], kpole: [0, -1, -0.3], pt: 76 }, leg2: { at: [[0.1, 0.62, 0.06], [0.1, 0.86, 0.2], [0.09, 0.99, 0.47]], kpole: [[0, -1, -0.3], [0, -0.2, -1]], pt: [78, 20] }, arm2: { h: 'flat', palm: [0, 0, -1], fingers: [0, -1, 0], hand: [0.17, -0.28, 0.02], pole: [0.2, 1, 0] }, arm1: { hand: [[0.17, -0.28, 0.02], [0.2, -0.56, 0.26], [0.15, -0.76, 0.5]], h: 'flat', palm: [[0, 0, -1], [-1, 0, 0]], fingers: [0, -1, 0], pole: [0.3, 0.6, -0.6] }, yaw: 66, pitch: 12, fit: 1.14, sec: 4.6 },
+  'hollow-hold': { body: { at: [0, 0, 0.1], up: [[0, 1, 0.02], [0, 1, 0.06]], flex: [18, 22], nod: [22, 12], down: 1 }, legs: { j: [[92, 0, 0, 88], [26, 0, 0, 1]], pt: [10, 50] }, arms: { sweep: { az: 90, el: [-24, 76], ext: 0.97 }, h: 0, curl: 0.1 }, yaw: 72, pitch: 10, sec: 5 },
+  'pallof-press': { handle: 'single', shared: true, hands: [[0, -0.22, 1.2], [0, -0.38, 1.21], [0, -0.54, 1.21]], stack: [0, 0.1, 1], g: 0, pole: [0.45, 0.2, -1], yaw: 34, pitch: 12, bad: { tw: -34, hands: [[-0.28, -0.46, 1.2], [-0.28, -0.46, 1.2], [-0.28, -0.46, 1.2]] } },
   'ab-wheel': { g: 0.14, h: 'pro', fl: 8, st: 0.1, to: 0 },
   'ab-crunch-machine': { g: 0.2, fl: 30, st: 0.13, rest: 0, curl: 1, noprops: ['rect', 'line', 'circ'], extra: M.crunchMachine },
   'knee-raise-station': { g: 0.24, h: 'neu', fl: 0, st: 0.06, noprops: ['rect', 'pad', 'line'], extra: M.captain },
@@ -338,6 +346,7 @@ for (const h of ['high', 'mid', 'low']) for (const b of ['kneel', 'stand', 'sit'
 const NONE = {};
 // Focus options ("hip-thrust@hams") start from the exercise's details
 export function detailFor(ex) {
+  if (ex.d3) return ex.d3;                                    // positions and flexibility bring their own (js/flex.js)
   const own = D[ex.id.split('#')[0]], base = D[ex.id.split(/[@#]/)[0]];
   return own || base || NONE;
 }

@@ -7,6 +7,8 @@ import { play3D, supported, musclePicture } from './viewer3d.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import { routine, totalMin, MOVE } from './mobility.js';
+import { KINDS, FLOW, flowMoves, flowDone, setFlowDone, twoSided } from './flows.js';
+import moveViews, { sectionBar, TAG } from './moveviews.js';
 import { evaluate, evaluateWeek } from './plancheck.js';
 import './setup.js';
 import { RENDERS, FORM_PICS } from './renders.js';
@@ -203,16 +205,21 @@ function route() {
   scrollMem[lastHash] = window.scrollY;
   lastHash = location.hash;
   anim?.stop(); anim = null;
-  stopFollow();
+  stopFollow(); X.stopWatch();
   document.body.classList.remove('has-cta', 'following');
   const [r, a, b] = (location.hash.slice(2) || 'today').split('/');
   const tab = r === 'day' || r === 'routine' ? ((a || today()) === today() ? 'today' : 'cal')
-    : { today: 'today', ex: 'ex', cal: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', week: 'plans', stats: 'stats', me: '' }[r] ?? 'today';
+    : { today: 'today', ex: 'ex', cal: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', week: 'plans', moves: 'ex', move: 'ex', flow: 'ex', challenges: 'plans', challenge: 'plans', stats: 'stats', me: '' }[r] ?? 'today';
   document.querySelectorAll('.nav a').forEach(n => n.classList.toggle('on', n.dataset.tab === tab));
   if (r === 'ex' && a) exerciseView(decodeURIComponent(a), b || '');
   else if (r === 'cal') calendarView();
   else if (r === 'day') dayView(a || today());
   else if (r === 'routine') routineView(a || today(), b === 'stretch' ? 'stretch' : 'warmup');
+  else if (r === 'moves') X.movesView(a);
+  else if (r === 'move') X.moveView(a);
+  else if (r === 'flow') routineView(today(), 'flow:' + a);
+  else if (r === 'challenges') X.challengesView();
+  else if (r === 'challenge') X.challengeView(a);
   else if (r === 'plans') plansView();
   else if (r === 'plan') planView(a);
   else if (r === 'gen') genView();
@@ -255,7 +262,7 @@ function todayView() {
     main = `<section class="hero-card empty-card">
       <span class="eyebrow">${rest ? 'Rest day' : 'Nothing planned yet'}</span>
       <h2>${acts.length ? 'Active day' : rest ? 'Recover today' : 'Ready when you are'}</h2>
-      <p class="muted small">${acts.length ? `${acts.map(a => esc(activityName(a))).join(', ')} logged.` : rest ? 'Muscles grow while they recover. A walk or some stretching is a good idea.' : "Today is one of your training days. Plan the week or pick a workout for today."}</p>
+      <p class="muted small">${acts.length ? `${acts.map(a => esc(activityName(a))).join(', ')} logged.` : rest ? 'Muscles grow while they recover. A walk or <a class="in-link" href="#/moves/flex">some stretching</a> is a good idea.' : "Today is one of your training days. Plan the week or pick a workout for today."}</p>
       <div class="btn-row two-btns">${rest ? `<a class="btn" href="#/day/${t}">${small(ICON.plus)} Workout anyway</a>` : `<button class="btn primary" data-act="load-plan" data-date="${t}">${small(ICON.clipboard)} Pick a workout</button>`}
         <a class="btn ${rest ? 'primary' : ''}" href="#/week/${start}">${small(ICON.spark)} Plan my week</a></div></section>`;
   }
@@ -288,12 +295,15 @@ function todayView() {
       <a class="goal-chip" href="#/me">${small(ICON.target, 14)} ${esc(goal)}</a></div>
     ${main}
     ${nextHTML}
+    ${X.todayHTML()}
     ${weekHTML}
     <div class="qa-grid">
       ${tile(`#/week/${start}`, ICON.spark, 'Plan my week', 'Workouts for your goal')}
       ${tile('', ICON.pulse, 'Log an activity', 'Class, ride, hike…', 'act-add')}
       ${tile('#/gen', ICON.clipboard, 'Create a plan', 'Pick muscles and time')}
       ${tile('#/ex', ICON.dumbbell, 'Exercises', 'Form guides & muscles')}
+      ${tile('#/moves/mobility', ICON.leaf, 'Mobility & flexibility', 'Guided routines, splits, bridge…')}
+      ${tile('#/challenges', ICON.target, 'Challenges', 'Plank, push-ups, pull-up, splits…')}
     </div>`;
 }
 
@@ -315,7 +325,7 @@ function keepSide(root, draw) {
 
 function libraryView() {
   setTop('Exercises');
-  view.innerHTML = `
+  view.innerHTML = `${sectionBar('')}
     <div class="toolbar"><input class="search" id="q" type="search" placeholder="Search exercises or muscles" value="${esc(LS.q)}" autocomplete="off"></div>
     <div id="chips"></div><div id="list"></div>`;
   renderChips(); renderList();
@@ -371,9 +381,10 @@ function renderList() {
   }
   secs = secs.filter(s => s.items.length);
   const what = [g ? (LS.sub === 'all' ? g.name : MUSCLES[LS.sub].name) : '', LS.equip.map(q => EQUIP[q]).join(' or '), LS.q ? `“${esc(LS.q)}”` : ''].filter(Boolean).join(' + ');
-  $('#list').innerHTML = secs.length
-    ? secs.map(s => `<div class="group-title"><h2>${s.t}</h2><span>${s.items.length}</span></div><div class="grid">${s.items.map(([e, f]) => card(e, f)).join('')}</div>`).join('')
-    : `<div class="empty">No exercises for ${what || 'this filter'}.<br><button class="btn sm" style="margin-top:10px" data-act="lib-clear">Clear filters</button></div>`;
+  const also = X.findMoves(LS.q);
+  $('#list').innerHTML = (secs.length || !also ? '' : also) + (secs.length
+    ? secs.map(s => `<div class="group-title"><h2>${s.t}</h2><span>${s.items.length}</span></div><div class="grid">${s.items.map(([e, f]) => card(e, f)).join('')}</div>`).join('') + also
+    : also ? '' : `<div class="empty">No exercises for ${what || 'this filter'}.<br><button class="btn sm" style="margin-top:10px" data-act="lib-clear">Clear filters</button></div>`);
 }
 
 // ---------- exercise detail ----------
@@ -563,6 +574,14 @@ function linked(id) {
   if (!it || it.ex !== id) return null;
   return { it, name: src[1], page: F.page, save(focus) { it.focus = focus; if (F.kind === 'wk') WK.edited = true; save(); } };
 }
+const heroHTML = d => `<div class="hero ${is3D(d) ? 'is3d' : ''}"><div class="fig-box" id="anim"></div>
+      <div class="hero-ctl">
+        <button class="play" data-act="anim-toggle" aria-label="Pause">${ICON.pause}</button>
+        <input class="pos" id="anim-pos" type="range" min="0" max="999" value="0" aria-label="Moment of the movement">
+        <button class="slow" id="anim-slow" data-act="anim-slow" aria-pressed="false">½×</button>
+        <div class="seg" id="anim-seg"><button data-act="anim-show" data-k="0">Start</button><button data-act="anim-show" data-k="1">End</button></div>
+      </div>${r3d(d) ? `<button class="play grow" data-act="hero-grow" aria-label="Make the picture bigger">${ICON.grow}</button>` : ''}</div>
+    ${r3d(d) ? camRow() : ''}`;
 function exerciseView(id, fid = '') {
   const ex = EX[id];
   if (!ex) { location.hash = '#/ex'; return; }
@@ -573,14 +592,7 @@ function exerciseView(id, fid = '') {
   const last = lastPerf(id, '9999-12-31', ex.focus ? fid : undefined);
   const dodont = dodontHTML(ex, fid);
   view.innerHTML = `
-    <div class="hero ${is3D(d) ? 'is3d' : ''}"><div class="fig-box" id="anim"></div>
-      <div class="hero-ctl">
-        <button class="play" data-act="anim-toggle" aria-label="Pause">${ICON.pause}</button>
-        <input class="pos" id="anim-pos" type="range" min="0" max="999" value="0" aria-label="Moment of the movement">
-        <button class="slow" id="anim-slow" data-act="anim-slow" aria-pressed="false">½×</button>
-        <div class="seg" id="anim-seg"><button data-act="anim-show" data-k="0">Start</button><button data-act="anim-show" data-k="1">End</button></div>
-      </div>${r3d(d) ? `<button class="play grow" data-act="hero-grow" aria-label="Make the picture bigger">${ICON.grow}</button>` : ''}</div>
-    ${r3d(d) ? camRow() : ''}
+    ${heroHTML(d)}
     <div class="ex-head"><h1>${ex.name}</h1>
       <div>${fid ? `<span class="tag lvl">${esc(focusTag(ex, fid))}</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button><span class="tag">${HARD_NAME[ex.level]} to learn</span><span class="tag">${ex.reps}</span></div></div>
     ${L ? `<div class="from-bar">${small(ICON.clipboard, 18)}<span><b>In ${esc(L.name)}</b>${Array.isArray(L.it.sets) ? L.it.sets.length : L.it.sets} × ${esc(L.it.reps)}${ex.focus ? `. The ${focusWord(ex).toLowerCase()} you choose here is saved there.` : ''}</span></div>` : ''}
@@ -752,7 +764,7 @@ function dayView(date) {
     <div class="t"><b>${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</b>${rel ? `<span class="small muted">${rel}</span>` : ''}</div>
     <a class="icon-btn" href="#/day/${addDays(date, 1)}" aria-label="Next day">${ICON.next}</a></div>`;
   if (!has) {
-    view.innerHTML = `${nav}<div class="empty">${ICON.cal}<p>${activitiesOn(date).length ? 'No workout from a plan on this day.' : 'No workout on this day yet.'}</p></div>${activitiesHTML(date)}
+    view.innerHTML = `${nav}<div class="empty">${ICON.cal}<p>${activitiesOn(date).length ? 'No workout from a plan on this day.' : 'No workout on this day yet.'}</p></div>${X.dayHTML(date)}${activitiesHTML(date)}
       <button class="opt" data-act="load-plan"><span class="ic">${ICON.clipboard}</span><div><b>Load a plan</b><span>For example Glutes & Quads Day, Push Day, or one of yours</span></div></button>
       <button class="opt" data-act="gen-for-day"><span class="ic">${ICON.spark}</span><div><b>Create a plan for me</b><span>Pick muscle groups, 4 to 20 exercises and optional cardio</span></div></button>
       <button class="opt" data-act="pick-ex"><span class="ic">${ICON.dumbbell}</span><div><b>Build a custom workout</b><span>Pick exercises from the library</span></div></button>`;
@@ -771,7 +783,7 @@ function dayView(date) {
     ${routineHTML(date, s, 'stretch')}
     <button class="btn block check-btn" data-act="day-check">${small(ICON.shield)} Check this workout</button>
     ${!s.done ? `<button class="btn ${allDone ? 'primary' : ''} block lg" style="margin-top:10px" data-act="toggle-done">${small(ICON.check)} Finish workout</button>` : ''}
-    ${activitiesHTML(date)}`;
+    ${X.dayHTML(date)}${activitiesHTML(date)}`;
 }
 // Time, energy and sets for the day at a glance; "Details" explains both estimates.
 function daySummary(date) {
@@ -937,6 +949,7 @@ function checkComplete() {
 // ---------- rest between sets ----------
 // The next set to do after the one that started the countdown: the same exercise first, then the ones after it
 function nextSet(R) {
+  if (R.ch) return X.nextOf(R);
   const s = getSession(R.date);
   if (!s?.items.length || s.done) return null;
   const from = s.items[R.i]?.ex === R.ex ? R.i : Math.max(0, s.items.findIndex(it => it.ex === R.ex));
@@ -996,12 +1009,16 @@ function celebrate(s) {
   const vol = lifts.reduce((n, it) => n + it.sets.filter(x => x.done).reduce((m, x) => m + (x.w || 0) * (x.r || 0), 0), 0);
   const cmin = s.items.filter(it => isCardio(it.ex)).reduce((n, it) => n + it.sets.filter(x => x.done).reduce((m, x) => m + (x.r || 0), 0), 0);
   const ups = lifts.filter(it => { const last = lastPerf(it.ex, curDate, EX[it.ex]?.focus ? it.focus || '' : undefined); const top = Math.max(0, ...it.sets.map(x => x.w || 0)); return last && top > Math.max(0, ...last.sets.map(x => x.w || 0)); }).length;
+  party('🏆', 'Workout complete!', `${sets} sets${vol ? ` · ${disp(vol)} ${unit()} lifted` : ''}${cmin ? ` · ${cmin} min cardio` : ''} · ≈ ${fmtKcal(doneKcal(s))}${ups ? ` · 💪 heavier than last time on ${ups} exercise${ups > 1 ? 's' : ''}` : ''}`);
+}
+function party(emoji, title, sub) {
+  document.querySelector('.celebrate')?.remove();
   const EMO = ['🎉', '💪', '🔥', '🏆', '⭐', '🥳', '👏', '✨'];
   const wrap = document.createElement('div');
   wrap.className = 'celebrate';
   wrap.innerHTML = Array.from({ length: 34 }, () => `<span style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 0.9).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;font-size:${22 + Math.random() * 22 | 0}px">${EMO[Math.random() * EMO.length | 0]}</span>`).join('') +
-    `<div class="cele-card"><div class="cele-big">🏆</div><b>Workout complete!</b>
-      <span>${sets} sets${vol ? ` · ${disp(vol)} ${unit()} lifted` : ''}${cmin ? ` · ${cmin} min cardio` : ''} · ≈ ${fmtKcal(doneKcal(s))}${ups ? ` · 💪 heavier than last time on ${ups} exercise${ups > 1 ? 's' : ''}` : ''}</span>
+    `<div class="cele-card"><div class="cele-big">${emoji}</div><b>${title}</b>
+      <span>${sub}</span>
       <button class="btn primary">Nice!</button></div>`;
   document.body.append(wrap);
   navigator.vibrate?.([40, 60, 40]);
@@ -1011,6 +1028,7 @@ function celebrate(s) {
 }
 
 // ---------- warm-up & stretching ----------
+const routineMoves = (s, kind) => { const l = routine(s.items, kind); return [...l, ...(s.extra?.[kind] || []).map(id => MOVE[id]).filter(m => m && !l.includes(m))]; };
 const ROUTINE_OPEN = {}; // "kind|date" -> open/closed chosen by the user
 // Lighter sets before the first heavy lifts: about 50% x 10 and 75% x 5 of the day's working weight.
 function rampUp(date, s) {
@@ -1031,7 +1049,7 @@ function rampUp(date, s) {
 }
 const rampLoad = (ex, kg) => { if (!usesBar(ex) || barFor(ex).fixed) return ''; const p = platesFor(kg, barFor(ex).kg); return p.list.length ? ` (${p.list.join(' + ')} per side)` : ' (empty bar)'; };
 function routineHTML(date, s, kind) {
-  const moves = routine(s.items, kind);
+  const moves = routineMoves(s, kind);
   if (!moves.length) return '';
   const done = s.routine?.[kind] || {};
   const ramp = kind === 'warmup' ? rampUp(date, s) : [];
@@ -1041,10 +1059,10 @@ function routineHTML(date, s, kind) {
   const open = ROUTINE_OPEN[kind + '|' + date] ?? false;
   const complete = nDone === ids.length;
   const mins = totalMin(moves) + ramp.length * 2;
-  const row = (id, fig, title, sub, info) => `<div class="rt ${done[id] ? 'done' : ''}">
+  const row = (id, fig, title, sub, info, own) => `<div class="rt ${done[id] ? 'done' : ''}">
       <button class="fig-box rt-fig" ${info ? `data-act="move-info" data-id="${info}"` : 'tabindex="-1"'}>${fig}</button>
       <button class="rt-t" ${info ? `data-act="move-info" data-id="${info}"` : 'tabindex="-1"'}><b>${title}</b><span>${sub}</span></button>
-      <button class="chk" data-act="routine-check" data-kind="${kind}" data-id="${id}" aria-label="Mark ${esc(title)} done">${ICON.check}</button></div>`;
+      ${own ? `<button class="icon-btn" data-act="move-rm" data-kind="${kind}" data-id="${id}" aria-label="Remove ${esc(title)}">${ICON.x}</button>` : ''}<button class="chk" data-act="routine-check" data-kind="${kind}" data-id="${id}" aria-label="Mark ${esc(title)} done">${ICON.check}</button></div>`;
   return `<section class="routine ${kind} ${complete ? 'complete' : ''}">
     <div class="routine-head">
       <button class="rt-toggle" data-act="routine-toggle" data-kind="${kind}" aria-expanded="${open}">
@@ -1054,7 +1072,7 @@ function routineHTML(date, s, kind) {
         <span class="rt-chev">${open ? ICON.up : ICON.down}</span></button>
       ${complete ? '' : `<a class="rt-play" href="#/routine/${date}/${kind}" aria-label="Follow the ${kind === 'warmup' ? 'warm-up' : 'stretching'} with a timer">${ICON.play}</a>`}</div>
     ${open ? `<div class="routine-list">
-      ${moves.map(m => row(m.id, thumb(m), m.name, m.dose, m.id)).join('')}
+      ${moves.map(m => row(m.id, thumb(m), m.name, m.dose, m.id, s.extra?.[kind]?.includes(m.id))).join('')}
       ${ramp.map(r => row('ramp:' + r.ex.id, thumb(r.ex), `Ramp-up sets: ${r.ex.name}`, `${r.sets.map(x => `${x.reps} × ${fmtW(x.kg)}${rampLoad(r.ex, x.kg)}`).join(' · ')} · then your working sets`, '')).join('')}
       <p class="note" style="margin:4px 2px 0">Picked for the muscles in today's workout. Tap a move to see how to do it.</p>
     </div>` : ''}</section>`;
@@ -1063,36 +1081,40 @@ function routineHTML(date, s, kind) {
 // All moves on one page with their animation, steps and a timer. "Follow along" walks through them:
 // 5 s to get ready, then the move's time (with a "switch sides" cue halfway for one-sided moves).
 const fmtClock = sec => `${Math.floor(sec / 60)}:${String(Math.max(0, Math.round(sec)) % 60).padStart(2, '0')}`;
-const twoSided = m => /each (side|leg|way|arm)/i.test(m.dose);
 let FOLLOW = null;   // { date, kind, ids, i, phase: 'ready' | 'go' | 'done', left, total, paused, timer, wake }
 const routineAnims = [];
+// What the page shows: a routine of a workout ('warmup', 'stretch') or a guided one ('flow:<id>')
+const rtHere = () => { const [r, a, b] = location.hash.slice(2).split('/'); return r === 'flow' ? [today(), 'flow:' + a] : r === 'move' ? [today(), 'flow:one-' + a] : [a, b === 'stretch' ? 'stretch' : 'warmup']; };
 function routineData(date, kind) {
+  if (kind.startsWith('flow:')) { const f = FLOW[kind.slice(5)]; return f ? { flow: f, moves: flowMoves(f), ramp: [], done: flowDone(f.id, date) } : null; }
   const s = getSession(date);
   if (!s) return null;
-  const moves = routine(s.items, kind);
+  const moves = routineMoves(s, kind);
   const ramp = kind === 'warmup' ? rampUp(date, s) : [];
   return { s, moves, ramp, done: s.routine?.[kind] || {} };
 }
 function routineView(date, kind) {
   const R = routineData(date, kind);
-  const title = kind === 'warmup' ? 'Warm-up' : 'Stretching';
-  setTop(title, { back: `#/day/${date}` });
+  const flow = R?.flow, title = flow ? flow.name : kind === 'warmup' ? 'Warm-up' : 'Stretching', low = !flow && kind === 'warmup';
+  if (!R && kind.startsWith('flow:')) { location.hash = '#/moves/mobility'; return; }
+  setTop(title, { back: flow ? true : `#/day/${date}` });
   if (!R || !R.moves.length) { view.innerHTML = `<div class="empty"><p>No workout on this day, so there is no ${title.toLowerCase()} to show.</p><a class="btn" href="#/day/${date}">Back to the day</a></div>`; return; }
   const { moves, ramp, done } = R;
   const nDone = moves.filter(m => done[m.id]).length;
   const mins = totalMin(moves) + ramp.length * 2;
   view.innerHTML = `
-    <div class="rt-page-head ${kind}">
-      <div><b>${title} · about ${mins} min</b><span>${moves.length} moves${ramp.length ? ` + ramp-up sets` : ''} · ${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
+    <div class="rt-page-head ${flow ? 'stretch' : kind}">
+      <div><b>${esc(title)} · about ${mins} min</b><span>${moves.length} move${moves.length === 1 ? '' : 's'}${ramp.length ? ` + ramp-up sets` : ''} · ${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
       <div class="rt-progress"><span style="width:${(nDone / moves.length) * 100}%"></span></div>
       <button class="btn primary block" data-act="follow-start">${ICON.play} ${nDone && nDone < moves.length ? 'Continue' : 'Start'} follow-along</button>
-      <p class="note" style="margin:8px 0 0">${kind === 'warmup' ? 'Move smoothly and gradually increase the range.' : 'Stretch to mild tension, not pain, and breathe slowly.'} Each move has a timer; the screen stays on while you follow along.</p>
+      <p class="note" style="margin:8px 0 0">${flow ? KINDS[flow.kind]?.note || '' : low ? 'Move smoothly and gradually increase the range.' : 'Stretch to mild tension, not pain, and breathe slowly.'} Each move has a timer; the screen stays on while you follow along.</p>
     </div>
     ${moves.map((m, i) => `<article class="rt-card ${done[m.id] ? 'done' : ''}" id="rt-${m.id}" data-id="${m.id}">
       <div class="fig-box rt-anim" data-anim="${m.id}"></div>
       <div class="rt-body">
         <div class="rt-title"><span class="rt-n">${i + 1}</span><b>${m.name}</b><span class="tag">${m.dose}</span></div>
         ${howHTML(m)}<ol class="steps">${m.steps.map(x => `<li>${x}</li>`).join('')}</ol>
+        ${m.easier ? `<p class="easier"><b>Easier:</b> ${m.easier}</p>` : ''}${m.care ? `<p class="easier"><b>Take care:</b> ${m.care}</p>` : ''}
         <p class="small muted" style="margin:4px 0 8px">Targets: ${musclesOf(m.pri)}</p>
         <div class="rt-actions"><button class="btn sm" data-act="follow-one" data-i="${i}">${small(ICON.play, 14)} ${fmtClock(m.sec)}</button>
           <button class="chk ${done[m.id] ? 'on' : ''}" data-act="rt-done" data-id="${m.id}" aria-label="Mark ${esc(m.name)} done">${ICON.check}</button></div>
@@ -1104,21 +1126,30 @@ function routineView(date, kind) {
         <p class="small muted" style="margin:0 0 8px">Lighter sets of your first heavy exercise so the muscles and joints are ready.</p>
         <div class="rt-actions"><span></span><button class="chk ${done['ramp:' + r.ex.id] ? 'on' : ''}" data-act="rt-done" data-id="ramp:${r.ex.id}" aria-label="Mark ramp-up sets done">${ICON.check}</button></div>
       </div></article>`).join('')}
-    <a class="btn block" style="margin-top:6px" href="#/day/${date}">${kind === 'warmup' ? 'Go to the workout' : 'Back to the workout'}</a>
+    <a class="btn block" style="margin-top:6px" href="${flow ? `#/moves/${KINDS[flow.kind] ? flow.kind : 'mobility'}` : `#/day/${date}`}">${flow ? 'More routines' : kind === 'warmup' ? 'Go to the workout' : 'Back to the workout'}</a>
     <div class="follow-bar" id="follow-bar" hidden></div>`;
   routineAnims.splice(0).forEach(a => a.stop());
   view.querySelectorAll('[data-anim]').forEach(el => routineAnims.push(heroAnim(el, MOVE[el.dataset.anim])));
   if (FOLLOW && FOLLOW.date === date && FOLLOW.kind === kind) drawFollow();
 }
 function setRoutineDone(date, kind, id, on) {
-  const s = getSession(date);
-  s.routine = s.routine || {};
-  const d = s.routine[kind] = s.routine[kind] || {};
-  d[id] = on; save();
+  let ended = false;
+  if (kind.startsWith('flow:')) ended = setFlowDone(kind.slice(5), id, on, date);
+  else {
+    const s = getSession(date);
+    s.routine = s.routine || {};
+    const d = s.routine[kind] = s.routine[kind] || {};
+    d[id] = on; save();
+  }
   const card = id.startsWith('ramp:') ? null : document.getElementById('rt-' + id);
   if (card) { card.classList.toggle('done', on); card.querySelector('[data-act="rt-done"]')?.classList.toggle('on', on); }
   const R = routineData(date, kind), bar = view.querySelector('.rt-progress span');
   if (bar && R) bar.style.width = `${(R.moves.filter(m => R.done[m.id]).length / R.moves.length) * 100}%`;
+  if (ended && !R.flow.one) {
+    const c = X.flowFinished(R.flow.id);
+    if (c) toast(`Counted in ${esc(c.name)}`, ['Open', `#/challenge/${c.id}`]);
+    else toast(`${esc(R.flow.name)} done 🎉`);
+  }
 }
 let audioCtx = null;
 function beep(freq = 880, ms = 160) {
@@ -1186,9 +1217,9 @@ function drawFollow(scroll) {
   if (scroll && card && F.phase !== 'done') card.scrollIntoView({ behavior: 'smooth', block: 'start' });
   bar.hidden = false;
   if (F.phase === 'done') {
-    const all = F.single ? '' : (F.kind === 'warmup' ? 'Warm-up done! 🔥 Time for the workout.' : 'Stretching done! 🧘 Great session.');
+    const flow = F.kind.startsWith('flow:'), all = F.single ? '' : flow ? 'Routine done! 🧘‍♀️ Well done.' : (F.kind === 'warmup' ? 'Warm-up done! 🔥 Time for the workout.' : 'Stretching done! 🧘 Great session.');
     bar.innerHTML = `<div class="fb-main"><div class="fb-t"><b>${all || `${m.name} done ✓`}</b></div></div>
-      <div class="fb-btns">${all ? `<a class="btn primary" href="#/day/${F.date}">${F.kind === 'warmup' ? 'Go to workout' : 'Back to workout'}</a>` : ''}<button class="btn" data-act="follow-stop">Close</button></div>`;
+      <div class="fb-btns">${all && !flow ? `<a class="btn primary" href="#/day/${F.date}">${F.kind === 'warmup' ? 'Go to workout' : 'Back to workout'}</a>` : ''}<button class="btn" data-act="follow-stop">Close</button></div>`;
     return;
   }
   const pct = Math.max(0, Math.min(1, 1 - F.left / F.total));
@@ -1205,7 +1236,7 @@ function moveSheet(id) {
   if (!m) return;
   sheet(`${sheetHead(esc(m.name))}<div class="sheet-body">
       <div class="fig-box" data-s="anim"></div>
-      <p style="margin:12px 0 6px"><span class="tag lvl">${m.kind === 'warmup' ? 'Warm-up' : 'Stretch'}</span><span class="tag">${m.dose}</span></p>
+      <p style="margin:12px 0 6px"><span class="tag lvl">${TAG[m.kind]}</span><span class="tag">${m.dose}</span></p>
       ${howHTML(m)}<ol class="steps">${m.steps.map(x => `<li>${x}</li>`).join('')}</ol>
       <p class="small muted">Targets: ${musclesOf(m.pri)}${m.sec_m.length ? ` · also ${musclesOf(m.sec_m)}` : ''}</p>
       <p class="note">${m.kind === 'stretch' ? 'Stretch to mild tension, not pain, and breathe slowly.' : 'Move smoothly and gradually increase the range.'}</p></div>`,
@@ -1509,6 +1540,7 @@ function plansView() {
       <a class="feature sm" href="#/gen"><span class="ic">${ICON.spark}</span><div><b>Create a plan</b><span>Pick muscles, size and equipment</span></div></a>
       <button class="feature sm" data-act="new-plan"><span class="ic">${ICON.plus}</span><div><b>Empty plan</b><span>Build it yourself</span></div></button>
     </div>
+    <a class="feature" style="margin-top:10px" href="#/challenges"><span class="ic">${ICON.target}</span><div><b>Challenges</b><span>Plank, push-ups, first pull-up, waist, splits and more, starting from what you can do now</span></div>${small(ICON.next, 20)}</a>
     <div class="group-title"><h2>My plans</h2><span>${mine.length}</span></div>
     ${mine.length ? mine.map(planCard).join('') : `<div class="sec small muted" style="margin-top:0">Plans you create, generate or customize appear here.</div>`}
     <div class="group-title"><h2>Ready-made plans</h2></div>
@@ -2062,7 +2094,7 @@ const ACT = {
     else if (restNow()?.i === idx) stopRest();
   },
   'next-set'(b) { const i = curItem(b), it = getSession(curDate).items[i]; tickSet(curDate, i, it.sets.findIndex(s => !s.done)); },
-  'rest-set'() { const R = restNow(), n = R && nextSet(R); if (n) tickSet(R.date, n.i, n.j); },
+  'rest-set'() { const R = restNow(), n = R && nextSet(R); if (n) R.ch ? X.setCount(R.ch, n.i, n.j + 1) : tickSet(R.date, n.i, n.j); },
   'rest-add'(b) { restAdd(Number(b.dataset.v)); },
   'rest-stop'() { stopRest(); },
   'rest-info'() { restInfo(sheet, sheetHead); },
@@ -2092,8 +2124,21 @@ const ACT = {
     save(); keepScroll(() => dayView(curDate));
   },
   'move-info'(b) { moveSheet(b.dataset.id); },
-  'follow-start'() { const [, , date, kind] = location.hash.split('/'); startFollow(date, kind === 'stretch' ? 'stretch' : 'warmup'); },
-  'follow-one'(b) { const [, , date, kind] = location.hash.split('/'); startFollow(date, kind === 'stretch' ? 'stretch' : 'warmup', Number(b.dataset.i)); },
+  'move-rm'(b) { const s = getSession(curDate), k = b.dataset.kind; s.extra[k] = s.extra[k].filter(x => x !== b.dataset.id); save(); keepScroll(() => dayView(curDate)); },
+  'move-go'(b) { const id = b.dataset.id; startFollow(today(), 'flow:one-' + id, 0); },
+  'move-add'(b) {
+    const m = MOVE[b.dataset.id], kind = m.kind === 'mobility' || m.kind === 'warmup' ? 'warmup' : 'stretch', name = kind === 'warmup' ? 'warm-up' : 'stretching';
+    pickDate(`Add ${esc(m.name)} to the ${name} of…`, d => {
+      const s = getSession(d);
+      if (!s?.items.length) { toast('No workout on that day yet. Plan one first', ['Open', `#/day/${d}`]); return; }
+      if (routineMoves(s, kind).includes(m)) { toast(`Already in the ${name} of that day`, ['Open', `#/day/${d}`]); return; }
+      s.extra = s.extra || {}; (s.extra[kind] = s.extra[kind] || []).push(m.id);
+      ROUTINE_OPEN[kind + '|' + d] = true; save();
+      toast(`Added to the ${name} of ${fmtDate(d)}`, ['Open', `#/day/${d}`]);
+    });
+  },
+  'follow-start'() { startFollow(...rtHere()); },
+  'follow-one'(b) { startFollow(...rtHere(), Number(b.dataset.i)); },
   'follow-pause'() { if (FOLLOW) { FOLLOW.paused = !FOLLOW.paused; drawFollow(); } },
   'follow-skip'() {
     const F = FOLLOW; if (!F) return;
@@ -2102,9 +2147,8 @@ const ACT = {
   },
   'follow-stop'() { stopFollow(); },
   'rt-done'(b) {
-    const [, , date, kind] = location.hash.split('/');
-    const R = routineData(date, kind === 'stretch' ? 'stretch' : 'warmup');
-    setRoutineDone(date, kind === 'stretch' ? 'stretch' : 'warmup', b.dataset.id, !R.done[b.dataset.id]);
+    const [date, kind] = rtHere();
+    setRoutineDone(date, kind, b.dataset.id, !routineData(date, kind).done[b.dataset.id]);
   },
   'plan-check'() { const c = planCheckCtx(); if (c) checkSheet(c); },
   'gen-check'() { checkSheet(genCheckCtx()); },
@@ -2629,7 +2673,7 @@ view.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!data.sessions || !data.profile) throw new Error('bad');
       if (!confirm('Replace all data on this phone with the backup?')) return;
-      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, bars: data.bars || {}, barKg: data.barKg || {}, mine: data.mine || {}, mineInfo: data.mineInfo || {} });
+      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, bars: data.bars || {}, barKg: data.barKg || {}, mine: data.mine || {}, mineInfo: data.mineInfo || {}, flows: data.flows || {}, challenges: data.challenges || {} });
       toast('Backup restored'); profileView();
     }).catch(() => toast('That file is not a Gym Atlas backup'));
   }
@@ -2644,6 +2688,11 @@ view.addEventListener('input', e => {
 // Select all text in a number field on focus so a new value can be typed straight away.
 view.addEventListener('focusin', e => { if (e.target.matches('.set-row input')) setTimeout(() => e.target.select(), 0); });
 
+const X = moveViews({
+  $, view, esc, small, ICON, thumb, setTop, sheet, sheetHead, toast, exHref, fmtClock, beep, party, keepScroll, navReplace, heroHTML, howHTML, musclePic, legendRows, drawMuscles,
+  startHero(m) { anim = heroAnim($('#anim'), m, heroOpts()); },
+});
+Object.assign(ACT, X.acts);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pendingInstall = e; });
 // ---------- back button ----------
 // Android's back button walks the browser history, and every screen (tabs included) adds an entry. Keep at

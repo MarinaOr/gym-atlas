@@ -35,13 +35,13 @@ const TABLE = {
   calves: { area: 'lower', mid: 'standing-calf-raise seated-calf-raise' },
   press: { area: 'chest', mid: 'bench-press incline-db-press machine-chest-press machine-dip' },
   fly: { area: 'chest', slow: 'db-fly cable-crossover pec-deck' },
-  pull: { area: 'pull', mid: 'lat-pulldown bb-row db-row seated-cable-row machine-row tbar-row', slow: 'straight-arm-pulldown' },
+  pull: { area: 'pull', mid: 'lat-pulldown bb-row db-row seated-cable-row machine-row diverging-low-row tbar-row', slow: 'straight-arm-pulldown' },
   shoulder: { area: 'arms', mid: 'ohp seated-db-press machine-shoulder-press', slow: 'upright-row' },
   delts: { area: 'arms', slow: 'lateral-raise front-raise machine-lateral-raise cable-lateral-raise reverse-pec-deck db-reverse-fly face-pull' },
   curl: { area: 'arms', slow: 'bb-curl hammer-curl preacher-curl cable-curl' },
   triceps: { area: 'arms', slow: 'triceps-pushdown overhead-extension skull-crusher cable-overhead-extension' },
   grip: { area: 'pull', mid: 'shrug farmers-carry' },
-  core: { area: 'core', slow: 'cable-crunch ab-crunch-machine cable-woodchop cable-side-crunch' },
+  core: { area: 'core', slow: 'cable-crunch ab-crunch-machine cable-woodchop cable-side-crunch pallof-press' },
 };
 const KIND = {};
 for (const [family, t] of Object.entries(TABLE)) for (const pace of ['fast', 'mid', 'slow']) for (const id of (t[pace] || '').split(' ').filter(Boolean)) KIND[id] = { family, area: t.area, pace };

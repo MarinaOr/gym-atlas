@@ -186,6 +186,22 @@ const rowMachine = q => {
   pipe([[-0.34, 0.5, 0.035], [0.34, 0.5, 0.035]], 0.03); pipe([[-0.36, -0.36, 0.035], [0.36, -0.36, 0.035]], 0.03); pipe([[0, -0.36, 0.2], [0, -0.6, 0.2]], 0.026);
   tower(q, { y: -0.78 });
 };
+// The arms hang from above and swing on slanting axles, so the handles move apart on the way back
+const lowRow = q => {
+  const k = kit(q), { both, pipe, seat, pad, G, hand, add, cyl, hold, grip } = k, T = 1.74, A = -0.22;
+  seat(0.29, 0.475, 0.2, 0.16); pad([0.145, 0.74], [0.13, 1.06], 0.26, -1, 0.09);
+  pipe([[0, 0.34, 0.035], [0, 0.34, 0.34]], 0.034); pipe([[0, 0.52, 0.035], [0, -1.12, 0.035]], 0.034); pipe([[0, -0.46, 0.035], [0, -0.4, 0.9], [0, 0.06, 0.9]], 0.03);
+  pipe([[-0.34, 0.5, 0.035], [0.34, 0.5, 0.035]], 0.03); pipe([[-0.38, -0.7, 0.035], [0.38, -0.7, 0.035]], 0.03);
+  pipe([[0, -0.7, 0.035], [0, -0.7, T], [0, A, T]], 0.036); pipe([[-0.3, A, T], [0.3, A, T]], 0.032);
+  both((s, i) => {
+    const p = [s * 0.2, A, T - 0.02], g = add(G[i], hand[i].th, 0.085), out = Math.max(0.1, Math.abs(g[0]));
+    cyl(add(p, [s * 0.05, 0.02, 0.02]), add(p, [-s * 0.05, -0.02, -0.02]), 0.042, 'metal');
+    const l1 = 0.88, l2 = 0.2, dy = g[1] - p[1], dz = g[2] - p[2], d = Math.min(Math.hypot(dy, dz), l1 + l2 - 0.001), a = Math.atan2(dz, dy) + Math.acos((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d));
+    const e = [s * (out * 0.8 + 0.1), p[1] + Math.cos(a) * l1, p[2] + Math.sin(a) * l1];
+    pipe([p, e, g], 0.021); grip(i, g);
+  });
+  tower(q, { y: -0.93, h: 1.5 }); pipe([[0, -0.93, 1.5], [0, -0.7, 1.5]], 0.026);
+};
 const latPulldown = q => {
   const k = kit(q), { both, pipe, seat, cyl, hold } = k, C = -0.58, T = zOf(-13) + 0.06;
   seat(0.25, 0.475, 0.26, 0.16); pipe([[0, 0.28, 0.035], [0, 0.28, 0.34]], 0.034); pipe([[0, 0.42, 0.035], [0, -1.05, 0.035]], 0.034);
@@ -294,4 +310,4 @@ const climber = old => q => {
   hold([0, f - 0.12, 0.34], [0.56, 0.12, 0.66], 'dark', 0.03); pipe([[-0.3, yOf(182), zOf(46)], [0.3, yOf(182), zOf(46)]], 0.028); screen(k, [0, yOf(182), zOf(46) + 0.1], 0.4, 0.26);
 };
 
-export const MACHINES = { legExtension, seatedCurl, lyingCurl, legPress, hackSquat, standingCalf, seatedCalf, smith, kickbackMachine, chestPress, shoulderPress, dipMachine, rowMachine, latPulldown, cableRow, flyMachine, lateralMachine, assisted, crunchMachine, captain, romanChair, preacher, tbar, treadmill, bike, elliptical, rower, climber };
+export const MACHINES = { legExtension, seatedCurl, lyingCurl, legPress, hackSquat, standingCalf, seatedCalf, smith, kickbackMachine, chestPress, shoulderPress, dipMachine, rowMachine, lowRow, latPulldown, cableRow, flyMachine, lateralMachine, assisted, crunchMachine, captain, romanChair, preacher, tbar, treadmill, bike, elliptical, rower, climber };

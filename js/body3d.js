@@ -101,11 +101,15 @@ function pushOff(p, rad, balls, parts) {
 }
 
 // ---------- pose ----------
+const armOf = (D, i) => (D.arms || D['arm' + i] ? { ...D, ...D.arms, ...D['arm' + i] } : D);
 const SIDE = { 1: 'r', 2: 'l' };         // 2D limb 1 = near the viewer / screen left = the body's right
 const val = (v, k) => (Array.isArray(v) ? v[0] + (v[1] - v[0]) * k : v);      // a number, or [start, end]
 // [x, y, z] or [[...], [...]] for start and end; x points away from the body's middle
 const val3 = (v, k, sg) => { const a = Array.isArray(v[0]) ? mixv(v[0], v[1], k) : v; return [a[0] * sg, a[1], a[2]]; };
 const v2 = val;
+const pv = (v, k, sg) => (Array.isArray(v[0]) && v.length > 2 ? (p => [p[0] * sg, p[1], p[2]])(along(v, k)) : val3(v, k, sg));
+// free body: a vector, [start, end], a list of three or more moments, or a function of the moment
+const path = (v, k) => (typeof v === 'function' ? v(k) : !Array.isArray(v[0]) ? v : v.length === 2 ? v[0].map((a, i) => a + (v[1][i] - a) * k) : along(v, k));
 // a smooth path through a list of points, evenly spread over the movement
 const along = (list, k) => {
   const n = list.length - 1, x = clamp(k, 0, 1) * n, i = Math.min(n - 1, Math.floor(x)), t = x - i, p = j => list[clamp(j, 0, n)];
@@ -164,14 +168,28 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
   const twist = (V('tw', 0) + V('roll', 0)) * RAD;
   const spineRot = (up, w) => { const R = frameRot(Z, X, up, left0); return twist && w ? mm(turn(up, twist * w), R) : R; };
   let root = add(J3('P'), [0, 0, V('dz', 0) + (D.hop && !bad ? D.hop * Math.sin(Math.PI * kk) : 0)]);
-  const roll = V('roll', 0) * RAD, Rp = spineRot(tangent(0.05), D.twp || (roll ? 1 : 0));
-  const build = () => {
+  const roll = V('roll', 0) * RAD; let Rp = spineRot(tangent(0.05), D.twp || (roll ? 1 : 0));
+  let build = () => {
     set('pelvis', Rp, sub(root, rot(Rp, sub(HIP0, h0('pelvis')))));
     for (const [n, u, w] of [['spine_01', 0.3, 0.35], ['spine_02', 0.5, 0.7], ['spine_03', 0.85, 1]]) set(n, spineRot(tangent(u), w), head(n));
     const up = rot(turn(X, lean), unit(sub(J3('H'), J3('N')))), look = D.look ?? 1;
     set('neck_01', spineRot(unit(mixv(rot(M[IX.spine_03][0], Z), up, 0.55)), look), head('neck_01'));
     set('head', spineRot(up, look), head('head'));
   };
+  // A body posed freely in the room (D.body), for floor work and positions a flat drawing can't describe.
+  // at: middle of the hips; up and fr: where the spine and the belly point; flex (+ rounded, - arched), side (+ to the left)
+  // and tw (+ to the left): degrees between hips and chest; nod and turn: the head against the chest; down: rests on the floor
+  const B = D.body, b = (n, def = 0) => (typeof B[n] === 'function' ? B[n](kk) : val(B[n] ?? def, kk));
+  const free = !B ? null : () => {
+    const u0 = path(B.up || Z, kk), R0 = frameRot(Z, FRONT, u0, B.fr ? path(B.fr, kk) : cross(X, u0)), bent = (f, s, w) => mm(mm(R0, turn(Z, w)), mm(turn(X, f), turn([0, 1, 0], s))), f = b('flex') * RAD, s = b('side') * RAD, w = b('tw') * RAD;
+    const thin = (R, v) => (v ? R.map(r => [r[0] * (1 - 0.04 * v), r[1] * (1 - 0.46 * v), r[2]]) : R);      // the belly drawn in
+    Rp = R0; set('pelvis', R0, sub(root, rot(R0, sub(HIP0, h0('pelvis')))));
+    set('spine_01', bent(f * 0.3, s * 0.3, w * 0.3), head('spine_01')); set('spine_02', bent(f * 0.65, s * 0.65, w * 0.65), head('spine_02')); set('spine_03', bent(f, s, w), head('spine_03'));
+    const n = b('nod') * RAD, t = b('turn') * RAD, C = M[IX.spine_03][0];
+    set('neck_01', mm(C, mm(turn(Z, t * 0.4), turn(X, n * 0.5))), head('neck_01')); set('head', mm(C, mm(turn(Z, t), turn(X, n))), head('head'));
+    if (B.belly) for (const q of ['spine_01', 'spine_02']) M[IX[q]][0] = thin(M[IX[q]][0], b('belly') * (q === 'spine_01' ? 1 : 0.75));
+  };
+  if (free) { root = path(B.at, kk); build = free; }
   build();
 
   // --- arms
@@ -193,13 +211,14 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
   const solveArms = () => {
     const rack = rackPoint(), Rs = M[IX.spine_03][0], up = rot(Rs, Z), fr = rot(Rs, FRONT);
     for (const i of '12') {
-      const s = SIDE[i], sg = s === 'l' ? 1 : -1, out = [sg, 0, 0], r0 = REST[s];
-      const Q = D['arm' + i] ? { ...D, ...D['arm' + i] } : D, v = (n, def) => val(Q[n] ?? def, kk);
+      const s = SIDE[i], sg = s === 'l' ? 1 : -1, out = B ? mul(rot(Rs, X), sg) : [sg, 0, 0], r0 = REST[s];
+      const Q = armOf(D, i), v = (n, def) => val(Q[n] ?? def, kk);
       let along = null;
       let g = rack && !Q.free ? add(rack, out, v('g', 0.3)) : J3((side && Q.h === 'flat' ? 'G' : 'W') + i);
       if (side && !(rack && !Q.free)) g = add(g, out, v('g', 0.2));
       if (Q.off) g = add(g, val3(Q.off, kk, sg));
       if (Q.grab) g = typeof Q.grab === 'function' ? Q.grab(kk) : Array.isArray(Q.grab[0]) ? mixv(Q.grab[0], Q.grab[1], kk) : Q.grab;        // a fixed point in the room
+      if (Q.hand) { const p = path(Q.hand, kk); g = [p[0] * sg, p[1], p[2]]; }                     // a point in the room, x away from the middle
       if (D.hands) {                                 // both hands together along a curve through three points
         const [a, b, c] = D.hands, q = 1 - kk, m = [0, 1, 2].map(j => 2 * b[j] - (a[j] + c[j]) / 2);
         g = add([0, 1, 2].map(j => q * q * a[j] + 2 * q * kk * m[j] + kk * kk * c[j]), out, v('g', 0.04));
@@ -209,7 +228,7 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
       if (Q.h === 'hip') g = point('pelvis', Q.hip ? val3(Q.hip, kk, sg) : [sg * 0.165, -0.05, 0.965]);                           // hand on the hip
       if (Q.on) { const [b, t, o] = Q.on, n = b.replace('*', s), e = NEXT[b.split('_')[0]], a = h0(n); g = point(n, add(e ? add(a, sub(h0(e + '_' + n.slice(-1)), a), t) : [0, 0, 0], val3(o, kk, sg))); }
       g = add(g, shift[i]);
-      if (side && Q.h === 'flat' && !Q.on && !Q.grab && !Q.palm) { const top = flatAt(g); if (top != null) g = [g[0], g[1], top + 0.017]; }
+      if (side && Q.h === 'flat' && !Q.on && !Q.grab && !Q.hand && !Q.palm) { const top = flatAt(g); if (top != null) g = [g[0], g[1], top + 0.017]; }
       if (g[2] < 0.005 && !D.fix) g = [g[0], g[1], 0.005];
       want[i] = g;
       // the shoulder blade lifts when the arm goes overhead, and for shrugs
@@ -229,7 +248,7 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
         g = add(sh, unit(tdir([Math.cos(a) * Math.cos(e), Math.sin(a) * Math.cos(e), Math.sin(e)])), full * (sweep.ext ?? 0.95));
         want[i] = g;
         tpole = tpole || [Math.sin(a) * 0.9, -Math.cos(a) - 0.15, -0.35];
-      } else if (!rack && !D.fix && !Q.plant && !Q.grab && !Q.on && Q.h !== 'flat' && Q.h !== 'hip' && reach2 > 0.9) {
+      } else if (!rack && !D.fix && !Q.plant && !Q.grab && !Q.hand && !Q.on && Q.h !== 'flat' && Q.h !== 'hip' && reach2 > 0.9) {
         // an arm drawn straight is straight in 3D too, whatever the grip width
         want[i] = g = add(sh, unit(sub(g, sh)), full * Math.min(0.995, reach2));
         if (len(shift[i]) > 0.002) want[i] = g = add(sh, unit(sub(g, sh)), full * Math.min(0.985, reach2));
@@ -241,7 +260,7 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
       if (fl) pole = add(mul(pole, Math.cos(fl)), side ? out : FRONT, side ? Math.sin(fl) : -Math.sin(fl));
       else if (!side && reach2 > 0.85 && !rack) pole = add(mul(pole, 0.25), fr, -1);      // hanging arms: elbows point back
       if (tpole) pole = tdir(Array.isArray(tpole[0]) ? mixv(tpole[0], tpole[1], kk) : tpole);
-      if (Q.pole) pole = val3(Q.pole, kk, sg);
+      if (Q.pole) pole = B ? (p => [p[0] * sg, p[1], p[2]])(path(Q.pole, kk)) : val3(Q.pole, kk, sg);
       pole = unit(pole);
       const type = Q.h ?? 'neu', flat = type === 'flat' || type === 'hip';
       let wrist = g, at, el, fd, y, n, Rh;
@@ -254,7 +273,7 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
         el = bend(sh, at, UA, FA, pole);
         fd = unit(sub(at, el));
         if (flat) {
-          y = unit(val3(Q.fingers || (type === 'hip' ? [-0.25, -0.85, -0.45] : [0, -1, 0]), kk, sg)); n = unit(val3(Q.palm || (type === 'hip' ? [-1, 0.1, -0.1] : [0, 0, -1]), kk, sg));
+          y = unit(pv(Q.fingers || (type === 'hip' ? [-0.25, -0.85, -0.45] : [0, -1, 0]), kk, sg)); n = unit(pv(Q.palm || (type === 'hip' ? [-1, 0.1, -0.1] : [0, 0, -1]), kk, sg));
           if (type === 'hip') { y = rot(Rp, y); n = rot(Rp, n); }
           Rh = frameRot(r0.y, r0.n, y, n);
           wrist = add(add(g, y, -0.02), n, -0.04);
@@ -317,7 +336,7 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
     for (const i of '12') {
       const n = other ? (i === '1' ? '2' : '1') : i;             // n: whose part of the movement this leg does
       const s = SIDE[i], sg = s === 'l' ? 1 : -1, out = [sg, 0, 0], r0 = REST[s]; let ft = d['ft' + n];
-      const step = !bad && walk?.feet?.[n - 1], Q = { ...D, ...D['leg' + n], ...(walk && D['leg' + n]?.pin && { pin: [D['leg' + n].pin[0] + walk.dx, D['leg' + n].pin[1]] }), ...(step && { pin: step.b }) }, v = (n, def) => val(Q[n] ?? def, kk);
+      const step = !bad && walk?.feet?.[n - 1], Q = { ...D, ...D.legs, ...D['leg' + n], ...(walk && D['leg' + n]?.pin && { pin: [D['leg' + n].pin[0] + walk.dx, D['leg' + n].pin[1]] }), ...(step && { pin: step.b }) }, v = (n, def) => val(Q[n] ?? def, kk);
       const standing = side || Math.abs(ft - 90) < 60;                     // front view: the foot points at the viewer
       let toe = v('to', side ? 6 : standing ? clamp((i === '1' ? ft - 90 : 90 - ft) * 1.4, 4, 55) : 0) * RAD;
       const hip = head('thigh_' + s);
@@ -333,6 +352,13 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
       if (side) ankle[0] = sg * v('st', 0.11);
       ankle = add(ankle, [0, 0, ANKLE - ANKLE_2D]);
       if (Q.aoff) ankle = add(ankle, val3(Q.aoff, kk, sg));
+      let jpole = null;
+      if (Q.at) { const p = path(Q.at, kk); ankle = [p[0] * sg, p[1], p[2]]; }                      // the ankle at a point in the room
+      if (Q.j) {                                       // from the hips: thigh forward, thigh out, turned out, knee bent (degrees)
+        const [a, o, t, q] = path(Q.j, kk).map(x => x * RAD), w = v => rot(M[IX.pelvis][0], [v[0] * sg, -v[1], v[2]]), u = w([Math.sin(o), Math.cos(o) * Math.sin(a), -Math.cos(o) * Math.cos(a)]);
+        jpole = rot(turn(u, -sg * t), w([0, Math.cos(a), Math.sin(a)]));
+        ankle = add(add(hip, u, TH + CA * Math.cos(q)), jpole, -CA * Math.sin(q));
+      }
       if (Q.over && !bad) { ankle = add(ankle, val3(Q.over, kk, sg), Math.sin(Math.PI * kk)); lift = Q.over[2] * Math.sin(Math.PI * kk); }        // the way a foot goes around something
       let pole = walk && side ? FRONT : perp(sub(J3('K' + n), J3('P' + n)), unit(sub(J3('A' + n), J3('P' + n))));
       pole = len(pole) < 1e-4 ? rot(Rp, FRONT) : unit(pole);
@@ -340,7 +366,8 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
       else if (!side) pole = FRONT;                                        // lying on the side: knees bend forward, not up or down
       const kn = v('kn', toe / RAD) * RAD;
       if (side && kn) pole = add(mul(pole, Math.cos(kn)), out, Math.sin(kn));
-      if (Q.kpole) pole = val3(Q.kpole, kk, sg);
+      if (Q.kpole) pole = B ? (p => [p[0] * sg, p[1], p[2]])(path(Q.kpole, kk)) : val3(Q.kpole, kk, sg);
+      if (jpole) pole = jpole; else if (Q.kdir) pole = path(Q.kdir, kk);
       // sitting with the leg turned out around the hip, in one piece: thigh level, shin hanging, foot in line with the thigh
       if (Q.swing) { toe = v('swing') * RAD; pole = [sg * Math.sin(toe), -Math.cos(toe), 0]; ankle = add(add(hip, pole, TH * 0.998 + CA * 0.2), Z, -TH * 0.05 - CA * 0.98); }
       pole = unit(pole);
@@ -351,13 +378,15 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
       for (let pass = 0; pass < (rest != null || Q.pin || kneel ? 6 : 2); pass++) {
         lack[i] = 0; const dd = sub(ankle, hip), max = (TH + CA) * 0.9995;
         if (len(dd) > max) {
-          if (Math.abs(ft) < 12 || !side || Q.pin) { const h = max * max - dd[0] ** 2 - dd[1] ** 2; if (h > 0) lack[i] = (-dd[2] - Math.sqrt(h)) * (step?.up ? 0 : Q.pin ? 1 : clamp(1 - (ankle[2] - ANKLE - (rest || 0)) / 0.03, 0, 1)); }      // a planted foot stays down: the hips come lower
+          if (!B && (Math.abs(ft) < 12 || !side || Q.pin)) { const h = max * max - dd[0] ** 2 - dd[1] ** 2; if (h > 0) lack[i] = (-dd[2] - Math.sqrt(h)) * (step?.up ? 0 : Q.pin ? 1 : clamp(1 - (ankle[2] - ANKLE - (rest || 0)) / 0.03, 0, 1)); }      // a planted foot stays down: the hips come lower
           ankle = add(hip, unit(dd), max);
         }
         knee = bend(hip, ankle, TH, CA, pole); const u = unit(sub(knee, hip)), c = unit(sub(ankle, knee));
         const hinge = unit(cross(unit(sub(ankle, hip)), pole)), hinge0 = unit(cross(r0.thigh, FRONT));
         set('thigh_' + s, frameRot(r0.thigh, hinge0, u, hinge), hip);
-        set(N_BONES + PAIRS.indexOf('thigh_' + s), mm(swingRot(rot(Rp, r0.thigh), u), Rp), hip);
+        // in free poses the hip first folds forward, then goes to the side, so the skin never turns the long way round
+        const ax = rot(Rp, X), a0 = B ? Math.atan2(dot(u, rot(Rp, FRONT)), -dot(u, rot(Rp, Z))) : 0, fold = (a0 < -2 ? a0 + 2 * Math.PI : a0) * (1 - dot(u, ax) ** 2), Rf0 = fold ? mm(turn(ax, -fold), Rp) : Rp;
+        set(N_BONES + PAIRS.indexOf('thigh_' + s), mm(swingRot(rot(Rf0, r0.thigh), u), Rf0), hip);
         set('calf_' + s, frameRot(r0.calf, hinge0, c, hinge), knee);
         // foot: forward from the drawing, turned out by the toe angle
         const a = (ft - 30 * kneel) * RAD;
@@ -365,7 +394,8 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
         if (side) { fu = [0, -Math.sin(a), Math.cos(a)]; f = rot(turn(fu, sg * toe), [0, -Math.cos(a), -Math.sin(a)]); }
         else if (standing) { f = [sg * Math.sin(toe), -Math.cos(toe), 0]; fu = Z; }
         else { f = FRONT; fu = mul(c, -1); }                                          // lying on the side: ankle at a right angle
-        if (Q.foot) { f = val3(Q.foot, kk, sg); fu = val3(Q.footUp || [0, 0, 1], kk, sg); }
+        if (B && !Q.foot) { const e = v('pt', 0) * RAD, kd = unit(cross(hinge, c)); f = add(mul(kd, Math.cos(e)), c, Math.sin(e)); fu = add(mul(c, -Math.cos(e)), kd, Math.sin(e)); }      // pt: 0 = foot at a right angle to the shin, 60 = toes pointed
+        if (Q.foot) { f = pv(Q.foot, kk, sg); fu = pv(Q.footUp || [0, 0, 1], kk, sg); }
         Rf = frameRot(FRONT, Z, f, fu);
         set('foot_' + s, Rf, ankle);
         ball = head('ball_' + s); const flatF = [f[0], f[1], 0];
@@ -395,6 +425,14 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
     root = add(root, [0, 0, -l]);
     build(); solveLegs();
   }
+  // resting on the floor: the lowest part of the body touches it
+  for (let it = 0; B?.down && it < 5; it++) {
+    solid();
+    const w = b('down'), low = Math.min(...balls.filter(([, , p]) => !/uarm/.test(p)).map(([c, R, p]) => c[2] - R * (p === 'head' ? 1 : 0.97)));
+    if (Math.abs(low * w) < 0.001) break;
+    root = add(root, [0, 0, -low * w]);
+    build(); solveLegs();
+  }
   // kneeling and lying: knees, thighs and hips stay above the floor
   for (let it = 0; !D.hang && !D.fix && it < 4; it++) {
     solid();
@@ -418,8 +456,14 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
     root = add(root, [0, D.h === 'flat' ? e[1] : 0, e[2]]);
     build(); solveLegs(); solveArms();
   }
+  // the body moves until a hand reaches its place: B.reach = which hands
+  for (let it = 0; B?.reach && it < 8; it++) {
+    const e = mul([...B.reach].reduce((a, i) => add(a, sub(want[i], G[i])), [0, 0, 0]), 1 / B.reach.length);
+    if (len(e) < 0.002) break;
+    root = add(root, B.reach.length > 1 ? [0, e[1], e[2]] : e); build(); solveLegs(); solveArms();
+  }
   // hands, forearms and what they hold stay outside the body
-  const pushes = !D.fix && !D.bar, stick = !D.one && (RIGID.has(D.handle) || D.handle === 'rope' || D.clear), away = D.away || ((joined && !side) || stick ? [0, -1, 0] : null);
+  const pushes = !D.fix && !D.bar && !B, stick = !D.one && (RIGID.has(D.handle) || D.handle === 'rope' || D.clear), away = D.away || ((joined && !side) || stick ? [0, -1, 0] : null);
   const table = pushes && raw !== 'push' ? shiftTable(ex) : null;
   if (table) {
     const x = clamp(kk, 0, 1) * (table.length - 1), i0 = Math.min(table.length - 2, Math.floor(x));
@@ -452,7 +496,7 @@ export function pose3D(ex, k, way = false, raw = false, prev = null) {
   solid();
   joints.S = mul(add(joints.S1, joints.S2), 0.5); joints.P = root; joints.N = M[IX.neck_01][1];
   joints.H = point('head', [0, -0.06, 1.6]); joints.top = point('head', [0, -0.03, 1.71]);
-  const sc = { walk, back, balls, theta, mats: M, joints, grips: G, hand, d, D, k: kk, side, point, map, J3, rack: rackPoint() };
+  const sc = { want, walk, back, balls, theta, mats: M, joints, grips: G, hand, d, D, k: kk, side, point, map, J3, rack: rackPoint() };
   sc.props = buildProps(sc);
   if (!raw) fitProps(ex, sc);
   return sc;
@@ -538,6 +582,7 @@ export const MATERIALS = {
   metal: { c: [0.42, 0.45, 0.5], rough: 0.32, metal: 0.75 }, dark: { c: [0.035, 0.04, 0.05], rough: 0.55, metal: 0 },
   frame: { c: [0.09, 0.1, 0.12], rough: 0.4, metal: 0.5 }, plate: { c: [0.06, 0.065, 0.075], rough: 0.45, metal: 0.2 },
   steel: { c: [0.62, 0.64, 0.67], rough: 0.24, metal: 0.85 }, knurl: { c: [0.4, 0.42, 0.45], rough: 0.5, metal: 0.8 }, rubber: { c: [0.028, 0.03, 0.036], rough: 0.62, metal: 0 }, rope: { c: [0.1, 0.105, 0.12], rough: 0.85, metal: 0 }, rope2: { c: [0.05, 0.053, 0.062], rough: 0.85, metal: 0 },
+  wall: { c: [0.3, 0.32, 0.36], rough: 0.9, metal: 0 }, foam: { c: [0.42, 0.3, 0.5], rough: 0.85, metal: 0 }, wood: { c: [0.5, 0.32, 0.17], rough: 0.6, metal: 0 },
   cable: { c: [0.6, 0.62, 0.66], rough: 0.3, metal: 0.8 }, band: { c: [0.15, 0.7, 0.45], rough: 0.5, metal: 0 }, strap: { c: [0.3, 0.32, 0.36], rough: 0.7, metal: 0 }, pad: { c: [0.035, 0.04, 0.05], rough: 0.5, metal: 0 }, belt: { c: [0.012, 0.013, 0.016], rough: 0.9, metal: 0 }, screen: { c: [0.05, 0.28, 0.42], rough: 0.2, metal: 0 }, weight: { c: [0.075, 0.08, 0.095], rough: 0.5, metal: 0.3 }, print: { c: [0.13, 0.145, 0.175], rough: 0.9, metal: 0 }, arrow: { c: [0.62, 0.05, 0.05], rough: 0.8, metal: 0 }, mat: { c: [0.05, 0.06, 0.08], rough: 0.8, metal: 0 },
 };
 function buildProps(sc) {
@@ -690,7 +735,7 @@ export function frameOf(ex, dir, aspect = 4 / 3, list = [0, 0.25, 0.5, 0.75, 1])
       else if (p.k === 'box' && (p.m === 'dark' || p.show)) take(p.c, p.show || 0.12);
     }
   }
-  return { c: add(add(mul(right, (x0 + x1) / 2), up, (y0 + y1) / 2), dir, z / n), h: Math.max(y1 - y0, (x1 - x0) / aspect) * 1.1 * (detailFor(ex).fit || 1) };
+  return { c: add(add(mul(right, (x0 + x1) / 2), up, (y0 + y1) / 2 + (detailFor(ex).rise || 0)), dir, z / n), h: Math.max(y1 - y0, (x1 - x0) / aspect) * 1.1 * (detailFor(ex).fit || (detailFor(ex).body ? 1.08 : 1)) };
 }
 // Spots to zoom in on at moment k: the target muscles, the hands, the feet
 export function focusPoints(sc, hl = []) {

@@ -62,13 +62,13 @@ export function makeHair(lay = null) {
       return;
     }
     if (!X.pts) X.pts = Array.from({ length: C.n }, (_, i) => add(base, unit(add(dir, [0, 0, -1], i / C.n * 1.6)), seg * i));
-    const p = X.pts;
-    for (let i = 2; i < C.n; i++) p[i] = add(p[i], [0, 0, -0.004]);       // sinks to where it hangs; no speed, so no bounce
+    const p = X.pts, over = Math.max(0, dir[2]), stiff = C.stiff * Math.max(0.1, 1 - 1.6 * over);      // over: upside down, the ponytail falls past the head
+    for (let i = 2; i < C.n; i++) p[i] = add(p[i], [0, 0, -0.004 - 0.016 * over]);       // sinks to where it hangs; no speed, so no bounce
     for (let k = 0; k < rounds; k++) {
       p[0] = base; p[1] = add(base, dir, seg);
       for (let i = 2; i < C.n; i++) {
         // hair keeps a little of the direction it leaves the head with, and bends softly
-        p[i] = add(p[i], sub(add(p[i - 1], sub(p[i - 1], p[i - 2])), p[i]), i < 4 ? C.stiff / (i - 1) : 0.02);
+        p[i] = add(p[i], sub(add(p[i - 1], sub(p[i - 1], p[i - 2])), p[i]), i < 4 ? stiff / (i - 1) : 0.02);
         p[i] = pushOut(p[i], S, C.gap);
         p[i] = add(p[i - 1], unit(sub(p[i], p[i - 1])), seg);
       }

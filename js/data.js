@@ -1539,6 +1539,83 @@ export const EXERCISES = [
     },
   },
   {
+    id: 'stomach-vacuum', name: 'Stomach Vacuum', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['abs_lower'], sec: ['obliques', 'abs_upper'], reps: '3 × 15–30 s',
+    rec: { bw: true, note: 'Hold longer, or do it on hands and knees, where your belly has to be lifted against gravity.' },
+    steps: [
+      'Stand tall with your hands behind your head or on your hips. You can also do it on hands and knees or lying on your back.',
+      'Breathe out through your mouth until your lungs feel empty.',
+      'Pull your belly button in toward your spine, as if you close tight jeans. Your ribs and back don\'t move.',
+      'Hold it and take small, short breaths. Let go, take two normal breaths and repeat.',
+    ],
+    avoid: [
+      'Holding your breath until you get dizzy.',
+      'Rounding your back or leaning over instead of pulling the belly in.',
+    ],
+    fig: { v: 'front', s: { P: [115, 80], t: -90, A1: [106, 158], A2: [124, 158], W1: ['P1', -8, -8], W2: ['P2', 8, -8] }, e: {} },
+  },
+  {
+    id: 'bird-dog', name: 'Bird Dog', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['lower_back', 'obliques'], sec: ['glute_max', 'abs_upper', 'abs_lower', 'delt_front'], reps: '3 × 8–10 each side',
+    rec: { bw: true, note: 'Hold each rep for 5 seconds, or draw small squares with your hand and foot.' },
+    steps: [
+      'Start on hands and knees: hands under your shoulders, knees under your hips.',
+      'Pull your belly in so your back is flat like a table.',
+      'Stretch one arm forward and the opposite leg back until both are level with your body.',
+      'Hold for 2–3 seconds without tipping to one side, return slowly and change sides.',
+    ],
+    avoid: [
+      'Lifting the leg so high that your lower back arches.',
+      'Tipping your hips to one side.',
+    ],
+    fig: {
+      s: { P: [82, 112], t: -2, h: -4, A1: [44, 156], A2: [46, 156], ft1: 180, ft2: 180, W1: [128, 160] },
+      e: { W1: ['S', 52, -4], W2: [128, 160], A2: [6, 112], ft2: 120 },
+      props: [{ k: 'mat', x: 24, w: 130 }],
+    },
+  },
+  {
+    id: 'hollow-hold', name: 'Hollow Hold', eq: ['bodyweight'], level: 'Intermediate',
+    pri: ['abs_upper', 'abs_lower'], sec: ['hip_flexors', 'obliques'], reps: '3 × 15–40 s',
+    rec: { bw: true, note: 'Lower your legs a little more, or rock back and forth without losing the shape.' },
+    steps: [
+      'Lie on your back, bring your knees over your hips and press your lower back into the floor.',
+      'Lift your head and shoulders.',
+      'Straighten your legs and stretch your arms past your ears. Only your lower back and hips touch the floor.',
+      'Hold and keep breathing. Bend your knees or bring your arms forward when your lower back starts to lift.',
+    ],
+    avoid: [
+      'Lower back arching off the floor.',
+      'Lowering your legs further than you can hold.',
+    ],
+    fig: {
+      s: { ...SUPINE, P: [124, 152], A1: [162, 112], A2: [160, 114], ft1: -80, ft2: -80, W1: ['S', 40, -34] },
+      e: { A1: [200, 136], A2: [198, 137], ft1: -30, ft2: -30, W1: ['S', -50, -12] },
+      props: [{ k: 'mat', x: 22, w: 190 }],
+    },
+  },
+  {
+    id: 'pallof-press', name: 'Pallof Press', eq: ['cable', 'band'], level: 'Beginner',
+    pri: ['obliques'], sec: ['abs_upper', 'abs_lower', 'glute_med'], reps: '3 × 10–12 each side',
+    rec: { std: [0.08, 0.15, 0.24], per: 'stack' },
+    steps: [
+      'Set the pulley at chest height. Stand side-on, a big step away, and hold the handle with both hands at your chest.',
+      'Feet shoulder-width, knees soft, glutes and belly tight.',
+      'Press the handle straight out in front of you. The cable tries to turn you: don\'t let it.',
+      'Hold for 2 seconds with long arms, bring it back to your chest, and later change sides.',
+    ],
+    avoid: [
+      'Turning toward the machine when your arms are long.',
+      'Leaning away from the machine to balance the weight.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 82], t: -90, A1: [98, 158], A2: [132, 158], W1: [112, 46], W2: [118, 46], sc: { ua: 0.8, fa: 0.6 } },
+      e: {},
+      props: [{ k: 'line', a: [16, 0], b: [16, 164], w: 6 }, { k: 'cable', from: [20, 46], to: 'W1' }, { k: 'handle', at: 'W1' }],
+    },
+  },
+  {
     id: 'crunch', name: 'Crunch', eq: ['bodyweight'], level: 'Beginner',
     pri: ['abs_upper'], sec: ['abs_lower', 'obliques'], reps: '3 × 15–20',
     rec: { bw: true, note: 'Hold a plate on your chest, or switch to the cable crunch.' },
@@ -1839,6 +1916,31 @@ export const EXERCISES = [
     fig: {
       s: { P: [92, 118], t: -86, A1: [130, 158], A2: [126, 158], W1: ['S', 52, 6] },
       e: { W1: ['P', 28, 16, 'l'] },
+      props: [
+        { k: 'rect', x: 62, y: 125, w: 46, h: 9 }, { k: 'line', a: [86, 134], b: [86, 164], w: 5 },
+        { k: 'pad', a: ['S', -24, 20, 'l'], b: ['S', -6, 20, 'l'], w: 9, z: 'f' },
+        { k: 'line', a: [166, 36], b: [166, 164], w: 6 }, { k: 'handle', at: 'W1' },
+      ],
+    },
+  },
+  {
+    id: 'diverging-low-row', name: 'Diverging Low Row Machine', eq: ['machine'], level: 'Beginner',
+    pri: ['lats', 'traps_mid'], sec: ['delt_rear', 'biceps', 'brachialis'], reps: '3 × 8–12',
+    rec: { std: [0.38, 0.68, 1.0], per: 'stack' },
+    steps: [
+      'Set the seat so the handles are level with your lower ribs, rest your chest on the pad and put both feet flat on the floor.',
+      'Hold the handles with palms facing each other and long arms. Let your shoulders reach forward a little.',
+      'Pull your elbows down and back, close to your body, toward your hip pockets. The handles move apart by themselves: follow them.',
+      'Pause when your hands are next to your lower ribs, then let your arms get long again slowly.',
+    ],
+    avoid: [
+      'Lifting your chest off the pad to throw the weight back.',
+      'Pulling with your hands and bending your wrists instead of leading with the elbows.',
+      'Letting the weight pull your arms forward with a jerk.',
+    ],
+    fig: {
+      s: { P: [92, 118], t: -86, A1: [130, 158], A2: [126, 158], W1: ['S', 47, 23] },
+      e: { W1: ['P', 22, 16, 'l'] },
       props: [
         { k: 'rect', x: 62, y: 125, w: 46, h: 9 }, { k: 'line', a: [86, 134], b: [86, 164], w: 5 },
         { k: 'pad', a: ['S', -24, 20, 'l'], b: ['S', -6, 20, 'l'], w: 9, z: 'f' },
@@ -2784,6 +2886,25 @@ for (const [id, { areas, note, ...o }] of Object.entries(EFFECTS)) {
   Object.assign(f, { areas, note, baseWork: work(o[''][0]), baseFx: o[''][1] });
   for (const x of f.options) Object.assign(x, { work: work(o[x.id][0]), fx: o[x.id][1] });
 }
+FOCUS['diverging-low-row'] = {
+  word: 'Variation', base: 'Palms facing, elbows close', first: { short: 'Elbows close' },
+  baseCues: ['Palms face each other, thumbs on top.', 'Elbows brush past your ribs, down and back.', 'Hands end next to your lower ribs, a little wider than they started.'],
+  baseWork: { lats: 3, mid: 2, rear: 1, arms: 2 }, baseFx: 'You pull low with the elbows close, so the lats do most of the work. The handles start close together and move apart, which lets your shoulder blades squeeze together further than with a fixed bar.',
+  areas: { lats: 'Lats', mid: 'Mid back', rear: 'Rear shoulders', arms: 'Biceps' },
+  note: 'The bars are an estimate from the path of the elbows, as measured for close and wide grips in other rows. No study we know of compares these on this machine.',
+  options: [
+    { id: 'wide', label: 'Palms down, elbows out', short: 'Elbows out', pri: ['traps_mid', 'delt_rear'], sec: ['lats', 'biceps', 'traps_upper'], work: { lats: 2, mid: 3, rear: 2, arms: 1 }, load: 0.85,
+      fx: 'With the elbows further out, the muscles between your shoulder blades and the back of your shoulders take over from the lats. Use a little less weight.',
+      cues: ['Turn the handles so that your palms face down.', 'Elbows go out and back, at about 45–60° from your body.', 'Hands end next to your lower chest. Squeeze your shoulder blades together and pause.'],
+      steps: ['Set the seat a little lower, so the handles are level with your lower chest, and rest your chest on the pad.', 'Turn the handles until your palms face down. Long arms, shoulders down.', 'Pull your elbows out and back until your hands are next to your chest.', 'Squeeze your shoulder blades together for a moment, then return slowly.'],
+      e: { W1: ['P', 30, 16, 'l'] } },
+    { id: 'single', label: 'One arm at a time', short: 'One arm', pri: ['lats', 'traps_mid'], sec: ['obliques', 'delt_rear', 'biceps'], work: { lats: 3, mid: 2, rear: 1, arms: 2 }, load: 0.5,
+      fx: 'The arms of this machine move on their own, so you can train each side alone. Your stronger side can\'t help, and your trunk works to stay straight on the pad. The weight shown is for one arm.',
+      cues: ['Keep hold of the other handle with a long arm, or rest that hand on the pad.', 'Chest stays flat on the pad: don\'t turn toward the pulling arm.', 'Start with your weaker side and do the same reps on the other.'],
+      steps: ['Rest your chest on the pad and hold both handles with long arms.', 'Pull one elbow down and back, close to your body, until your hand is next to your lower ribs.', 'The other arm stays long and your chest stays flat on the pad.', 'Return slowly, finish all reps, then change sides.'],
+      e: { W2: ['S', 47, 23] } },
+  ],
+};
 for (const [id, f] of Object.entries(FOCUS)) EX[id].focus = f;
 
 // Options for the picker: the base setup first (id '').
@@ -2846,8 +2967,8 @@ export const TEMPLATES = [
     ['reverse-pec-deck', 3, '12–20'], ['ab-crunch-machine', 3, '12–15'],
   ]),
   T('t-waist', 'Waist & Core', 'For a firm, defined waist: exercises that hold the belly in and the trunk steady, then cardio.', [
-    ['dead-bug', 3, '8–10 each side'], ['plank', 3, '30–60 s'], ['side-plank', 3, '20–45 s each side'],
-    ['lying-leg-raise', 3, '10–15'], ['stair-climber', 1, '20 min'],
+    ['stomach-vacuum', 3, '15–30 s'], ['dead-bug', 3, '8–10 each side'], ['plank', 3, '30–60 s'], ['side-plank', 3, '20–45 s each side'],
+    ['pallof-press', 3, '10–12 each side'], ['stair-climber', 1, '20 min'],
   ]),
   T('t-core', 'Core Blast', 'Abs and obliques from every angle.', [
     ['plank', 3, '45–60'], ['crunch', 3, '15–20'], ['hanging-leg-raise', 3, '8–12'],

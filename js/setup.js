@@ -16,6 +16,7 @@ export const SETUP = {
   'back-extension': ['Hip pad: the top edge just below your hip bones, so your hips can bend freely.', 'Foot plate: so the rollers sit just above your heels.', 'Lower the pad further to make it more glute-focused.'],
   'pec-deck': ['Seat height: handles (or elbow pads) at chest height.', 'Start position: arms open to where you feel a stretch across the chest, not further.', 'Sit with your back flat against the pad.'],
   'reverse-pec-deck': ['Turn the handles to the rear-delt position (most machines have a lever at the top).', 'Seat height: handles level with your shoulders, chest on the pad.', 'Start with the handles close together in front of you.'],
+  'diverging-low-row': ['Seat height: handles level with your lower ribs. Higher seat = you pull lower and use more lats; lower seat = more upper back.', 'Chest pad: so far away that you can just reach the handles with long arms. If the weight touches down before your arms are long, move the pad forward.', 'Feet flat on the floor or on the foot rests, knees at about 90°.', 'Weight: if each arm has its own stack or plates, set both sides the same. The weight in the app is for both arms together.'],
   'machine-row': ['Seat height: handles level with your lower chest.', 'Chest pad: close enough that your arms are straight at the start with a small stretch.', 'Choose the handle grip: neutral for lats, wide for upper back.'],
   treadmill: ['Clip the safety key to your clothes so the belt stops if you slip.', 'Start at walking speed (4–5 km/h) and 0–1% incline.', 'Incline walking: 5–12% at 4.5–6 km/h, hands off the rails.'],
   'stationary-bike': ['Seat height: with the pedal at the bottom, your knee is slightly bent (about 25–30°).', 'Seat position: with the pedals level, your front knee is roughly over the pedal.', 'Handlebar about level with the seat or a little higher.'],
@@ -46,6 +47,7 @@ export const SETUP = {
   'cable-overhead-extension': ['Pulley: low or mid height, rope or short bar attached.', 'Take the handle overhead, turn away from the machine and stand in a split stance.'],
   'cable-hip-abduction': ['Pulley: lowest position, strap on the leg farther from the machine (above the knee when you are on all fours).', 'Stand side-on and hold the machine for balance.', 'The cable passes in front of your standing leg, or behind it for "out and slightly back".'],
   'cable-side-crunch': ['Attachment: a single handle. A rope works too for the high pulley.', 'Distance: about half a metre from the machine, so the weight stays off the stack for the whole rep.', 'Weight: start light, with a load you can move slowly for 12–15 reps.'],
+  'pallof-press': ['Pulley: at the height of your chest, single handle.', 'Stand side-on, a big step away, so the weight stays lifted the whole time.', 'Start light. If you turn, lean or hold your breath, take less weight.', 'No cable free? Use a band tied to a rack at chest height.'],
   'cable-woodchop': ['Pulley: highest position, single handle or rope.', 'Stand side-on, feet wide, an arm\'s length from the machine.'],
 };
 for (const [id, tips] of Object.entries(SETUP)) if (EX[id]) EX[id].setup = tips;

@@ -27,11 +27,11 @@ export function initRest(hooks) {
   document.addEventListener('visibilitychange', () => { if (R && !document.hidden) { tick(); hold(); } });
   if (R) run();
 }
-// A set of exercise i (its place in the workout) was just done
-export function startRest(date, i, it) {
+// A set of exercise i (its place in the workout, or in the day of challenge ch) was just done
+export function startRest(date, i, it, ch) {
   const r = restFor(it);
   if (!restOn() || date !== today() || !r) return;
-  R = { date, i, ex: it.ex, t: r.t, t0: Date.now(), extra: 0 };
+  R = { date, i, ex: it.ex, t: r.t, t0: Date.now(), extra: 0, ...(ch ? { ch } : {}) };
   if (!H.next(R)) { stopRest(); return; }
   store(); run();
 }
@@ -82,7 +82,7 @@ function draw() {
       <button class="btn sm" data-act="rest-add" data-v="30" aria-label="30 seconds more">+30</button>
       <button class="icon-btn" data-act="rest-stop" aria-label="Stop the countdown">${H.icons.x}</button></div>
     <div class="rb-line" aria-hidden="true"><i class="r" style="width:${pc(a)}"></i><i class="y" style="width:${pc(m - a)}"></i><i class="g" style="width:${pc(z - m)}"></i><em></em></div>
-    <div class="rb-next"><a href="#/day/${R.date}"><small>Next</small><b>${n.label}</b><span>${n.sub}</span></a>
+    <div class="rb-next"><a href="${n.href || `#/day/${R.date}`}"><small>Next</small><b>${n.label}</b><span>${n.sub}</span></a>
       <button class="btn sm ${p === 'green' || p === 'over' ? 'go' : ''}" data-act="rest-set">${H.icons.check} Set done</button></div>`;
   paint();
 }

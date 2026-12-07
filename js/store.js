@@ -12,6 +12,8 @@ const DEFAULT = () => ({
   mine: {},            // exercise -> the user's own level in it (Beginner, Intermediate, Advanced), where it differs from the profile
   bars: {},            // exercise -> the kind of bar used for it (bars.js)
   barKg: {},           // kind of bar -> its weight, where the user checked it
+  flows: {},           // date -> { routine: { move: true, all: true } } guided routines done (flows.js)
+  challenges: {},      // challenge -> start, first result, days done (challenges.js)
   mineInfo: {},        // exercise -> { from, last }: the level before the latest change, and the last day it was logged by then
 });
 

@@ -142,7 +142,7 @@ function dayWorkout(type, { G, T, pool, quota, week, cap, bal, usedWeek, usedTyp
 const FAMILY = {};
 [['deadlift', 'sumo-deadlift', 'rdl', 'single-leg-rdl', 'good-morning'], ['back-squat', 'front-squat', 'smith-squat', 'goblet-squat', 'bw-squat', 'sumo-squat', 'hack-squat', 'wall-sit'],
   ['hip-thrust', 'hip-thrust-machine', 'glute-bridge'], ['bulgarian-split-squat', 'walking-lunge', 'step-up'], ['lat-pulldown', 'pull-up', 'chin-up', 'assisted-pull-up', 'negative-pull-up', 'scapular-pull-up'],
-  ['bb-row', 'tbar-row', 'db-row', 'seated-cable-row', 'machine-row'], ['bench-press', 'machine-chest-press', 'push-up'], ['dips', 'machine-dip', 'bench-dip'], ['ohp', 'seated-db-press', 'machine-shoulder-press'],
+  ['bb-row', 'tbar-row', 'db-row', 'seated-cable-row', 'machine-row', 'diverging-low-row'], ['bench-press', 'machine-chest-press', 'push-up'], ['dips', 'machine-dip', 'bench-dip'], ['ohp', 'seated-db-press', 'machine-shoulder-press'],
   ['pec-deck', 'db-fly', 'cable-crossover'], ['face-pull', 'reverse-pec-deck', 'db-reverse-fly'], ['lateral-raise', 'machine-lateral-raise', 'cable-lateral-raise'], ['lying-leg-curl', 'seated-leg-curl', 'nordic-curl']]
   .forEach((l, i) => l.forEach(id => { FAMILY[id] = i + 1; }));
 const SLACK = 4;      // minutes a workout may take longer than asked, at the longest rests
