@@ -85,7 +85,7 @@ export const MOVES = [
     steps: ['Stand tall, then fold forward and put your hands on the floor (bend the knees if needed).', 'Walk your hands out to a plank.', 'Walk the hands back toward your feet and stand up.'],
     fig: {
       s: { P: [50, 82], t: 52, h: 14, A1: [60, 158], A2: [58, 158], W1: [84, 160] },
-      e: { P: [129.8, 123.9], t: -24, h: 0, W1: [176, 160], ft1: 30, ft2: 30 },
+      e: { P: [135.5, 122.5], t: -18, h: 0, W1: [179, 160], ft1: 30, ft2: 30 },
     },
   },
   {

@@ -3,6 +3,7 @@
 // grip width, how the hand holds, elbow flare, stance width, toes out.
 // Used by the viewer (viewer3d.js), which also draws the still pictures (tools/stills.html).
 // World: metres, Z up, the person faces -Y, their right side is -X.
+import { cableStack, sideStack } from './machines.js';
 import { BONES } from './body-rig.js';
 import { sceneData, FLOOR } from './figure.js';
 import { detailFor } from './detail3d.js';
@@ -117,11 +118,15 @@ const bend = (root, target, a, b, pole) => {   // elbow or knee between root and
 
 // Everything about one moment. k: 0 (start) to 1 (end), or 'bad'. back: on the way back from end to start,
 // which matters for exercises that cycle (walking, climbing, pedalling).
-export function pose3D(ex, k, back = false, raw = false, prev = null) {
+// In a walk (steps.js) every second repetition is done with the other leg: back is then 2 or 3 instead of 0 or 1.
+export function pose3D(ex, k, way = false, raw = false, prev = null) {
+  const back = !!(way & 1), other = !!(way & 2);
   const bad = k === 'bad', D0 = detailFor(ex), D = bad && (ex.badD || D0.bad) ? { ...D0, ...(ex.badD || D0.bad) } : D0;
   const src = D.fig ? { id: ex.id + '#3d', fig: { ...D.fig, bad: { o: {} } } } : ex;
-  const kk = bad ? (ex.fig.bad?.from === 's' ? 0 : 1) : k;
+  const kk = bad ? (ex.fig.bad?.from === 's' ? 0 : 1) : k, turnOf = k => Math.acos(clamp(1 - 2 * k, -1, 1));
   const d = sceneData(src, k, true), side = d.view === 'side', J = d.joints;
+  const walk = D.walk?.(kk, back && !bad, (back ? -1 : 1) * turnOf(kk));
+  if (walk) for (const p of Object.values(J)) { p[0] += walk.dx; p[1] += walk.dy || 0; }
   const V = (name, def) => val(D[name] ?? def, kk);
   const M = new Array(N_MATS);                       // [rotation, head position] per bone
   const set = (n, R, p) => { M[typeof n === 'number' ? n : IX[n]] = [R, p]; };
@@ -145,7 +150,7 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
   const mapd = (x, y, z = 0) => (side ? [0, -x, -y] : [x, -z, -y]);
   const J3 = n => (J[n] ? map(J[n], dep[n] || 0) : null);
   // cycling movements: angle in the turn, 0..2 pi
-  const theta = bad ? 0 : Math.acos(clamp(1 - 2 * kk, -1, 1)) * (back ? -1 : 1);
+  const theta = bad ? 0 : turnOf(kk) * (back ? -1 : 1);
   // pedals turn in a circle (or an ellipse) around the crank
   const crank = i => { const c = D.crank, a = theta + (i === '2' ? Math.PI : 0); return map([c.c[0] + Math.cos(a) * c.r[0], c.c[1] + Math.sin(a) * c.r[1]]); };
 
@@ -189,7 +194,7 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
       let g = rack && !Q.free ? add(rack, out, v('g', 0.3)) : J3((side && Q.h === 'flat' ? 'G' : 'W') + i);
       if (side && !(rack && !Q.free)) g = add(g, out, v('g', 0.2));
       if (Q.off) g = add(g, val3(Q.off, kk, sg));
-      if (Q.grab) g = Array.isArray(Q.grab[0]) ? mixv(Q.grab[0], Q.grab[1], kk) : Q.grab;        // a fixed point in the room
+      if (Q.grab) g = typeof Q.grab === 'function' ? Q.grab(kk) : Array.isArray(Q.grab[0]) ? mixv(Q.grab[0], Q.grab[1], kk) : Q.grab;        // a fixed point in the room
       if (D.hands) {                                 // both hands together along a curve through three points
         const [a, b, c] = D.hands, q = 1 - kk, m = [0, 1, 2].map(j => 2 * b[j] - (a[j] + c[j]) / 2);
         g = add([0, 1, 2].map(j => q * q * a[j] + 2 * q * kk * m[j] + kk * kk * c[j]), out, v('g', 0.04));
@@ -293,13 +298,15 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
   const restAt = r => { if (typeof r !== 'string') return r == null ? null : val(r, kk); const p = d.props.find(q => q.k === r); return (FLOOR - p.y) * S; };
   const solveLegs = () => {
     for (const i of '12') {
-      const s = SIDE[i], sg = s === 'l' ? 1 : -1, out = [sg, 0, 0], r0 = REST[s]; let ft = d['ft' + i];
-      const Q = D['leg' + i] ? { ...D, ...D['leg' + i] } : D, v = (n, def) => val(Q[n] ?? def, kk);
+      const n = other ? (i === '1' ? '2' : '1') : i;             // n: whose part of the movement this leg does
+      const s = SIDE[i], sg = s === 'l' ? 1 : -1, out = [sg, 0, 0], r0 = REST[s]; let ft = d['ft' + n];
+      const step = !bad && walk?.feet?.[n - 1], Q = { ...D, ...D['leg' + n], ...(walk && D['leg' + n]?.pin && { pin: [D['leg' + n].pin[0] + walk.dx, D['leg' + n].pin[1]] }), ...(step && { pin: step.b }) }, v = (n, def) => val(Q[n] ?? def, kk);
       const standing = side || Math.abs(ft - 90) < 60;                     // front view: the foot points at the viewer
       let toe = v('to', side ? 6 : standing ? clamp((i === '1' ? ft - 90 : 90 - ft) * 1.4, 4, 55) : 0) * RAD;
       const hip = head('thigh_' + s);
-      let ankle = D.crank && !bad ? crank(i) : J3('F' + (pair ? '1' : i)), lift = 0;
-      if (Q.way && !bad) { const w = along(Q.way, kk); ankle = map(w); ft = w[2]; }                // the foot follows a path [x, y, foot angle]
+      let ankle = D.crank && !bad ? crank(i) : J3('F' + (pair ? '1' : n)), lift = 0;
+      if (step) { if (step.a) ankle = map(step.a); ft = step.ft ?? ft; if (step.up) lift = 0.05; }
+      else if (Q.way && !bad) { const w = along(Q.way, kk); ankle = map([w[0] + (walk?.dx || 0), w[1]]); ft = w[2]; }                // the foot follows a path [x, y, foot angle]
       if (D.climb && !bad) {                         // stairs that move down: one foot rides down, the other steps up
         const u = back ? 1 - k : k, [a, b] = D.climb, up = (i === '1') === back, e = clamp(u * 1.25 - 0.25, 0, 1), f = clamp(u * 1.6, 0, 1), q = x => x * x * (3 - 2 * x);
         ankle = up ? map([a[0] + (b[0] - a[0]) * q(e) - 5 * Math.sin(Math.PI * u) * (1 - u), a[1] + (b[1] - a[1]) * q(f) - 8 * Math.sin(Math.PI * u)]) : map([b[0] + (a[0] - b[0]) * u, b[1] + (a[1] - b[1]) * u]);
@@ -310,9 +317,7 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
       ankle = add(ankle, [0, 0, ANKLE - ANKLE_2D]);
       if (Q.aoff) ankle = add(ankle, val3(Q.aoff, kk, sg));
       if (Q.over && !bad) { ankle = add(ankle, val3(Q.over, kk, sg), Math.sin(Math.PI * kk)); lift = Q.over[2] * Math.sin(Math.PI * kk); }        // the way a foot goes around something
-      // walking and climbing: the foot that comes forward is lifted
-      if (D.gait && !bad && (i === '1') === back) { lift = D.gait * Math.sin(Math.PI * k); ankle = add(ankle, [0, 0, lift]); }
-      let pole = perp(sub(J3('K' + i), J3('P' + i)), unit(sub(J3('A' + i), J3('P' + i))));
+      let pole = walk && side ? FRONT : perp(sub(J3('K' + n), J3('P' + n)), unit(sub(J3('A' + n), J3('P' + n))));
       pole = len(pole) < 1e-4 ? rot(Rp, FRONT) : unit(pole);
       if (!side && standing) { const q = Q.kn == null ? toe : v('kn') * RAD; pole = [Math.sin(q) * sg, -Math.cos(q), 0]; }       // knees over the toes
       else if (!side) pole = FRONT;                                        // lying on the side: knees bend forward, not up or down
@@ -329,7 +334,7 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
       for (let pass = 0; pass < (rest != null || Q.pin || kneel ? 6 : 2); pass++) {
         lack[i] = 0; const dd = sub(ankle, hip), max = (TH + CA) * 0.9995;
         if (len(dd) > max) {
-          if (Math.abs(ft) < 12 || !side || Q.pin) { const h = max * max - dd[0] ** 2 - dd[1] ** 2; if (h > 0) lack[i] = (-dd[2] - Math.sqrt(h)) * (Q.pin ? 1 : clamp(1 - (ankle[2] - ANKLE - (rest || 0)) / 0.03, 0, 1)); }      // a planted foot stays down: the hips come lower
+          if (Math.abs(ft) < 12 || !side || Q.pin) { const h = max * max - dd[0] ** 2 - dd[1] ** 2; if (h > 0) lack[i] = (-dd[2] - Math.sqrt(h)) * (step?.up ? 0 : Q.pin ? 1 : clamp(1 - (ankle[2] - ANKLE - (rest || 0)) / 0.03, 0, 1)); }      // a planted foot stays down: the hips come lower
           ankle = add(hip, unit(dd), max);
         }
         knee = bend(hip, ankle, TH, CA, pole); const u = unit(sub(knee, hip)), c = unit(sub(ankle, knee));
@@ -348,8 +353,9 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
         set('foot_' + s, Rf, ankle);
         ball = head('ball_' + s); const flatF = [f[0], f[1], 0];
         // up on the toes: the toes stay flat on the floor
-        const onToes = f[2] < (Q.pin ? -0.001 : -0.2) && len(flatF) > 0.15 && Rf[2][2] > 0.1 && (Q.toes ?? (Q.pin ? true : ball[2] < 0.08 + (rest || 0)));
+        const onToes = f[2] < (Q.pin ? -0.001 : -0.2) && len(flatF) > 0.15 && Rf[2][2] > 0.1 && (Q.toes ?? (Q.pin ? !step?.up : ball[2] < 0.08 + (rest || 0)));
         set('ball_' + s, onToes ? frameRot(FRONT, Z, flatF, Z) : Rf, ball);
+        if (step?.b && f[2] < 0) set('ball_' + s, frameRot(FRONT, Z, mixv(unit(flatF), f, clamp((ball[2] - 0.02 - (rest || 0)) / 0.1, 0, 1)), Z), ball);      // a foot that leaves the floor lets its toes down bit by bit
         if (Q.pin) {                                       // the ball of the foot stays on one spot
           const e = sub(map(Q.pin), point('ball_' + s, [x, -0.14, 0]));
           if (Math.abs(e[1]) + Math.abs(e[2]) < 0.0005) break;
@@ -383,8 +389,8 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
   solveArms();
   // hands planted on the floor: the body comes down until they reach it (on the toes the hips too, kneeling only the chest)
   for (let it = 0; side && D.h === 'flat' && !D.on && !D.fix && rot(M[IX.spine_03][0], FRONT)[2] < 0 && it < 8; it++) {
-    const e = Math.max(G[1][2] - want[1][2], G[2][2] - want[2][2]), hips = Math.abs(d.ft2 - 180) < 12 ? 0 : 0.6;
-    if (e < 0.0015 || want[1][2] > 0.03) break;
+    const down = [1, 2].filter(i => want[i][2] <= 0.03), e = Math.max(...down.map(i => G[i][2] - want[i][2])), hips = Math.abs(d.ft2 - 180) < 12 ? 0 : 0.6;
+    if (!down.length || e < 0.0015) break;
     root = add(root, [0, 0, -e * hips]); lean += e * (1 - hips) / 0.45;
     build(); solveLegs(); solveArms();
   }
@@ -428,7 +434,7 @@ export function pose3D(ex, k, back = false, raw = false, prev = null) {
   solid();
   joints.S = mul(add(joints.S1, joints.S2), 0.5); joints.P = root; joints.N = M[IX.neck_01][1];
   joints.H = point('head', [0, -0.06, 1.6]); joints.top = point('head', [0, -0.03, 1.71]);
-  const sc = { back, balls, theta, mats: M, joints, grips: G, hand, d, D, k: kk, side, point, map, J3, rack: rackPoint() };
+  const sc = { walk, back, balls, theta, mats: M, joints, grips: G, hand, d, D, k: kk, side, point, map, J3, rack: rackPoint() };
   sc.props = buildProps(sc);
   if (!raw) fitProps(ex, sc);
   return sc;
@@ -513,7 +519,7 @@ function fitProps(ex, sc) {
 export const MATERIALS = {
   metal: { c: [0.42, 0.45, 0.5], rough: 0.32, metal: 0.75 }, dark: { c: [0.035, 0.04, 0.05], rough: 0.55, metal: 0 },
   frame: { c: [0.09, 0.1, 0.12], rough: 0.4, metal: 0.5 }, plate: { c: [0.06, 0.065, 0.075], rough: 0.45, metal: 0.2 },
-  cable: { c: [0.6, 0.62, 0.66], rough: 0.3, metal: 0.8 }, band: { c: [0.15, 0.7, 0.45], rough: 0.5, metal: 0 }, strap: { c: [0.3, 0.32, 0.36], rough: 0.7, metal: 0 }, weight: { c: [0.075, 0.08, 0.095], rough: 0.5, metal: 0.3 }, arrow: { c: [0.62, 0.05, 0.05], rough: 0.8, metal: 0 }, mat: { c: [0.05, 0.06, 0.08], rough: 0.8, metal: 0 },
+  cable: { c: [0.6, 0.62, 0.66], rough: 0.3, metal: 0.8 }, band: { c: [0.15, 0.7, 0.45], rough: 0.5, metal: 0 }, strap: { c: [0.3, 0.32, 0.36], rough: 0.7, metal: 0 }, pad: { c: [0.035, 0.04, 0.05], rough: 0.5, metal: 0 }, belt: { c: [0.012, 0.013, 0.016], rough: 0.9, metal: 0 }, screen: { c: [0.05, 0.28, 0.42], rough: 0.2, metal: 0 }, weight: { c: [0.075, 0.08, 0.095], rough: 0.5, metal: 0.3 }, print: { c: [0.13, 0.145, 0.175], rough: 0.9, metal: 0 }, arrow: { c: [0.62, 0.05, 0.05], rough: 0.8, metal: 0 }, mat: { c: [0.05, 0.06, 0.08], rough: 0.8, metal: 0 },
 };
 function buildProps(sc) {
   const { d, D, side, map, J3, joints: R, grips: G, hand } = sc, out = [], W = 0.34, Y = [0, 1, 0];
@@ -529,6 +535,7 @@ function buildProps(sc) {
     const real = j[0] === 'W' ? (side ? hands : G[j[1]]) : R[j] || J3(j), b = J3(j);
     return side ? [/[KAT][12]/.test(j) ? real[0] : 0, p[1] + real[1] - b[1], p[2] + real[2] - b[2]] : [p[0] + real[0] - b[0], real[1], p[2] + real[2] - b[2]];
   };
+  const tools = { box, cyl, ball, add, sub, mul, unit, frameRot, X, Y, Z, R, G, hand, parts: out, k: sc.k };
   const bar = (c, half, r) => {
     cyl(add(c, X, -half), add(c, X, half), 0.014, 'metal');
     for (const g of [-1, 1]) {
@@ -540,9 +547,9 @@ function buildProps(sc) {
     cyl(add(c, ax, -0.07), add(c, ax, 0.07), 0.015, 'metal');
     for (const g of [-1, 1]) cyl(add(c, ax, g * 0.07), add(c, ax, g * 0.145), 0.052, 'plate', 8);
   };
-  for (const pr of d.props) {
+  for (const [n, pr] of d.props.entries()) {
     const k = pr.k, w = pr.w;
-    if (D.noprops?.includes(k)) continue;
+    if (D.noprops?.includes(k) || D.noprops?.includes(k + n)) continue;                   // all parts of a kind, or only number n of the list
     src = k; rides = Object.values(pr.refs || {}).some(j => /^[KA]/.test(j || ''));
     if (k === 'bench') {
       box(add(map([pr.x + w / 2, pr.y + 3.5]), X, D.benchx || 0), side ? [W, w * S, 0.075] : [w * S, W, 0.075], 'dark', 0.022);
@@ -568,7 +575,7 @@ function buildProps(sc) {
       const wi = pr.refs.a?.[0] === 'W' && pr.refs.a[1];
       if (side && wi && D.armlines) { const g = G[wi]; cyl([g[0], g[1] - 0.02, g[2] + 0.1], g, r, 'dark'); cyl(g, [g[0] * 0.8, b[1], b[2]], r, 'frame'); cyl([g[0] * 0.8, b[1], b[2]], [0, b[1], b[2]], r, 'frame'); }      // swinging arms of a machine
       else if (side) { const x = free ? D.linex ?? 0 : 0; for (const l of x ? [-x, x] : [0]) cyl([l, a[1], a[2]], [l, b[1], b[2]], r, 'frame'); }
-      else if (free) cyl([a[0], 0.3, a[2]], [b[0], 0.3, b[2]], r, 'frame');
+      else if (free) { const c = d.props.filter(p => p.k === 'cable').sort((p, q) => Math.abs(p.from[0] - pr.a[0]) - Math.abs(q.from[0] - pr.a[0]))[0]; sideStack(tools, a[0], 0.1, map(c.from)[2]); }      // a cable machine beside the figure
       else cyl(a, b, r, 'metal');
     } else if (k === 'circ') {
       const j = pr.refs.at, r = (pr.r || 6) * S;
@@ -582,8 +589,8 @@ function buildProps(sc) {
         if (j && /^[KA]|^\{?seg/.test(j) || pr.refs.at === 'S1' || pr.refs.at === 'S2' || pr.refs.at === 'S') out[out.length - 1].roll = true;
       }
     } else if (k === 'stack') {
-      const c = map([pr.x + 8, pr.y + pr.h / 2]);
-      box(side ? c : add(c, Y, 0.3), side ? [0.3, 16 * S, pr.h * S] : [16 * S, 0.3, pr.h * S], 'frame', 0.02);
+      const front = pr.x > CX;                       // in front of the figure or behind it
+      cableStack(tools, map([front ? pr.x + 2 : pr.x + 16, 0])[1], pr.h * S, front ? -1 : 1);
     } else if (k === 'bar') {
       const c = sc.rack || at(pr, 'at'), small = (pr.r || 17) < 15;
       bar([0, c[1], c[2]], small ? 0.62 : 1.0, (pr.r || 17) * S * (small ? 0.9 : 1.15));
@@ -633,7 +640,7 @@ function buildProps(sc) {
     box(c, [w, l, 0.026], 'dark', 0.008, frameRot(Y, Z, y, z)).hold = true;
     return c;
   };
-  D.extra?.({ pedal, grip, back: sc.back, parts: out, box, cyl, ball, bar, dumbbell, G, R, hand, hands, k: sc.k, theta: sc.theta, S, map, add, sub, mul, unit, point: sc.point, frameRot, X, Y, Z });
+  D.extra?.({ walk: sc.walk, pedal, grip, back: sc.back, parts: out, box, cyl, ball, bar, dumbbell, G, R, hand, hands, k: sc.k, theta: sc.theta, S, map, add, sub, mul, unit, point: sc.point, frameRot, X, Y, Z });
   return out.filter(p => p.k !== 'cyl' || len(sub(p.a, p.b)) > 1e-4);
 }
 
@@ -657,7 +664,7 @@ export function frameOf(ex, dir, aspect = 4 / 3, list = [0, 0.25, 0.5, 0.75, 1])
     for (const [j, p] of Object.entries(s.joints)) take(p, j[0] === 'P' ? 0.14 : 0.09);
     take(s.grips[1], 0.1); take(s.grips[2], 0.1);
     for (const p of s.props) {
-      if (p.k === 'cyl' && p.m === 'plate') { take(p.a, p.r * 0.8); take(p.b, p.r * 0.8); } else if (p.k === 'ball') take(p.c, p.r);
+      if (p.k === 'cyl' && p.show) { take(p.a, p.r); take(p.b, p.r); } else if (p.k === 'cyl' && p.m === 'plate') { take(p.a, p.r * 0.8); take(p.b, p.r * 0.8); } else if (p.k === 'ball') take(p.c, p.r);
       else if (p.k === 'box' && (p.m === 'dark' || p.show)) take(p.c, p.show || 0.12);
     }
   }

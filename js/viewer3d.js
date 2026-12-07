@@ -368,10 +368,10 @@ function setup(body) {
 
 const withHair = (sc, hair, dt, settle) => { sc.hair = hair.update(sc, dt, settle); sc.tie = [sc.point('head', add(TIE, [0, 0.004, 0.002])), sc.point('head', add(TIE, [0, 0.022, 0.011]))]; return sc; };
 // One picture of a moment, drawn into a 2D canvas. frames: the moments that must fit in the picture.
-// opts.plain: no muscles; opts.props(shapes): changes the equipment
+// opts.plain: no muscles; opts.way: way back or other leg (see pose3D); opts.props(shapes): changes the equipment
 export function still(canvas, ex, hl, k, cam = {}, frames = undefined, opts = {}) {
   const c = { ...cameraFor(ex, hl), ...cam }, f = cam.c ? cam : frameOf(ex, camDir(c.yaw, c.pitch), canvas.width / canvas.height, frames);
-  const sc = withHair(pose3D(ex, k), makeHair(), 0, true);
+  const sc = withHair(pose3D(ex, k, opts.way), makeHair(), 0, true);
   if (opts.props) sc.props = opts.props(sc.props);
   canvas.getContext('2d').drawImage(GL.draw(sc, { c: f.c, h: f.h, yaw: c.yaw, pitch: c.pitch }, bellies(opts.plain ? [] : ex.pri), canvas.width, canvas.height), 0, 0, canvas.width, canvas.height, 0, 0, canvas.width, canvas.height);
 }
@@ -430,14 +430,15 @@ export function play3D(host, ex, hl, opts = {}) {
   const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
   canvas.className = 'v3d'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${ex.name}: the whole movement in 3D`);
   host.append(canvas);
-  const cyc = !!detailFor(ex).cycle, MOVE = cyc ? 0.5 : 0.36, HOLD = cyc ? 0 : 0.14;   // share of a repetition spent moving each way and holding
+  const cyc = !!detailFor(ex).cycle, walks = !cyc && !!detailFor(ex).walk, MOVE = cyc ? 0.5 : walks ? 0.42 : 0.36, HOLD = cyc ? 0 : walks ? 0.1 : 0.14;   // share of a repetition spent moving each way and holding
   const period = (detailFor(ex).sec || (cyc ? 1.2 : 3.6)) * 1000;
-  let playing = true, pos = 0, speed = 1, lastT = 0, raf = 0, stopped = false, dirty = true, calm = 0;
+  let playing = true, pos = 0, rep = 0, speed = 1, lastT = 0, raf = 0, stopped = false, dirty = true, calm = 0;
   const hair = makeHair(), mus = bellies(ex.pri);
   const base = cameraFor(ex, hl), home = { ...base }, cam = { c: [0, 0, 0.9], h: 2, ...base };
   let goal = null, fitAsp = 0, spot = 'all', touched = false;
   // position in the repetition (0..1) -> moment of the movement, and whether it is the way back
   const at = p => { if (cyc) return p < 0.5 ? [(1 - Math.cos(p * 2 * Math.PI)) / 2, false] : [(1 - Math.cos(p * 2 * Math.PI)) / 2, true]; if (p < MOVE) return [ease(p / MOVE), false]; if (p < MOVE + HOLD) return [1, false]; const q = (p - MOVE - HOLD) / MOVE; return q < 1 ? [1 - ease(q), true] : [0, true]; };
+  const now3D = () => { const [k, back] = at(pos); return pose3D(ex, k, (back ? 1 : 0) + (walks && rep % 2 && detailFor(ex).leg1 ? 2 : 0)); };      // a walk goes on with the other leg
   const fit = asp => { const f = frameOf(ex, camDir(home.yaw, home.pitch), asp); Object.assign(home, f); fitAsp = asp; };
   const limit = () => { cam.pitch = Math.max(-4, Math.min(80, cam.pitch)); cam.h = Math.max(0.28, Math.min(home.h * 1.5, cam.h)); };
   function frame(now) {
@@ -447,14 +448,14 @@ export function play3D(host, ex, hl, opts = {}) {
     const dt = Math.min(60, now - (lastT || now)); lastT = now;
     const b = canvas.getBoundingClientRect();
     if (!GL || !b.width || b.bottom < -50 || b.top > innerHeight + 50 || document.hidden) return;
-    if (playing) { pos = (pos + dt * speed / period) % 1; dirty = true; }
+    if (playing) { pos = pos + dt * speed / period; if (pos >= 1) { pos %= 1; rep++; } dirty = true; }
     if (playing && dt) pace(dt);
     const q = Math.max(1, Math.min(devicePixelRatio || 1, opts.controls ? 2 : 1.5) * sharp), w = Math.round(b.width * q), h = Math.round(b.height * q);
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; dirty = true; }
     if (Math.abs(fitAsp - w / h) > 0.02) { fit(w / h); if (!touched) Object.assign(cam, home); }
     if (calm < 60) { dirty = true; calm++; }                      // after a pause the hair still swings for a moment
     if (playing) calm = 0;
-    const sc = dirty || goal || spot !== 'all' ? pose3D(ex, ...at(pos)) : null;
+    const sc = dirty || goal || spot !== 'all' ? now3D() : null;
     if (spot !== 'all' && !touched && sc) goal = { ...goal, ...focusPoints(sc, hl)[spot] };      // follow the spot while it moves
     if (goal) {
       const e = 1 - Math.exp(-dt / 130);
@@ -466,7 +467,7 @@ export function play3D(host, ex, hl, opts = {}) {
     }
     if (!dirty) return;
     dirty = false;
-    ctx.drawImage(GL.draw(withHair(sc || pose3D(ex, ...at(pos)), hair, dt / 1000), cam, mus, w, h), 0, 0, w, h, 0, 0, w, h);
+    ctx.drawImage(GL.draw(withHair(sc || now3D(), hair, dt / 1000), cam, mus, w, h), 0, 0, w, h, 0, 0, w, h);
     canvas.classList.add('on');
     opts.onFrame?.(pos, playing);
   }
@@ -474,7 +475,7 @@ export function play3D(host, ex, hl, opts = {}) {
     get playing() { return playing; }, get position() { return pos; },
     play() { playing = true; }, pause() { playing = false; dirty = true; },
     seek(p) { playing = false; pos = Math.min(0.9999, Math.max(0, p)); dirty = true; calm = 0; },
-    show(v) { playing = false; pos = v ? MOVE + HOLD / 2 : 0; dirty = true; calm = 0; },
+    show(v) { playing = false; rep = 0; pos = v ? MOVE + HOLD / 2 : 0; dirty = true; calm = 0; },
     speed(s) { speed = s; },
     // zoom to 'all', 'target', 'grip' or 'feet'
     focus(s) { spot = s; touched = false; goal = s === 'all' ? { c: home.c, h: home.h, yaw: home.yaw, pitch: home.pitch } : {}; dirty = true; },

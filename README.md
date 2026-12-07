@@ -69,11 +69,13 @@ Exercise pages and the warm-up and stretching pages play the whole movement with
 - `js/body3d.js`: turns both into a 3D pose for any moment. `js/viewer3d.js` draws it, with the skin, face and sports clothes; `js/hair3d.js` hangs the ponytail, and `js/muscles3d.js` says where each muscle lies.
 - The body is solid: hands, forearms and what they hold stay outside the body, feet and knees above the floor, and seats and pads are moved until they touch.
 - Feet and hands stay where they belong: both feet side by side, soles flat on the floor, box or plate, the top of the foot on the mat when kneeling. A planted foot never lifts or slides: the hips come lower instead. The options `rest`, `pin`, `way`, `plate`, `hop` and `climb` in `js/detail3d.js` say how a foot rests or moves.
+- `js/machines.js`: the gym machines and cable stations, with frame, seat, weights and the arms that move with the body.
+- `js/steps.js`: walking and stepping. The figure stays in the picture and the floor moves under it, with footprints or lines for each step, an arrow for the direction, and a sentence that says how the steps go.
 - `js/form.js`: the right and the wrong way, 130 pairs. `tools/marks.js` draws them with the lines and arrows.
 
 After changing a pose, remake the still pictures (thumbnails, right and wrong positions, and the fallback for phones without WebGL 2): run `node tools/serve.mjs`, open http://localhost:5391/tools/stills.html, press the button, then run `node tools/list-renders.mjs` and raise the IMAGES version in `sw.js`. The small pictures for choosing muscles and equipment (`img/pick/`) are made the same way with http://localhost:5391/tools/choices.html.
 
-The body (`img/body.bin`, `js/body-rig.js`) is the MakeHuman base mesh (CC0), shaped and exported from Blender with the MPFB add-on by `tools/blender/export_model.py` (change BODY and SHAPE there for another build or face, and the values below them for the eyes, smile and jaw; hair, skin, make-up and clothes are in `js/viewer3d.js`). Poses were compared with the start and end photos of the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) for the 90 exercises with a similar photo there.
+The body (`img/body.bin`, `js/body-rig.js`) is the MakeHuman base mesh (CC0), shaped and exported from Blender with the MPFB add-on by `tools/blender/export_model.py` (change BODY and SHAPE there for another build or face, and the values below them for the eyes, smile, lips, nose and jaw; hair, skin, make-up and clothes are in `js/viewer3d.js`). Poses were compared with the start and end photos of the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) for the 90 exercises with a similar photo there.
 
 ## Where the week check comes from
 
@@ -113,7 +115,7 @@ Sets are counted the way the volume studies count them: fully for the main muscl
 | `js/form.js` | The right and the wrong way for each exercise: poses, captions, what to mark |
 | `js/scale.js` | Smart-scale CSV and screenshot import |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Offline support and install metadata |
-| `js/viewer3d.js`, `js/body3d.js`, `js/hair3d.js`, `js/muscles3d.js`, `js/detail3d.js` | 3D viewer, poser, hair, muscles and per-exercise 3D details (see "3D figure") |
+| `js/viewer3d.js`, `js/body3d.js`, `js/hair3d.js`, `js/muscles3d.js`, `js/detail3d.js`, `js/machines.js`, `js/steps.js` | 3D viewer, poser, hair, muscles, per-exercise 3D details, machines and steps (see "3D figure") |
 | `img/body.bin`, `js/body-rig.js` | The 3D body and its skeleton |
 | `img/ex/`, `js/renders.js` | Still 3D pictures and the list of which exist |
 | `img/pick/` | Pictures of muscle groups, muscles and equipment on the buttons where you choose them |

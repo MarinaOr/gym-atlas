@@ -24,13 +24,15 @@ SHAPE = {
     'forehead/forehead-scale-vert-incr': 0.1,
     'cheek/*-cheek-bones-incr': 0.2, 'cheek/*-cheek-volume-incr': 0.35, 'cheek/*-cheek-inner-incr': 0.15,
     'chin/chin-height-decr': 0.35, 'chin/chin-width-decr': 0.35, 'chin/chin-prominent-decr': 0.1, 'chin/chin-bones-decr': 0.3,
-    'nose/nose-point-width-incr': 0.55, 'nose/nose-scale-horiz-incr': 0.15, 'nose/nose-hump-decr': 0.2,
-    'mouth/mouth-upperlip-volume-decr': 0.05, 'mouth/mouth-lowerlip-volume-decr': 0.15, 'mouth/mouth-laugh-lines-in': 0.1,
+    'nose/nose-point-width-incr': 0.75, 'nose/nose-scale-horiz-incr': 0.15,
+    'nose/nose-septumangle-incr': 1.0, 'nose/nose-point-down': 0.24, 'nose/nose-nostrils-angle-down': 0.4, 'nose/nose-flaring-incr': 0.2, 'nose/nose-scale-depth-decr': 0.3,      # a level underside, the tip not turned up
+    'mouth/mouth-upperlip-volume-incr': 0.15, 'mouth/mouth-lowerlip-volume-incr': 0.15, 'mouth/mouth-laugh-lines-in': 0.1,
     'eyes/*-eye-height2-decr': 0.55, 'eyes/*-eye-scale-incr': 0.25, 'eyebrows/eyebrows-trans-down': 0.3,
     'stomach/stomach-tone-incr': 0.8, 'buttocks/buttocks-volume-incr': 0.3, 'torso/measure-waist-circ-decr': 0.5, 'torso/torso-vshape-decr': 0.15,
 }
 EYE_SIZE, EYE_OUT, EYE_REACH = 1.12, 0.0028, 0.04      # size, distance further out and how far around it the face follows, metres
-SMILE, LIPS, MOUTH_WIDE = 0.008, 0.82, 1.12          # how far the corners go up (metres), height of the lips, width of the mouth
+SMILE, LIPS, MOUTH_WIDE = 0.008, 0.95, 1.16          # how far the corners go up (metres), height of the lips, width of the mouth
+LIP_UP, LIP_OUT, NOSE_STRAIGHT = 0.0042, 0.0016, 0.95        # closes and fills the lower lip; 1 = the bridge of the nose is a straight line
 JAW = 0.1            # how much narrower the face gets from the cheeks down to the chin
 HAIR = 0.012          # thickness of the hair over the head, metres
 
@@ -81,7 +83,7 @@ for side in ('l', 'r'):
         t = max(0.0, min(1.0, (EYE_REACH - Vector((d.x, d.y * 0.6, d.z * 1.15)).length) / (EYE_REACH - 0.017)))
         t = t * t * (3 - 2 * t)
         v.co = v.co + d * (EYE_SIZE - 1) * t + Vector((EYE_OUT * (1 if c.x > 0 else -1) * t, 0, 0))
-# a closed smile: the mouth wider, the lips thinner, the corners up and a little back
+# a closed smile: the mouth wider, the corners up and a little back
 lip = [me.vertices[i].co for i, g in enumerate(groups) if g.get('lips', 0) > 0.5]
 c = sum(lip, Vector()) / len(lip)
 half = max(abs(p.x) for p in lip)
@@ -99,6 +101,24 @@ for v in me.vertices:
     w = max(0.0, 1 - (d.x / (half * 1.25)) ** 2)
     if k > 0: v.co.z -= w * 0.4 * max(0.0, min(0.009, -0.0035 + 0.004 * u * u - d.y)) * max(0.0, min(1.0, (0.017 - k) / 0.009))      # the upper lip rests on the lower one
     v.co.y += w * (0.001 * max(0.0, 1 - ((k - 0.007) / 0.011) ** 2) - 0.0022 * max(0.0, 1 - ((k + 0.0045) / 0.0085) ** 2))
+# the lower lip comes up and forward until the lips close: LIP_UP and LIP_OUT metres in the middle, less towards the corners
+for v in me.vertices:
+    x, d = abs(v.co.x), v.co - c
+    if x > 0.028 or d.y > 0.012 or 'body' not in groups[v.index]: continue
+    low = -0.0042 + 0.226 * x - d.z            # how far below the line between the lips
+    if low <= 0: continue
+    side, fall = max(0.0, 1 - (x / 0.019) ** 2), max(0.0, 1 - low / 0.013)
+    v.co.z += LIP_UP * (1 - 20 * x) * min(1.0, (0.028 - x) / 0.004) * fall
+    v.co.y -= LIP_OUT * side * max(0.0, 1 - ((low - 0.004) / 0.0125) ** 2)
+# a straight bridge: the line of the nose from between the eyes to the tip
+mid = sorted((v.co.z, v.co.y) for v in me.vertices if abs(v.co.x) < 0.001 and 0.02 < v.co.z - c.z < 0.1 and v.co.y < c.y + 0.01 and 'body' in groups[v.index])
+y_at = lambda z: np.interp(z, [p[0] for p in mid], [p[1] for p in mid])
+top, end = c.z + 0.0664, min(mid, key=lambda p: p[1])[0] + 0.005
+y0, y1 = y_at(top), y_at(end)
+for v in me.vertices:
+    if end < v.co.z < top and abs(v.co.x) < 0.03 and v.co.y < c.y + 0.03 and 'body' in groups[v.index]:
+        line = y1 + (y0 - y1) * (v.co.z - end) / (top - end)
+        v.co.y += (line - y_at(v.co.z)) * NOSE_STRAIGHT * np.exp(-(v.co.x / 0.0095) ** 2)
 for i, v in enumerate(me.vertices):
     k = max(0.0, min(1.0, (c.z + 0.03 - v.co.z) / 0.05)) * groups[i].get('head', 0.0)
     v.co.x *= 1 - JAW * k * k * (3 - 2 * k)

@@ -1,5 +1,6 @@
 import { EXERCISES, EX, MUSCLES, GROUPS, EQUIP, focusList, focusLabel, withFocus } from './data.js';
 import { hlFor } from './figure.js';
+import { howHTML } from './steps.js';
 import { bodyMap } from './bodymap.js';
 import { play3D, supported, musclePicture } from './viewer3d.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
@@ -525,6 +526,7 @@ function exerciseView(id, fid = '') {
     ${r3d(d) ? camRow() : ''}
     <div class="ex-head"><h1>${ex.name}</h1>
       <div>${fid ? `<span class="tag lvl">${esc(focusTag(ex, fid))}</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button><span class="tag">${HARD_NAME[ex.level]} to learn</span><span class="tag">${ex.reps}</span></div></div>
+    ${howHTML(ex)}
     ${levelNotice(ex, fid)}
     ${ex.focus ? focusSection(ex, fid) : ''}
     <section class="sec"><h2>Muscles worked</h2>${musclePic(d.pri, d.sec)}
@@ -969,7 +971,7 @@ function routineView(date, kind) {
       <div class="fig-box rt-anim" data-anim="${m.id}"></div>
       <div class="rt-body">
         <div class="rt-title"><span class="rt-n">${i + 1}</span><b>${m.name}</b><span class="tag">${m.dose}</span></div>
-        <ol class="steps">${m.steps.map(x => `<li>${x}</li>`).join('')}</ol>
+        ${howHTML(m)}<ol class="steps">${m.steps.map(x => `<li>${x}</li>`).join('')}</ol>
         <p class="small muted" style="margin:4px 0 8px">Targets: ${musclesOf(m.pri)}</p>
         <div class="rt-actions"><button class="btn sm" data-act="follow-one" data-i="${i}">${small(ICON.play, 14)} ${fmtClock(m.sec)}</button>
           <button class="chk ${done[m.id] ? 'on' : ''}" data-act="rt-done" data-id="${m.id}" aria-label="Mark ${esc(m.name)} done">${ICON.check}</button></div>
@@ -1083,7 +1085,7 @@ function moveSheet(id) {
   sheet(`${sheetHead(esc(m.name))}<div class="sheet-body">
       <div class="fig-box" data-s="anim"></div>
       <p style="margin:12px 0 6px"><span class="tag lvl">${m.kind === 'warmup' ? 'Warm-up' : 'Stretch'}</span><span class="tag">${m.dose}</span></p>
-      <ol class="steps">${m.steps.map(x => `<li>${x}</li>`).join('')}</ol>
+      ${howHTML(m)}<ol class="steps">${m.steps.map(x => `<li>${x}</li>`).join('')}</ol>
       <p class="small muted">Targets: ${musclesOf(m.pri)}${m.sec_m.length ? ` · also ${musclesOf(m.sec_m)}` : ''}</p>
       <p class="note">${m.kind === 'stretch' ? 'Stretch to mild tension, not pain, and breathe slowly.' : 'Move smoothly and gradually increase the range.'}</p></div>`,
   el => heroAnim(el.querySelector('[data-s="anim"]'), m, { controls: true }));

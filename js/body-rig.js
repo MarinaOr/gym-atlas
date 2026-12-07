@@ -2,7 +2,7 @@
 // Metres, Z up, the person faces -Y. Each bone: [name, parent index, head, tail].
 export const POS_SCALE = 16000;
 export const PARTS = ["kind", "lips", "nails", "scalp", "thigh", "shin", "ua", "fa", "glute", "chest", "abs", "obl", "lats", "midback", "lowback", "traps", "delt"];
-export const MARKS = {"eye": [0.0296, -0.119, 1.5628], "eyeR": 0.0156, "mouth": [-0.0, -0.1402, 1.5009], "bust": [0.1052, -0.1522, 1.2136], "hairTop": 1.6964, "hairBack": 0.0569, "hairFront": -0.126, "hairSide": 0.0812, "hairLow": 1.4981};
+export const MARKS = {"eye": [0.0296, -0.119, 1.5628], "eyeR": 0.0156, "mouth": [-0.0, -0.1405, 1.502], "bust": [0.1052, -0.1522, 1.2136], "hairTop": 1.6964, "hairBack": 0.0569, "hairFront": -0.126, "hairSide": 0.0812, "hairLow": 1.4981};
 export const BONES = [
   ["pelvis", -1, [0.0, -0.0218, 0.8831], [0.0, 0.0249, 0.9548]],
   ["spine_01", 0, [0.0, 0.0249, 0.9548], [0.0, 0.0036, 1.0173]],
