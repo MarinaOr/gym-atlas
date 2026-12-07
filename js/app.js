@@ -12,8 +12,10 @@ import './setup.js';
 import { RENDERS, FORM_PICS } from './renders.js';
 import './form.js';
 import { stats, PERIODS } from './stats.js';
-import { workoutTime, fmtRange, REST } from './timing.js';
-import { GOALS, GOAL_IDS, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
+import { workoutTime, fmtRange } from './timing.js';
+import { initRest, startRest, stopRest, restAdd, restSync, restNow, restInfo, restFor, restText } from './rest.js';
+import { BARS, barsFor, usesBar, barFor, barKg, minOf, platesFor, loadText, barPic } from './bars.js';
+import { GOALS, GOAL_IDS, coreFit, coreFitText, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
 import { buildWeek, shapeFor, orderFor } from './weekplan.js';
 import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
@@ -33,11 +35,13 @@ const view = $('#view'), topbar = $('#top');
 const distUnit = () => (unit() === 'lb' ? 'mi' : 'km');
 const fmtCardio = x => [x.r != null && x.r !== '' ? `${x.r} min` : '', x.w ? `${disp(x.w)} ${distUnit()}` : ''].filter(Boolean).join(' · ') || '—';
 const setFmt = ex => (ex?.rec.cardio ? fmtCardio : x => fmtSet(x));
+// "1–3 min": the shortest and the longest rest the exercises need
+const restSpan = items => { const r = items.map(restFor).filter(Boolean).flatMap(x => [x.t[1] / 60, x.t[2] / 60]); return r.length ? `${Math.floor(Math.min(...r))}–${Math.ceil(Math.max(...r))} min` : 'a few minutes'; };
 const PLAN_SIZES = [4, 6, 8, 10, 12, 15, 20];
 function timeHTML(items, cls = '') {
   if (!items.length) return '';
   const t = workoutTime(items);
-  return `<div class="time-est ${cls}"><b>${small(ICON.clock, 15)} About ${fmtRange(t.lo, t.hi)}</b><span>Exercises ${fmtRange(...t.exercises)}${t.warm ? ` · warm-up ${t.warm} min` : ''}${t.stretch ? ` · stretching ${t.stretch} min` : ''} · resting ${REST[0]}–${REST[1]} min between sets</span></div>`;
+  return `<div class="time-est ${cls}"><b>${small(ICON.clock, 15)} About ${fmtRange(t.lo, t.hi)}</b><span>Exercises ${fmtRange(...t.exercises)}${t.warm ? ` · warm-up ${t.warm} min` : ''}${t.stretch ? ` · stretching ${t.stretch} min` : ''} · resting ${restSpan(items)} between sets</span></div>`;
 }
 
 // 3D render file name for an exercise or focus option ("hip-thrust@hams" -> "hip-thrust--hams"), or null if there is none
@@ -398,6 +402,13 @@ function paceHTML(ex, kg, reps) {
     ${P.rel > 0.34 ? `<p>That is a big step for such a light weight. If your gym has small add-on plates, use them. If not, do only your first set with the new weight and the rest with the old one, until all sets go well.</p>`
       : `<div class="rec-row small"><span class="muted">How often, roughly</span><span>${everyText(P.weeks)}</span></div>`}</div>`;
 }
+const perLabel = ex => (usesBar(ex) && !barFor(ex).fixed ? `total, including the ${fmtW(barFor(ex).kg)} bar` : PER_LABEL[ex.rec.per]);
+// What to load for a weight that includes the bar; opens the sheet with the bars
+function barBox(ex, kg, cls = '') {
+  if (!usesBar(ex) || !kg) return '';
+  const b = barFor(ex), p = b.fixed ? null : platesFor(kg, b.kg);
+  return `<button class="bar-box ${cls}" data-act="bar-info" data-id="${ex.id}" data-kg="${kg}">${barPic(b.id, p?.list || [], !!p?.list.length)}<span><b>${fmtW(kg)}</b> = ${loadText(ex, kg, true)}</span><em>${small(ICON.edit, 13)} ${esc(b.name)}</em></button>`;
+}
 function recHTML(ex, last, fid = '') {
   const r = ex.rec;
   const target = ex.reps.split('×').pop().trim();
@@ -407,12 +418,13 @@ function recHTML(ex, last, fid = '') {
   if (r.bw) return `<div class="rec-big">Bodyweight</div><p class="muted small">Target: ${ex.reps}. ${r.note}</p>${tipRow}${lastRow}`;
   if (r.band) return `<div class="rec-big">${bandRec(ex)}</div><p class="muted small">Target: ${ex.reps}. Pick a band that makes the last 3–4 reps hard.</p>${tipRow}${lastRow}`;
   const base = startWeight(ex, { focus: fid }), now = last ? suggest(ex, { focus: fid, reps: last.reps }) : null;
-  let h = now?.last != null ? '' : `<div class="rec-row"><div><div class="muted small">Starting weight</div><div class="rec-big">${fmtW(base.kg)} <small>${PER_LABEL[r.per]}</small></div></div></div>`;
+  let h = now?.last != null ? '' : `<div class="rec-row"><div><div class="muted small">Starting weight</div><div class="rec-big">${fmtW(base.kg)} <small>${perLabel(ex)}</small></div></div></div>`;
   if (now?.last != null) {
     const best = Math.max(0, ...last.sets.map(s => e1rm(s.w, s.r) || 0));
-    h += `<div class="rec-row"><div><div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(now.kg)} <small>${PER_LABEL[r.per]}</small></div><div class="small muted">${cap1(now.why)}.</div></div></div>${lastRow}`;
+    h += `<div class="rec-row"><div><div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(now.kg)} <small>${perLabel(ex)}</small></div><div class="small muted">${cap1(now.why)}.</div></div></div>${lastRow}`;
     if (best) h += `<div class="rec-row small"><span class="muted">Estimated 1-rep max</span><span>${fmtW(best)}</span></div>`;
   }
+  h += barBox(ex, now?.kg || base.kg);
   h += paceHTML(ex, now?.kg || base.kg, last?.reps);
   h += `<button class="btn block" style="margin-top:10px" data-act="set-level" data-id="${ex.id}">Your level: ${myLevel(ex)}. Compare weights</button>${now?.last != null ? '' : `<p class="note">${basisNote()}${base.ids.length ? ` Then it is adjusted to what you lifted in ${orList(base.ids)}.` : ''} <a href="#/me" style="color:var(--accent)">Edit profile</a>. Stop with about 2 reps left; if you could do many more, go up in the next set.</p>`}
     <button class="link-btn" data-act="load-info">How weights are chosen ${small(ICON.info, 14)}</button>`;
@@ -531,12 +543,33 @@ function energyHTML(ex, fid, last) {
   if (last) h += row(`Last time: ${last.sets.map(setFmt(ex)).join(', ')}`, `≈ ${Math.round(exerciseKcal({ ex: ex.id, focus: last.focus || fid, reps: def.reps, sets: last.sets.map(x => ({ r: x.r })) }))} kcal`);
   return `${h}<p class="note">${ex.rec.cardio ? 'From the machine\'s MET' : `Counted at ${workMet(def)} MET while the set is going and 2.5 MET for the rests`}, at ${fmtW(bodyKg())}. ${ex.rec.cardio ? 'More minutes add more.' : 'More reps or sets add more.'} <button class="link" data-act="kcal-info">How?</button></p>`;
 }
+// ---------- the workout or plan an exercise was opened from ----------
+// The exercise page then shows the option chosen there, and choosing another one changes it there too.
+let FROM = (() => { try { return JSON.parse(sessionStorage.getItem('gymatlas.from')); } catch { return null; } })();   // { kind, key, i, ex, page }
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#/ex/"]'), row = a?.closest('.item, .pi');
+  if (!row) return;
+  const list = row.closest('[data-sort]')?.dataset.sort || '', [kind, date] = list.split('|');
+  FROM = { kind, key: kind === 'day' ? curDate : kind === 'plan' ? curPlanId : date || '', i: Number(row.dataset.idx ?? row.dataset.i), ex: a.hash.split('/')[2], page: location.hash };
+  try { sessionStorage.setItem('gymatlas.from', JSON.stringify(FROM)); } catch { /* private mode */ }
+}, true);
+// { it, name, save(focus) } for the exercise on screen, or null when it wasn't opened from a list that can be changed
+function linked(id) {
+  const F = FROM;
+  if (!F || F.ex !== id || NAV.stack[NAV.depth - 1] !== F.page) return null;
+  const src = { day: () => [getSession(F.key)?.items, F.key === today() ? "today's workout" : `the workout on ${fmtDate(F.key)}`], plan: () => [getTemplate(F.key)?.items, 'your plan'],
+    wk: () => [wkDay(F.key)?.items, 'your week'], gen: () => [GEN.items, 'the new plan'] }[F.kind]?.();
+  const it = src?.[0]?.[F.i];
+  if (!it || it.ex !== id) return null;
+  return { it, name: src[1], page: F.page, save(focus) { it.focus = focus; if (F.kind === 'wk') WK.edited = true; save(); } };
+}
 function exerciseView(id, fid = '') {
   const ex = EX[id];
   if (!ex) { location.hash = '#/ex'; return; }
   if (fid && !ex.focus?.options.some(o => o.id === fid)) fid = '';
   const d = withFocus(ex, fid);
   setTop(ex.name, { back: true });
+  const L = linked(id);
   const last = lastPerf(id, '9999-12-31', ex.focus ? fid : undefined);
   const dodont = dodontHTML(ex, fid);
   view.innerHTML = `
@@ -550,20 +583,23 @@ function exerciseView(id, fid = '') {
     ${r3d(d) ? camRow() : ''}
     <div class="ex-head"><h1>${ex.name}</h1>
       <div>${fid ? `<span class="tag lvl">${esc(focusTag(ex, fid))}</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button><span class="tag">${HARD_NAME[ex.level]} to learn</span><span class="tag">${ex.reps}</span></div></div>
+    ${L ? `<div class="from-bar">${small(ICON.clipboard, 18)}<span><b>In ${esc(L.name)}</b>${Array.isArray(L.it.sets) ? L.it.sets.length : L.it.sets} × ${esc(L.it.reps)}${ex.focus ? `. The ${focusWord(ex).toLowerCase()} you choose here is saved there.` : ''}</span></div>` : ''}
     ${howHTML(ex)}
     ${levelNotice(ex, fid)}
+    ${(f => (f ? `<div class="fit-note ${f.good ? 'ok' : ''}">${small(f.good ? ICON.okc : ICON.info, 18)}<span>${f.text}</span></div>` : ''))(coreFitText(db.profile.goal, ex.id))}
     ${ex.focus ? focusSection(ex, fid) : ''}
     ${holdHTML(ex, fid)}
     <section class="sec"><h2>Muscles worked</h2>${musclePic(d.pri, d.sec)}
       <div class="legend list"><div class="small muted">Main target</div>${legendRows(d.pri, 'is-pri')}
       ${d.sec.length ? `<div class="small muted" style="margin-top:6px">Also works</div>${legendRows(d.sec, 'is-sec')}` : ''}</div></section>
-    <section class="sec"><h2>Recommended weight</h2>${recHTML(ex, last, fid)}</section>
+    <section class="sec"><h2>Recommended weight</h2><div id="rec-box">${recHTML(ex, last, fid)}</div></section>
     <section class="sec"><h2>${small(ICON.flame, 17)} Energy</h2>${energyHTML(ex, fid, last)}</section>
     ${ex.setup && focusWord(ex) !== 'Variation' ? `<section class="sec"><h2>${small(ICON.sliders, 17)} How to set up the machine</h2><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}
     <section class="sec"><h2>How to do it</h2><ol class="steps">${d.steps.map(s => `<li>${s}</li>`).join('')}</ol></section>
     <section class="sec"><h2>Right and wrong</h2>${dodont}<h3 class="sub">What to avoid</h3><ul class="avoid">${d.avoid.map(s => `<li>${s}</li>`).join('')}</ul></section>
     <section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>
-    <div class="cta"><button class="btn primary" data-act="add-ex" data-id="${id}" data-focus="${fid}">${ICON.plus} Add to a workout</button></div>`;
+    <div class="cta ${L ? 'from' : ''}">${L ? `<button class="btn primary" data-act="back" data-to="${L.page}">${ICON.back} Back to ${esc(L.name)}</button>`
+      : `<button class="btn primary" data-act="add-ex" data-id="${id}" data-focus="${fid}">${ICON.plus} Add to a workout</button>`}</div>`;
   document.body.classList.add('has-cta');
   anim = heroAnim($('#anim'), d, heroOpts());
   drawMuscles();
@@ -669,17 +705,20 @@ function itemHTML(date, it, idx) {
     : sg.down ? `<span class="down-sug">↓ Try <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
     : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). ${cap1(sg.why)}.`
     : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>${sg.ids?.length ? `, based on your ${orList(sg.ids)}` : ''}. If the first set is much too easy or hard, change it.` : '';
+  const at = it.sets.findIndex(s => !s.done), rest = restFor(it);
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
   return `<div class="item ${n && nDone === n ? 'complete' : ''}" data-idx="${idx}">
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${levelBadge(ex.id)}${focusSel}
-        <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b> · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
+        <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${rest ? ` · <button class="rest-in" data-act="rest-info">rest ${restText(rest)}</button>` : ''} · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
         ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
         <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Your level: ${myLevel(ex)}, change">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button>`}
         ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">${small(ICON.sliders, 13)} Machine setup</button>` : ''}</div></div></div>
+    ${barBox(ex, curW[Math.max(0, at)], 'sm')}
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     ${!cardio && n && nDone === n ? `<div class="feel"><span>How many more ${timed ? 'could you do' : 'reps could you do'}?</span><div class="seg">${[['hard', timed ? 'None' : '0–1'], ['ok', timed ? 'A little' : '2–3'], ['easy', timed ? 'A lot' : '4 or more']].map(([v, l]) => `<button data-act="feel" data-v="${v}" class="${it.feel === v ? 'on' : ''}" aria-pressed="${it.feel === v}">${l}</button>`).join('')}</div></div>` : ''}
+    ${at >= 0 && !cardio && date === today() ? `<button class="btn block next-set" data-act="next-set">${small(ICON.check, 15)} Set ${at + 1} of ${n} done${rest && at + 1 < n && db.profile.rest !== false ? ', start the rest' : ''}</button>` : ''}
     <div class="item-foot">
       <button class="btn sm" data-act="add-set">${small(ICON.plus, 15)} Set</button>
       <button class="btn sm" data-act="rm-set">${small(ICON.minus, 15)} Set</button>
@@ -755,6 +794,7 @@ function itemKcalHTML(it) {
 
 // ---------- activities outside the plans ----------
 function refreshKcal() {
+  restSync();
   const el = $('#day-sum'), s = curDate && getSession(curDate);
   if (!el || !s) return;
   el.innerHTML = daySummary(curDate);
@@ -845,7 +885,7 @@ function kcalInfo() {
   const s = curDate && location.hash.startsWith('#/day/') ? getSession(curDate) : null;
   const t = s?.items.length ? workoutTime(s.items) : null;
   sheet(`${sheetHead('How time and kcal are estimated')}<div class="sheet-body">
-    ${t ? `<h3 class="cues-h">${small(ICON.clock, 16)} Time: about ${fmtRange(t.lo, t.hi)}</h3><p class="small">Exercises ${fmtRange(...t.exercises)}${t.warm ? ` · warm-up ${t.warm} min` : ''}${t.stretch ? ` · stretching ${t.stretch} min` : ''}, with ${REST[0]}–${REST[1]} min of rest between sets and about a minute to set up each exercise.</p>` : ''}
+    ${t ? `<h3 class="cues-h">${small(ICON.clock, 16)} Time: about ${fmtRange(t.lo, t.hi)}</h3><p class="small">Exercises ${fmtRange(...t.exercises)}${t.warm ? ` · warm-up ${t.warm} min` : ''}${t.stretch ? ` · stretching ${t.stretch} min` : ''}, with ${restSpan(s.items)} of rest between sets (more for big lifts, less for small ones) and about a minute to set up each exercise.</p>` : ''}
     <h3 class="cues-h">${small(ICON.flame, 16)} kcal</h3>
     <p class="small">kcal = MET × your weight × hours. A MET says how many times more energy something takes than sitting still; the values come from the <a href="https://pacompendium.com/" target="_blank" rel="noopener" style="color:var(--accent)">2024 Compendium of Physical Activities</a>.</p>
     <ul class="cues"><li><b>Per exercise, from the reps.</b> Each set counts its reps (the ones you log, or the middle of the target) at about 3.5 s each, or the seconds of a hold. That time is counted at 8 MET for squats, hinges, lunges and hip thrusts, 6 MET for presses, rows and pull-ups, and 5 MET for single-joint and core moves. The rests and set-up count at 2.5 MET. A typical workout comes out at about 3.5 MET overall, the Compendium's value for weight training.</li>
@@ -860,7 +900,7 @@ function weekKcalHTML(start, T) {
   if (!w.done && !w.planned) return '';
   return `<div class="kcal-week"><div class="kcal-h"><span>${small(ICON.flame, 15)} <b>≈ ${fmtKcal(w.done)}</b> burned${w.planned ? `<span class="muted"> · about ${fmtKcal(w.planned)} still planned</span>` : ''}</span><button class="link" data-act="kcal-info">How?</button></div>
     <div class="week-bars dow">${w.days.map(d => `<div class="wb"><span class="${d.done ? '' : 'ghost'}" style="height:${((d.done + d.planned) / max) * 100}%"></span><b>${d.done + d.planned ? Math.round((d.done + d.planned) / 10) * 10 : ''}</b><i>${DAY_SHORT(d.date)}</i></div>`).join('')}</div>
-    ${T.goal === 'lose' || T.goal === 'define' ? `<p class="note">For scale: the ACSM links about 1,200–2,000 kcal of exercise a week with not gaining weight, and about 2,000 or more with losing it. Food still matters most. <a class="fi-src" href="https://www.unm.edu/~lkravitz/Article%20folder/RegainUNM.html" target="_blank" rel="noopener">Source: Kravitz, review of ACSM 2009</a></p>` : ''}</div>`;
+    ${['lose', 'define', 'waist'].includes(T.goal) ? `<p class="note">For scale: the ACSM links about 1,200–2,000 kcal of exercise a week with not gaining weight, and about 2,000 or more with losing it. Food still matters most. <a class="fi-src" href="https://www.unm.edu/~lkravitz/Article%20folder/RegainUNM.html" target="_blank" rel="noopener">Source: Kravitz, review of ACSM 2009</a></p>` : ''}</div>`;
 }
 function refreshItem(idx) {
   const s = getSession(curDate);
@@ -892,6 +932,61 @@ function checkComplete() {
     dayView(curDate);
     celebrate(s);
   }
+}
+
+// ---------- rest between sets ----------
+// The next set to do after the one that started the countdown: the same exercise first, then the ones after it
+function nextSet(R) {
+  const s = getSession(R.date);
+  if (!s?.items.length || s.done) return null;
+  const from = s.items[R.i]?.ex === R.ex ? R.i : Math.max(0, s.items.findIndex(it => it.ex === R.ex));
+  for (let k = 0; k < s.items.length; k++) {
+    const i = (from + k) % s.items.length, it = s.items[i], j = it.sets.findIndex(x => !x.done);
+    if (j < 0 || !EX[it.ex]) continue;
+    const d = itemDefaults(R.date, it), set = { w: it.sets[j].w ?? d.w, r: it.sets[j].r ?? d.r };
+    return { i, j, label: EX[it.ex].name, sub: `Set ${j + 1} of ${it.sets.length}${set.r != null ? ' · ' + setFmt(EX[it.ex])(set) : ''}` };
+  }
+  return null;
+}
+// Tick one set, with the numbers on screen or, on another screen, the suggested ones; then rest
+function tickSet(date, i, j) {
+  const s = getSession(date), it = s.items[i], here = location.hash.startsWith('#/day/') && curDate === date, box = here && view.querySelector(`.item[data-idx="${i}"]`);
+  const row = box && (box.querySelector(`.set-row[data-i="${j}"]`) || box.querySelector('.set-row.all'));
+  if (row) markSetDone(date, it, j, row);
+  else { const d = itemDefaults(date, it), x = it.sets[j]; x.w ??= d.w; x.r ??= d.r; x.done = true; }
+  save();
+  if (here) refreshItem(i);
+  startRest(date, i, it);
+  if (s.items.every(x => x.sets.every(y => y.done))) { if (here) checkComplete(); else { s.done = true; save(); curDate = date; location.hash = `#/day/${date}`; celebrate(s); } }
+}
+
+// ---------- which bar ----------
+function barSheet(ex, kg) {
+  sheet(`${sheetHead('Your bar')}<div class="sheet-body" id="bars"></div>`, el => {
+    const box = el.querySelector('#bars');
+    const draw = () => {
+      const b = barFor(ex), list = barsFor(ex), p = b.fixed ? null : platesFor(kg, b.kg), rg = b.range;
+      box.innerHTML = `<div class="bar-big">${barPic(b.id, p?.list || [])}<p><b>${ex.name}, ${fmtW(kg)}:</b> ${loadText(ex, kg)}</p></div>
+        ${list.map(id => { const x = BARS[id]; return `<button class="opt bar-opt ${id === b.id ? 'on' : ''}" data-bar="${id}" aria-pressed="${id === b.id}">${barPic(id)}<div><b>${x.name}${x.fixed ? '' : ` · ${fmtW(barKg(id))}`}</b><span>${x.look}</span></div></button>`; }).join('')}
+        ${b.fixed ? '' : `<div class="field" style="margin-top:12px"><label for="bar-w">Weight of this bar in your gym (${unit()})</label><input id="bar-w" type="number" inputmode="decimal" step="any" min="0" value="${disp(b.kg)}">
+          <span class="note">${rg[0] === rg[1] ? `Almost always ${fmtW(b.kg)}.` : `Usually ${disp(rg[0])}–${disp(rg[1])} ${unit()}.`} It is used for every exercise with this bar.</span></div>`}
+        <h3 class="cues-h">How to find out what a bar weighs</h3>
+        <ul class="cues"><li>Look at the round end of the bar or the middle of the shaft: the weight is often stamped there.</li>
+          <li>Stand on a scale with the bar, then without it. The difference is the bar.</li>
+          ${b.id === 'smith' ? '<li>In a Smith machine, look for a sticker on the frame ("starting weight"), or hang the empty bar on a luggage scale.</li>' : '<li>Long bars with thick ends are 20 kg, or 15 kg when they are shorter and thinner. Thin home bars with screw ends are only about 5–10 kg.</li>'}
+          <li>Clips add 0.1–2.5 kg each. Light ones don't matter.</li></ul>
+        <p class="note">Weights in the app always include the bar, so your log stays comparable when you change bars.</p>`;
+    };
+    const again = () => { save(); draw(); keepScroll(() => { if (location.hash.startsWith('#/day/')) dayView(curDate); else { const r = $('#rec-box'); if (r) { const [, , id, f = ''] = location.hash.split('/'); r.innerHTML = recHTML(EX[id], lastPerf(id, '9999-12-31', EX[id].focus ? f : undefined), f); } } }); };
+    el.addEventListener('click', e => { const o = e.target.closest('[data-bar]'); if (o) { (db.bars ??= {})[ex.id] = o.dataset.bar; again(); } });
+    el.addEventListener('change', e => {
+      if (e.target.id !== 'bar-w') return;
+      const v = toKg(e.target.value), id = barFor(ex).id;
+      if (v == null || v < 0 || v > 60) delete (db.barKg ??= {})[id]; else (db.barKg ??= {})[id] = v;
+      again();
+    });
+    draw();
+  });
 }
 
 // ---------- celebration ----------
@@ -927,13 +1022,14 @@ function rampUp(date, s) {
     if (!w || ex.rec.bw || ex.rec.band || !['bar', 'stack', 'each', 'one'].includes(ex.rec.per)) continue;
     const sets = [];
     for (const [f, reps] of [[0.5, 10], [0.75, 5]]) {
-      const kg = Math.max(ex.rec.min || 0, roundTo(ex, w * f));
+      const kg = Math.max(minOf(ex), roundTo(ex, w * f));
       if (kg < w && (!sets.length || kg > sets[sets.length - 1].kg)) sets.push({ kg, reps });
     }
     if (sets.length) out.push({ ex, sets });
   }
   return out;
 }
+const rampLoad = (ex, kg) => { if (!usesBar(ex) || barFor(ex).fixed) return ''; const p = platesFor(kg, barFor(ex).kg); return p.list.length ? ` (${p.list.join(' + ')} per side)` : ' (empty bar)'; };
 function routineHTML(date, s, kind) {
   const moves = routine(s.items, kind);
   if (!moves.length) return '';
@@ -959,7 +1055,7 @@ function routineHTML(date, s, kind) {
       ${complete ? '' : `<a class="rt-play" href="#/routine/${date}/${kind}" aria-label="Follow the ${kind === 'warmup' ? 'warm-up' : 'stretching'} with a timer">${ICON.play}</a>`}</div>
     ${open ? `<div class="routine-list">
       ${moves.map(m => row(m.id, thumb(m), m.name, m.dose, m.id)).join('')}
-      ${ramp.map(r => row('ramp:' + r.ex.id, thumb(r.ex), `Ramp-up sets: ${r.ex.name}`, `${r.sets.map(x => `${x.reps} × ${fmtW(x.kg)}`).join(' · ')} · then your working sets`, '')).join('')}
+      ${ramp.map(r => row('ramp:' + r.ex.id, thumb(r.ex), `Ramp-up sets: ${r.ex.name}`, `${r.sets.map(x => `${x.reps} × ${fmtW(x.kg)}${rampLoad(r.ex, x.kg)}`).join(' · ')} · then your working sets`, '')).join('')}
       <p class="note" style="margin:4px 2px 0">Picked for the muscles in today's workout. Tap a move to see how to do it.</p>
     </div>` : ''}</section>`;
 }
@@ -1004,7 +1100,7 @@ function routineView(date, kind) {
     ${ramp.map(r => `<article class="rt-card ramp ${done['ramp:' + r.ex.id] ? 'done' : ''}">
       <div class="fig-box rt-anim">${thumb(r.ex)}</div>
       <div class="rt-body"><div class="rt-title"><span class="rt-n">↗</span><b>Ramp-up sets: ${r.ex.name}</b></div>
-        <p class="small" style="margin:4px 0">${r.sets.map(x => `${x.reps} reps × ${fmtW(x.kg)}`).join(' · ')}, then your working sets.</p>
+        <p class="small" style="margin:4px 0">${r.sets.map(x => `${x.reps} reps × ${fmtW(x.kg)}${rampLoad(r.ex, x.kg)}`).join(' · ')}, then your working sets.</p>
         <p class="small muted" style="margin:0 0 8px">Lighter sets of your first heavy exercise so the muscles and joints are ready.</p>
         <div class="rt-actions"><span></span><button class="chk ${done['ramp:' + r.ex.id] ? 'on' : ''}" data-act="rt-done" data-id="ramp:${r.ex.id}" aria-label="Mark ramp-up sets done">${ICON.check}</button></div>
       </div></article>`).join('')}
@@ -1481,7 +1577,7 @@ function regen() {
   const T = genGoals();
   // areas to grow get about twice as many exercises as the other groups
   const groups = T ? GEN.groups.flatMap(g => (T.groups[g]?.level === 'grow' && GEN.groups.length > 1 ? [g, g] : [g])) : GEN.groups;
-  GEN.items = GEN.groups.length ? generate({ groups, n: GEN.n, equip, seed: GEN.seed, maxLevel: userLevel() }) : null;
+  GEN.items = GEN.groups.length ? generate({ groups, n: GEN.n, equip, seed: GEN.seed, maxLevel: userLevel(), prefer: id => coreFit(db.profile.goal, id) ?? 0 }) : null;
   // sets and reps for the goal and area goals, areas to grow first
   if (T && GEN.items) GEN.items = orderFor(GEN.items.map(it => shapeFor(it, T)), T);
   if (GEN.items && GEN.cardio) {
@@ -1698,6 +1794,9 @@ function profileView() {
       <div class="field"><label>Units</label><div class="seg"><button data-act="unit" data-v="kg" class="${p.unit === 'kg' ? 'on' : ''}">kg</button><button data-act="unit" data-v="lb" class="${p.unit === 'lb' ? 'on' : ''}">lb</button></div></div>
     </section>
     ${bodySection()}
+    <section class="sec"><h2>In the gym</h2>
+      <button class="opt" data-act="rest-info"><span class="ic">${ICON.clock}</span><div><b>Rest countdown: ${p.rest === false ? 'off' : 'on'}</b><span>Times, colours and sound</span></div></button>
+      <button class="opt" style="margin:0" data-act="bar-info" data-id="back-squat" data-kg="40"><span class="ic">${ICON.dumbbell}</span><div><b>Bars in your gym</b><span>What they weigh, and the plates for each side</span></div></button></section>
     <section class="sec"><h2>Appearance</h2>
       <div class="seg theme-seg" role="radiogroup" aria-label="Theme">${[['system', ICON.monitor, 'System'], ['light', ICON.sun, 'Light'], ['dark', ICON.moon, 'Dark']].map(([v, ic, l]) => `<button role="radio" aria-checked="${(p.theme || 'system') === v}" class="${(p.theme || 'system') === v ? 'on' : ''}" data-act="theme" data-v="${v}">${small(ic, 16)} ${l}</button>`).join('')}</div>
       <p class="note">System follows your phone's light or dark mode. Exercise pictures keep their dark background in both.</p></section>
@@ -1919,6 +2018,8 @@ const ACT = {
     navSave();
     lastHash = location.hash;
     anim?.stop();
+    const L = linked(id);
+    if (L) { L.save(v); toast(`Saved in ${esc(L.name)}`); }
     keepScroll(() => exerciseView(id, v));
   },
   'add-ex'(b) {
@@ -1951,15 +2052,21 @@ const ACT = {
   'set-done'(b) {
     const idx = curItem(b), row = b.closest('.set-row'), i = Number(row.dataset.i);
     const it = getSession(curDate).items[idx], set = it.sets[i];
-    const wasDone = it.sets.every(x => x.done);
     if (set.done) set.done = false;
     else markSetDone(curDate, it, i, row);
     row.classList.toggle('done', set.done);
     row.querySelectorAll('input').forEach(x => x.classList.remove('dflt'));
     save();
-    if (wasDone !== it.sets.every(x => x.done)) refreshItem(idx);
-    if (set.done) checkComplete();
+    refreshItem(idx);
+    if (set.done) { startRest(curDate, idx, it); checkComplete(); }
+    else if (restNow()?.i === idx) stopRest();
   },
+  'next-set'(b) { const i = curItem(b), it = getSession(curDate).items[i]; tickSet(curDate, i, it.sets.findIndex(s => !s.done)); },
+  'rest-set'() { const R = restNow(), n = R && nextSet(R); if (n) tickSet(R.date, n.i, n.j); },
+  'rest-add'(b) { restAdd(Number(b.dataset.v)); },
+  'rest-stop'() { stopRest(); },
+  'rest-info'() { restInfo(sheet, sheetHead); },
+  'bar-info'(b) { barSheet(EX[b.dataset.id], Number(b.dataset.kg)); },
   'all-done'(b) {
     const el = b.closest('.item'), idx = curItem(b), it = getSession(curDate).items[idx];
     const allDone = it.sets.every(s => s.done);
@@ -1970,7 +2077,8 @@ const ACT = {
       markSetDone(curDate, it, i, el.querySelector(`.set-row[data-i="${i}"]`) || all);
     });
     save(); refreshItem(idx);
-    if (!allDone) checkComplete();
+    if (!allDone) { startRest(curDate, idx, it); checkComplete(); }
+    else if (restNow()?.i === idx) stopRest();
   },
   'routine-toggle'(b) {
     ROUTINE_OPEN[b.dataset.kind + '|' + curDate] = b.getAttribute('aria-expanded') !== 'true';
@@ -2481,6 +2589,8 @@ view.addEventListener('change', e => {
     t.classList.remove('dflt');
     save();
     syncAllRow(t.closest('.item'));
+    const it = getSession(curDate).items[idx], at = Math.max(0, it.sets.findIndex(s => !s.done)), bar = t.closest('.item').querySelector('.bar-box');
+    if (bar) bar.outerHTML = barBox(EX[it.ex], it.sets[at].w ?? itemDefaults(curDate, it).w, 'sm') || '<span class="bar-box" hidden></span>';
   } else if (t.matches('[data-focus]')) {
     const idx = curItem(t);
     getSession(curDate).items[idx].focus = t.value;
@@ -2519,7 +2629,7 @@ view.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!data.sessions || !data.profile) throw new Error('bad');
       if (!confirm('Replace all data on this phone with the backup?')) return;
-      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, mine: data.mine || {}, mineInfo: data.mineInfo || {} });
+      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, bars: data.bars || {}, barKg: data.barKg || {}, mine: data.mine || {}, mineInfo: data.mineInfo || {} });
       toast('Backup restored'); profileView();
     }).catch(() => toast('That file is not a Gym Atlas backup'));
   }
@@ -2551,6 +2661,7 @@ const NAV = (() => {
 const navSave = () => { try { sessionStorage.setItem('gymatlas.nav', JSON.stringify({ stack: NAV.stack })); } catch { /* private mode */ } };
 window.history.replaceState({ d: NAV.depth }, '', NAV.stack[NAV.depth]);
 navSave();
+initRest({ next: nextSet, beep, icons: { x: ICON.x, check: small(ICON.check, 15) } });
 // Show another screen in place of this one, without adding a back step.
 function navReplace(hash) {
   NAV.stack[NAV.depth] = hash;

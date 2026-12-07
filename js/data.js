@@ -2845,6 +2845,10 @@ export const TEMPLATES = [
     ['machine-shoulder-press', 3, '10–12'], ['seated-leg-curl', 3, '10–12'], ['pec-deck', 3, '12–15'],
     ['reverse-pec-deck', 3, '12–20'], ['ab-crunch-machine', 3, '12–15'],
   ]),
+  T('t-waist', 'Waist & Core', 'For a firm, defined waist: exercises that hold the belly in and the trunk steady, then cardio.', [
+    ['dead-bug', 3, '8–10 each side'], ['plank', 3, '30–60 s'], ['side-plank', 3, '20–45 s each side'],
+    ['lying-leg-raise', 3, '10–15'], ['stair-climber', 1, '20 min'],
+  ]),
   T('t-core', 'Core Blast', 'Abs and obliques from every angle.', [
     ['plank', 3, '45–60'], ['crunch', 3, '15–20'], ['hanging-leg-raise', 3, '8–12'],
     ['cable-crunch', 3, '12–15'], ['side-plank', 3, '30'], ['dead-bug', 3, '8–10'],

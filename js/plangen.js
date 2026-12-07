@@ -54,7 +54,7 @@ export function defaultsFor(exId) {
 
 // Pick n different exercises spread over the chosen muscle groups, covering different
 // muscles inside each group and putting big multi-muscle lifts first.
-export function generate({ groups, n, equip = null, seed = Date.now(), exclude = [], maxLevel = 2 }) {
+export function generate({ groups, n, equip = null, seed = Date.now(), exclude = [], maxLevel = 2, prefer = () => 0 }) {
   if (!groups.length) return [];
   const rnd = rng(seed);
   const all = options(equip);
@@ -73,7 +73,7 @@ export function generate({ groups, n, equip = null, seed = Date.now(), exclude =
       if (!hit.length) continue;
       const fresh = hit.filter(m => !cov.has(m)).length;
       const spec = hit.length / o.pri.length;
-      const s = fresh * 3 + spec * 2 + (cov.size === 0 ? o.span * 0.8 : 0) + rnd() * 2.5 - (EX[o.ex].level === 'Advanced' ? 0.8 : 0);
+      const s = fresh * 3 + spec * 2 + (cov.size === 0 ? o.span * 0.8 : 0) + rnd() * 2.5 - (EX[o.ex].level === 'Advanced' ? 0.8 : 0) + prefer(o.ex) * 2;
       if (s > bs) { bs = s; best = o; }
     }
     if (best) { used.add(best.ex); best.pri.forEach(m => cov.add(m)); picks.push(best); }

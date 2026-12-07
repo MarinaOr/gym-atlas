@@ -1,5 +1,6 @@
 // Local data (kept on the phone in localStorage), units and history. The weight suggestions are in load.js.
 import { EX, GROUPS, MUSCLES, TEMPLATES } from './data.js';
+import { usesBar, barFor } from './bars.js';
 
 const KEY = 'gymatlas.v1';
 const DEFAULT = () => ({
@@ -9,6 +10,8 @@ const DEFAULT = () => ({
   body: [],
   activities: {},      // date -> [{ id, type, name, min, level, strength, areas }] done outside the plans
   mine: {},            // exercise -> the user's own level in it (Beginner, Intermediate, Advanced), where it differs from the profile
+  bars: {},            // exercise -> the kind of bar used for it (bars.js)
+  barKg: {},           // kind of bar -> its weight, where the user checked it
   mineInfo: {},        // exercise -> { from, last }: the level before the latest change, and the last day it was logged by then
 });
 
@@ -71,6 +74,8 @@ export function stepOf(ex, kg) {
 }
 export function roundTo(ex, kg) {
   const s = stepOf(ex, kg);
+  // a barbell weighs the bar plus plates in pairs, so count the steps from the empty bar
+  if (usesBar(ex)) { const b = barFor(ex).kg; if (b) return b + Math.max(0, Math.round((kg - b) / s)) * s; }
   return Math.max(s, Math.round(kg / s) * s);
 }
 export const PER_LABEL = {

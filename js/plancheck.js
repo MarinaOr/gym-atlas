@@ -3,7 +3,7 @@
 import { EX, MUSCLES, withFocus } from './data.js';
 import { alternatives, defaultsFor, levelOf, groupsOf, cardioItem } from './plangen.js';
 import { workoutTime, fmtRange } from './timing.js';
-import { GOALS, SOURCES } from './goals.js';
+import { GOALS, SOURCES, WAIST_BEST, coreFit } from './goals.js';
 const cardioOf = it => !!EX[it.ex]?.rec.cardio;
 
 const full = it => withFocus(EX[it.ex], it.focus);
@@ -68,7 +68,7 @@ const sum = (m, keys) => keys.reduce((s, k) => s + (m[k] || 0), 0);
 // First exercise (within the user's level and not already in the plan) that targets a muscle.
 function pickFor(muscles, items, maxLevel, prefer = []) {
   const used = new Set(items.map(i => i.ex));
-  for (const id of prefer) if (!used.has(id) && levelOf(id) <= maxLevel) return item(id);
+  for (const id of prefer) if (EX[id] && !used.has(id) && levelOf(id) <= maxLevel) return item(id);
   for (const ex of Object.values(EX)) {
     if (used.has(ex.id) || levelOf(ex.id) > maxLevel) continue;
     if (ex.pri.some(m => muscles.includes(m))) return item(ex.id);
@@ -261,15 +261,17 @@ const LOWER_G = new Set(['glutes', 'quads', 'hamstrings', 'thighs', 'calves']);
 // every group among the exercise's main muscles, and half for groups that only help. The lower back is
 // kept apart from "back" (lats and upper back), which is what the volume studies measured.
 const wkGroup = m => (m === 'lower_back' ? 'lowerback' : MUSCLES[m].group);
-export function groupCredit(ex, focus) {
+// direct: for the core, count only core exercises and not the lifts where it just helps (a goal with core work of its own)
+export function groupCredit(ex, focus, direct = false) {
   const d = withFocus(EX[ex], focus), c = {};
-  for (const m of d.sec) c[wkGroup(m)] = 0.5;
+  for (const m of d.sec) if (!direct || wkGroup(m) !== 'core') c[wkGroup(m)] = 0.5;
   for (const m of d.pri) c[wkGroup(m)] = 1;
   return c;
 }
-export function groupSets(items) {
+export const directCore = T => !!T?.groups?.core?.first;
+export function groupSets(items, direct = false) {
   const g = {};
-  for (const it of items) for (const [x, k] of Object.entries(groupCredit(it.ex, it.focus))) g[x] = (g[x] || 0) + it.sets * k;
+  for (const it of items) for (const [x, k] of Object.entries(groupCredit(it.ex, it.focus, direct))) g[x] = (g[x] || 0) + it.sets * k;
   return g;
 }
 export const cardioMinutes = items => items.filter(cardioOf).reduce((s, it) => s + (Number(String(it.reps).match(/\d+/)?.[0]) || 0) * Math.max(1, it.sets || 1), 0);
@@ -316,7 +318,7 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   }
 
   const perDay = days.map(d => {
-    const g = groupSets(d.lift);
+    const g = groupSets(d.lift, directCore(T));
     for (const [k, v] of Object.entries(d.act?.sets || {})) g[k] = (g[k] || 0) + v;
     return { ...d, g };
   });
@@ -363,7 +365,7 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   const missing = [], low = [], once = [], tooMuch = [];
   const tg = g => T.groups?.[g] || { level: 'goal', lo: G.sets[0], hi: G.sets[1], freq: G.freq };
   // the main groups, plus the smaller areas the user wants to grow
-  const checked = [...MAIN, ...['thighs', 'calves', 'biceps', 'triceps', 'core'].filter(g => tg(g).level === 'grow')];
+  const checked = [...MAIN, ...['thighs', 'calves', 'biceps', 'triceps', 'core'].filter(g => tg(g).level === 'grow' || (g === 'core' && tg(g).lo > 0))];
   for (const g of checked) {
     const sets = week[g] || 0, freq = daysWith(g), t = tg(g);
     if (MAIN.includes(g) && sets < 2 && !freq) missing.push(g);
@@ -395,12 +397,16 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
     const growLow = low.some(([x]) => tg(x).level === 'grow');
     add((low.length >= 3 && sets < want / 2) || (growLow && sets < want * 0.6) ? 'warn' : 'info', `Below your goal's volume: ${names} sets`,
       `For "${G.label.toLowerCase()}" and your area goals, aim for ${why} hard sets a week. Add an exercise or a set to the exercises you have.`,
-      suggestAdd(g), growLow ? 'volume2' : volSrc);
+      suggestAdd(g, g === 'core' && T.goal === 'waist' ? WAIST_BEST : undefined), growLow ? 'volume2' : volSrc);
   } else if (!missing.length) good(`Every muscle group reaches its weekly sets${T.grow?.length ? ', including the areas you want to grow' : ''}.`, T.grow?.length ? 'volume2' : volSrc);
   if (once.length) add('info', `Only once a week: ${once.map(g => GROUP_NAME[g].toLowerCase()).join(', ')}`,
     'Splitting the same sets over two days makes it easier to do them all well and usually gives better results.', null, 'freq');
   if ((week.core || 0) < 2 && lift.length >= 2) {
     add('info', 'No core work this week', 'A few sets of planks, crunches or leg raises once or twice a week round out the plan.', suggestAdd('core', ['plank', 'dead-bug', 'crunch']), 'who');
+  }
+  const sides = T.goal === 'waist' ? lift.flatMap(d => d.items.filter(it => coreFit('waist', it.ex) < -1).map(it => [d, it])) : [];
+  if (sides.length) {
+    add('info', `${name(sides[0][1])} doesn't fit a waist goal well`, 'Heavy side bends can make the side muscles bigger, and that can\'t make the waist narrower. Choose an exercise that keeps the trunk steady, or use a light weight and 15–20 reps.', null, 'balance');
   }
 
   // ---- cardio
@@ -449,6 +455,7 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
 
   // ---- goal notes (they don't change the score)
   if (T.goal === 'define') tip('Definition comes from losing fat', 'Training a muscle does not burn the fat on top of it, so more ab or arm work won\'t make them show sooner. Lose about 0.5–1% of your bodyweight a week with a small calorie deficit and plenty of protein, and keep lifting hard so you keep the muscle.', 'cut');
+  if (T.goal === 'waist') tip('What makes a waist smaller', 'Core exercises make it firm, but they don\'t burn the fat on top. Cardio, a small calorie deficit and plenty of protein do that. Measure your waist at the navel every two weeks, after breathing out, at the same time of day: it shows more than the scale.', 'waist');
   if (T.goal === 'lose') tip('Most of the weight loss comes from diet', 'Exercise helps and keeps the weight off, but a calorie deficit drives the loss. Keep the strength work so the weight you lose is fat.', 'weightloss');
 
   const penalty = F.reduce((s, x) => s + (x.type === 'warn' ? 14 : x.type === 'info' ? 6 : 0), 0);

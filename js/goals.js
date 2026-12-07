@@ -28,6 +28,10 @@ export const SOURCES = {
     finding: 'Meta-analysis: men and women on the same program gain muscle at the same relative rate; women gain upper-body strength slightly faster.' },
   spot: { cite: 'Vispute et al. 2011, J Strength Cond Res', ev: 'moderate', url: 'https://doi.org/10.1519/JSC.0b013e3181fb4a46',
     finding: '6 weeks of ab exercises did not reduce belly fat: training a muscle does not burn the fat on top of it.' },
+  waist: { cite: 'Armstrong et al. 2022, Obes Rev', ev: 'strong', url: 'https://pubmed.ncbi.nlm.nih.gov/35383401/',
+    finding: 'Meta-analysis of 25 trials in people with overweight: regular cardio made the waist 3.2 cm smaller on average.' },
+  deepcore: { cite: 'Martins Rodrigues et al. 2024, J Bodyw Mov Ther', ev: 'practice', url: 'https://pubmed.ncbi.nlm.nih.gov/38763553/',
+    finding: 'Review of 5 studies of breathing exercises that pull the belly in: the waist got smaller, but the studies are small and weak, so this is a possible extra and not a sure effect.' },
   loads: { cite: 'Schoenfeld et al. 2017, J Strength Cond Res', ev: 'strong', url: 'https://doi.org/10.1519/JSC.0000000000002200',
     finding: 'Muscle grows similarly with light or heavy weights when sets are taken close to failure; heavy weights build more maximal strength.' },
   order: { cite: 'Simão et al. 2012, Sports Med', ev: 'moderate',
@@ -54,6 +58,13 @@ export const GOALS = {
     reps: { compound: '8–12', iso: '12–15' }, setsPer: { compound: 3, iso: 3 }, sessionCardio: 1,
     src: ['cut', 'volume', 'who', 'concurrent', 'spot'],
   },
+  waist: {
+    label: 'Define waist', short: 'A leaner waist, a firm core',
+    desc: 'A slimmer, firmer waist. Three things work together: less fat (cardio and a small calorie deficit), core exercises that hold the belly in and the trunk steady instead of heavy side bends, and back, shoulder and glute work, which makes the waist look narrower. Ab exercises alone don\'t burn belly fat.',
+    sets: [8, 20], freq: 2, minDays: 2, cardio: [150, 200], cardioMust: true, core: { lo: 6, hi: 18, freq: 2, plan: 9, first: true },
+    reps: { compound: '8–12', iso: '12–15' }, setsPer: { compound: 3, iso: 3 }, sessionCardio: 1,
+    src: ['waist', 'spot', 'cut', 'deepcore', 'volume'],
+  },
   lose: {
     label: 'Lose weight', short: 'Lower body weight',
     desc: 'Lower body weight. Diet does most of the work; cardio adds to the calories you burn, and strength training makes sure the weight you lose is fat, not muscle.',
@@ -69,7 +80,20 @@ export const GOALS = {
     src: ['who', 'acsm', 'maintain'],
   },
 };
-export const GOAL_IDS = ['muscle', 'define', 'lose', 'health'];
+export const GOAL_IDS = ['muscle', 'define', 'waist', 'lose', 'health'];
+
+// Core work for a defined waist. 2: holds the belly in or the trunk steady; 1: fine; below 0: loads the side muscles
+// heavily (a muscle that grows there can't make the waist narrower) or is mostly bending with weight.
+const WAIST = { 'stomach-vacuum': 2, 'pallof-press': 2, 'side-plank': 2, plank: 2, 'dead-bug': 2, 'bird-dog': 2, 'hollow-hold': 2, 'ab-wheel': 1, 'lying-leg-raise': 1, 'knee-raise-station': 1, 'hanging-knee-raise': 1, 'hanging-leg-raise': 1,
+  crunch: 0, 'cable-crunch': 0, 'ab-crunch-machine': 0, 'toes-to-bar': 0, 'cable-woodchop': -1, 'hanging-oblique-raise': -1, 'cable-side-crunch': -2 };
+export const WAIST_BEST = Object.keys(WAIST).filter(id => WAIST[id] === 2);
+// How well a core exercise fits the goal: a number from -2 to 2, or null when the goal has no wishes for it
+export const coreFit = (goal, id) => (goal === 'waist' ? WAIST[id] ?? null : null);
+export const coreFitText = (goal, id) => {
+  const f = coreFit(goal, id);
+  return f == null || f === 0 ? null : f > 0 ? { good: true, text: f > 1 ? 'A first choice for your waist: it trains the muscles that hold your belly in and your trunk steady.' : 'Fits your waist goal: it works the abs without loading the sides.' }
+    : { good: false, text: f < -1 ? 'For your waist goal, keep this one light with many reps, or skip it: heavy side bends can make the side muscles bigger.' : 'For your waist goal, use a light weight and many reps: this works the side muscles with load.' };
+};
 
 export const EMPHASIS = {
   balanced: { label: 'Balanced', groups: [] },
@@ -106,6 +130,7 @@ export const AREA_PRESETS = [
   ['Glutes, not quads', { glutes: 'grow', hamstrings: 'grow', quads: 'keep' }],
   ['Upper body', { chest: 'grow', back: 'grow', shoulders: 'grow' }],
   ['Shoulders & back', { shoulders: 'grow', back: 'grow' }],
+  ['Curves for a narrower waist', { glutes: 'grow', shoulders: 'grow', back: 'grow' }],
 ];
 const MAIN_G = ['glutes', 'quads', 'hamstrings', 'chest', 'back', 'shoulders'];
 // The area goals in the profile; before the user sets any, the old priority area (by default from sex).
@@ -123,6 +148,7 @@ const areaOfGroup = g => AREAS.find(a => a.groups.includes(g));
 // lo/hi: hard sets a week; freq: days a week; plan: what "Plan my week" aims for.
 function groupTargets(g, level, G) {
   const big = G.sets[0] >= 10;
+  if (g === 'core' && G.core && level !== 'keep') return level === 'grow' ? { ...G.core, lo: 9, plan: 12 } : { ...G.core };
   if (MAIN_G.includes(g)) {
     if (level === 'grow') { const lo = Math.max(12, G.sets[0] + 4); return { lo, hi: Math.max(20, G.sets[1]), freq: 2, plan: lo + 2 }; }
     if (level === 'keep') return { lo: 4, hi: 8, freq: 1, plan: 6 };
@@ -185,12 +211,13 @@ export function criteria(T) {
     [`${G.sets[0]}–${G.sets[1]} hard sets a week for each main muscle group that follows the main goal`, lift],
   ];
   if (grow.length) { const t = T.groups[grow[0]]; out.push([`${t.lo}–${t.hi} hard sets a week, on 2+ days, for the areas you want to grow (${areaNames(grow)})`, 'volume2']); }
+  if (G.core && T.groups.core.level !== 'keep') out.push([`${T.groups.core.lo}+ sets of core work a week on 2+ days, mostly exercises that hold the belly in and the trunk steady`, 'deepcore'], ['No heavy side bends: bigger side muscles can\'t make the waist narrower', 'balance']);
   if (growSmall.length) out.push([`${areaNames(growSmall)[0].toUpperCase() + areaNames(growSmall).slice(1)}: ${T.groups[AREAS.find(a => a.id === growSmall[0]).groups[0]].lo}+ sets a week of direct work`, 'volume2']);
   if (keep.length) out.push([`4–8 hard sets a week, on 1+ day, to maintain ${areaNames(keep)}`, 'maintain']);
   out.push(
     [G.freq >= 2 ? 'Each main muscle group on at least 2 days (1 is enough for areas you maintain)' : 'Each main muscle group at least once a week', G.freq >= 2 ? 'freq' : 'maintain'],
     ['About 48 hours before the same muscles are trained hard again', 'acsm'],
-    [G.cardioMust ? `${G.cardio[0]}+ min of cardio a week${G.cardio[1] > G.cardio[0] ? `, ideally ${G.cardio[1]}` : ''} (including the ${T.otherCardio} min of other activity in your profile)` : `Cardio is optional for muscle gain; ${G.cardio[0]} min a week is the health guideline`, T.goal === 'lose' ? 'weightloss' : G.cardioMust ? 'who' : 'concurrent'],
+    [G.cardioMust ? `${G.cardio[0]}+ min of cardio a week${G.cardio[1] > G.cardio[0] ? `, ideally ${G.cardio[1]}` : ''} (including the ${T.otherCardio} min of other activity in your profile)` : `Cardio is optional for muscle gain; ${G.cardio[0]} min a week is the health guideline`, T.goal === 'lose' ? 'weightloss' : T.goal === 'waist' ? 'waist' : G.cardioMust ? 'who' : 'concurrent'],
     ['Pushing balanced with pulling, quads with hamstrings', 'balance'],
   );
   if (T.grow.length) out.push(['Exercises for the areas you want to grow come first in each workout', 'order']);

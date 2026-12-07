@@ -4,7 +4,7 @@
 // would burn at rest, and it is a rough estimate: real values differ from person to person.
 import { EX } from './data.js';
 import { db, today, latestBody, unit, addDays } from './store.js';
-import { exerciseTime, setWorkMin, SEC_PER_REP, SETUP, REST } from './timing.js';
+import { exerciseTime, setWorkMin, SEC_PER_REP, SETUP, restFor } from './timing.js';
 import { kind, groupCredit } from './plancheck.js';
 
 // met: [easy, moderate, hard]. strength: the part of the time that is strength work by default.
@@ -104,7 +104,7 @@ export function exerciseKcal(it, kg = bodyKg(), onlyDone = false) {
     }, 0);
   }
   const work = sets.reduce((m, x) => m + setWorkMin(ex, it.reps, x.r), 0);
-  const rest = (sets.length - 1) * mid(REST) + mid(SETUP);
+  const rest = (sets.length - 1) * mid(restFor(it).t.slice(1)) / 60 + mid(SETUP);
   return kg / 60 * (workMet(it) * work + REST_MET * rest);
 }
 

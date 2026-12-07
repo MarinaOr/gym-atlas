@@ -5,9 +5,9 @@
 // as that brings the week closer to the targets of the goal (see misfit).
 import { EX, MUSCLES } from './data.js';
 import { options, CARDIO, usable, defaultsFor, levelOf } from './plangen.js';
-import { bestOrder, kind, groupCredit, groupSets, pushPull, MAIN, GROUP_MUSCLES } from './plancheck.js';
+import { bestOrder, kind, groupCredit, groupSets, directCore, pushPull, MAIN, GROUP_MUSCLES } from './plancheck.js';
 import { workoutTime, exerciseTime } from './timing.js';
-import { GOALS } from './goals.js';
+import { GOALS, coreFit } from './goals.js';
 
 const DAY_TYPES = {
   fullA: ['Full body', ['quads', 'back', 'chest', 'hamstrings', 'shoulders', 'glutes', 'core']],
@@ -124,7 +124,7 @@ function dayWorkout(type, { G, T, pool, quota, week, cap, bal, usedWeek, usedTyp
       const ppScore = pp === 'pull' && bal.pull < bal.push ? 1.5 : pp === 'push' && bal.push > bal.pull + 4 ? -2 : 0;
       // a different movement for each exercise of the day
       const same = items.filter(x => x.sig === o.sig || (o.fam && x.fam === o.fam)).length * 2.5;
-      const s = gain - over * 0.8 + ppScore - same - (o.easy ? 1 + T.level / 2 : 0) + (o.compound && items.length < 2 ? 2.5 : 0) - (usedWeek.has(o.ex) ? 1.2 : 0) - (o.adv ? 0.6 : 0) + rnd() * 1.5;
+      const s = gain - over * 0.8 + ppScore - same - (o.easy ? 1 + T.level / 2 : 0) + (o.compound && items.length < 2 ? 2.5 : 0) - (usedWeek.has(o.ex) ? 1.2 : 0) - (o.adv ? 0.6 : 0) + o.fit * 1.5 + rnd() * 1.5;
       if (s > bs) { bs = s; best = o; }
     }
     if (!best) break;
@@ -153,7 +153,7 @@ const SLACK = 4;      // minutes a workout may take longer than asked, at the lo
 // exercise added, removed or replaced), while that brings it closer to the goal. rounds = 0: only measures.
 function improve(week, { T, pool, before, types, cardio, room }, rounds = 60) {
   const GR = Object.keys(T.groups), N = GR.length, tg = GR.map(g => T.groups[g]), main = GR.map(g => MAIN.includes(g)), wds = Object.keys(week).map(Number);
-  const weight = tg.map(t => (t.level === 'grow' ? 1.6 : 1)), hard = tg.map(t => (t.level === 'keep' ? 6 : 12));
+  const weight = tg.map(t => (t.first ? 2.2 : t.level === 'grow' ? 1.6 : 1)), hard = tg.map(t => (t.level === 'keep' ? 6 : 12));
   const BIT = {}; Object.keys(MUSCLES).forEach((m, i) => { BIT[m] = 1 << i; });
   // the parts of each big muscle that should all be trained once it gets a lot of work
   const parts = GR.map((g, i) => (main[i] && tg[i].level !== 'keep' ? GROUP_MUSCLES[g].filter(m => m !== 'traps_upper').map(m => BIT[m]) : []));
@@ -267,27 +267,28 @@ export function buildWeek({ T, start, today, existing, equip = null, seed = 1, m
   const pool = options(equip).filter(o => levelOf(o.ex) <= maxLevel && !/\d\s*m\b/.test(EX[o.ex].reps) && !(/\d\s*s\b/.test(EX[o.ex].reps) && !kind(o).core)).map(o => {
     const shaped = shapeFor(o, T), ex = EX[o.ex];
     // easy bodyweight moves are hard to make heavier, so they come in only when nothing else fits as well
-    const easy = ex.rec.bw && levelOf(o.ex) === 0 && !kind(o).core, adv = ex.level === 'Advanced', credit = groupCredit(o.ex, o.focus), times = {};
+    const easy = ex.rec.bw && levelOf(o.ex) === 0 && !kind(o).core, adv = ex.level === 'Advanced', credit = groupCredit(o.ex, o.focus, directCore(T)), times = {};
+    const fit = coreFit(T.goal, o.ex);       // core work chosen for the goal
     const mine = Object.keys(credit).filter(g => credit[g] === 1 && g !== 'lowerback');
-    return { ...o, shaped, credit, compound: kind(o).compound, adv, easy, sig: [...new Set(o.pri.map(m => MUSCLES[m].group))].sort().join(), pp: pushPull(o), fam: FAMILY[o.ex],
+    return { ...o, shaped, credit, fit: fit ?? 0, compound: kind(o).compound, adv, easy, sig: [...new Set(o.pri.map(m => MUSCLES[m].group))].sort().join(), pp: pushPull(o), fam: FAMILY[o.ex],
       bar: ex.eq.includes('barbell') && kind(o).compound && (o.pri.includes('lower_back') || o.sec.includes('lower_back') || mine.some(g => ['glutes', 'quads', 'hamstrings'].includes(g))),      // heavy on the back or the legs
       days: new Set(Object.keys(DAY_TYPES).filter(t => mine.some(g => dayGroups(t).includes(g)))),
       time: n => times[n] ??= exerciseTime({ ...shaped, sets: n })[1],
       // a different choice of exercises every time you shuffle
-      taste: (easy ? 1.5 + maxLevel : 0) + (adv ? 0.8 : 0) + taste() * 2.5 };
+      taste: (fit == null ? 0 : fit < 0 ? 4 - fit * 4 : (2 - fit) * 2) + (easy ? 1.5 + maxLevel : 0) + (adv ? 0.8 : 0) + taste() * 2.5 };
   });
   // the week so far: workouts already planned or done count toward the targets
   const week = {};
   const keep = weekdays.map(wd => { const date = addDays(start, wd), items = existing(date); return date < today || (items && items.length) || extra(date)?.strong ? items || [] : null; });
   // every workout already in the week, on any day
   const already = [0, 1, 2, 3, 4, 5, 6].map(wd => existing(addDays(start, wd)) || []);
-  for (const items of already) for (const [g, v] of Object.entries(groupSets(items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio)))) week[g] = (week[g] || 0) + v;
+  for (const items of already) for (const [g, v] of Object.entries(groupSets(items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio), directCore(T)))) week[g] = (week[g] || 0) + v;
   const acts = [0, 1, 2, 3, 4, 5, 6].map(wd => extra(addDays(start, wd)));
   for (const x of acts) for (const [g, v] of Object.entries(x?.sets || {})) week[g] = (week[g] || 0) + v;
   const W = weekTargets(T), open = weekdays.map((wd, i) => (keep[i] ? null : wd)), nOpen = open.filter(x => x != null).length;
   // a hard day for a group, so the next day can train something else
   const cap = Object.fromEntries(Object.keys(W).map(g => [g, T.groups[g].level === 'keep' ? 5 : Math.max(6, Math.ceil(T.groups[g].hi / 2))]));
-  const before = { push: 0, pull: 0, days: already.map((items, wd) => { const g = groupSets(items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio)); for (const [k, v] of Object.entries(acts[wd]?.sets || {})) g[k] = (g[k] || 0) + v; return g; }) };
+  const before = { push: 0, pull: 0, days: already.map((items, wd) => { const g = groupSets(items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio), directCore(T)); for (const [k, v] of Object.entries(acts[wd]?.sets || {})) g[k] = (g[k] || 0) + v; return g; }) };
   for (const items of already) for (const it of items) { const pp = EX[it.ex] && pushPull(it); if (pp) before[pp] += it.sets; }
 
   // ---- cardio from the goal: after the strength work, or on free days with at least one full rest day left

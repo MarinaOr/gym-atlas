@@ -8,6 +8,7 @@
 //            other training kept the same muscles working. Coming back goes faster than the first time.
 import { EX, MUSCLES } from './data.js';
 import { db, today, parseISO, unit, disp, parseReps, isTimed, effectiveBW, roundTo, stepOf, levelBasis, myLevel, profileLevel, sessionDates, performed } from './store.js';
+import { minOf } from './bars.js';
 import { activitiesOn, activityEffect } from './energy.js';
 
 export const LOAD_SOURCES = [
@@ -98,7 +99,7 @@ function fromSimilar(ex, ref) {
     const x = sessionsOf(EX[id], ref)[0];
     if (!x || days(x.date, ref) > 182 || !x.reps1 || isTimed(x.reps)) continue;
     const exp = profileWeight(EX[id], x.reps1, myLevel(EX[id]));
-    found.push({ id, date: x.date, f: x.top / gripLoad(EX[id], x.focus) * (1 - lossSince(EX[id], x.date, ref)) / Math.max(exp, EX[id].rec.min || 0) });
+    found.push({ id, date: x.date, f: x.top / gripLoad(EX[id], x.focus) * (1 - lossSince(EX[id], x.date, ref)) / Math.max(exp, minOf(EX[id])) });
   }
   if (!found.length) return null;
   found.sort((a, b) => (a.date < b.date ? 1 : -1));
@@ -112,7 +113,7 @@ export function startWeight(ex, { reps, level = myLevel(ex), before, focus } = {
   const ref = refDay(before), lo = isTimed(reps) ? null : parseReps(reps || ex.reps)[0];
   const sim = fromSimilar(ex, ref);
   const kg = profileWeight(ex, lo, level) * (sim?.f || 1) * gripLoad(ex, focus);
-  return { kg: roundTo(ex, Math.max(kg, ex.rec.min || 0)), ids: sim?.ids || [] };
+  return { kg: roundTo(ex, Math.max(kg, minOf(ex))), ids: sim?.ids || [] };
 }
 export const bandRec = (ex, level = myLevel(ex)) => ['Light band', 'Medium band', 'Heavy band'][LV[level] ?? 0];
 
@@ -221,7 +222,7 @@ export function suggest(ex, { before, focus, reps, level = myLevel(ex) } = {}) {
   const steps = (LV[level] ?? 0) - (LV[levelBasis(ex, base.date)] ?? 0);      // + easier for me now, - harder
   if (!steps) return base;
   // one step per level, counted from what the log says
-  const kg = Math.max(ex.rec.min || 0, roundTo(ex, base.kg + steps * Math.max(jump(ex, base.kg), base.kg * 0.05)));
+  const kg = Math.max(minOf(ex), roundTo(ex, base.kg + steps * Math.max(jump(ex, base.kg), base.kg * 0.05)));
   if (kg === base.kg) return { ...base, why: 'this is already the lightest weight' };
   const own = steps > 0 ? 'you raised your level in this exercise' : 'you lowered your level in this exercise';
   return { ...base, kg, up: !base.back && kg > base.last, down: !base.back && kg < base.last, fill: base.back || kg < base.last ? kg : base.last, why: base.back ? `${base.why}, and ${own}` : own };
@@ -230,7 +231,7 @@ function fromLog(ex, { before, focus, reps, level }) {
   const ref = refDay(before), S = sessionsOf(ex, before, ex.focus ? focus : undefined).filter(x => x.top > 0), x = S[0];
   if (!ex.rec.std) return { kg: null, last: null, why: '' };
   if (!x) { const s = startWeight(ex, { reps, level, before, focus }); return { kg: s.kg, last: null, fill: s.kg, ids: s.ids, why: 'starting estimate' }; }
-  const top = x.top, P = plan(ex, top, reps || x.reps), { lo, hi, timed } = P, min = ex.rec.min || 0;
+  const top = x.top, P = plan(ex, top, reps || x.reps), { lo, hi, timed } = P, min = minOf(ex);
   const res = o => ({ kg: top, last: top, fill: o.kg ?? top, date: x.date, up: false, down: false, plan: P, ...o });
   const up = (kg, why) => (off >= 14 ? res({ why: `${span(off)} since last time, so repeat this weight first` }) : res({ kg, up: true, fill: top, why }));
   const off = days(x.date, ref);
