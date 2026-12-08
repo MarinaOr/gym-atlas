@@ -321,7 +321,7 @@ export default function moveViews(H) {
     const S = statusOf(c, st, today());
     if (!open(st, S)) return null;
     const T = S.P[S.i].tasks, i = [R.i, ...T.keys()].find(k => T[k]?.sets && isSet(st, S, k) < T[k].sets);
-    return i === undefined ? null : { i, j: isSet(st, S, i), label: EX[T[i].ex].name, sub: `Set ${isSet(st, S, i) + 1} of ${T[i].sets} · ${T[i].n}${T[i].unit === 's' ? ' s' : ' reps'}${T[i].each ? ' each side' : ''}`, href: `#/challenge/${R.ch}` };
+    return i === undefined ? null : { i, j: isSet(st, S, i), change: i !== R.i, pic: thumb(EX[T[i].ex]), label: EX[T[i].ex].name, sub: `Set ${isSet(st, S, i) + 1} of ${T[i].sets} · ${T[i].n}${T[i].unit === 's' ? ' s' : ' reps'}${T[i].each ? ' each side' : ''}`, href: `#/challenge/${R.ch}` };
   }
 
   // ---------- timer for holds, and a stopwatch for the tests ----------

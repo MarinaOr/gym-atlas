@@ -875,6 +875,18 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .rb-next b { font-size: 13.5px; }
 .rb-next span { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rb-next .btn.go { background: var(--rest-g); border-color: var(--rest-g); color: #fff; }
+/* the last set of an exercise is done: time to change */
+:root { --rest-c: #2b5bc4; }
+.rest-bar.change { --c: var(--rest-c); background: var(--rest-c); border-color: var(--rest-c); color: #fff; }
+.rest-bar.change .rb-clock { background: #fff; color: var(--rest-c); }
+.rest-bar.change[data-p="over"] .rb-clock { animation-name: rb-change; } @keyframes rb-change { to { box-shadow: 0 0 0 5px rgba(255, 255, 255, .35); } }
+.rest-bar.change .rb-t b { font-size: 16px; }
+.rest-bar.change .rb-t span, .rest-bar.change .rb-next a span, .rest-bar.change .rb-next small { color: rgba(255, 255, 255, .88); }
+.rest-bar.change .btn { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .4); color: #fff; } .rest-bar.change .icon-btn { color: #fff; }
+.rest-bar.change .btn.go { background: #fff; border-color: #fff; color: var(--rest-c); }
+.rest-bar.change .rb-line .r { background: rgba(255, 255, 255, .3); } .rest-bar.change .rb-line .y { background: rgba(255, 255, 255, .55); } .rest-bar.change .rb-line .g { background: rgba(255, 255, 255, .9); }
+.rest-bar.change .rb-line em { background: #fff; box-shadow: 0 0 0 2px var(--rest-c); }
+.rb-pic { width: 58px; height: 44px; flex: none; border-radius: 9px; overflow: hidden; } .rb-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .resting main { padding-bottom: calc(var(--nav-h) + 170px + env(safe-area-inset-bottom)); }
 .resting.has-cta main { padding-bottom: calc(var(--nav-h) + 230px + env(safe-area-inset-bottom)); }
 .resting.has-cta .cta { bottom: calc(var(--nav-h) + 138px + env(safe-area-inset-bottom)); }
@@ -886,7 +898,7 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .rest-key { list-style: none; padding: 0; }
 .rest-key li { padding-left: 24px; position: relative; }
 .rest-key li::before { content: ''; position: absolute; left: 2px; top: 4px; width: 13px; height: 13px; border-radius: 50%; background: var(--rest-r); }
-.rest-key .y::before { background: var(--rest-y); } .rest-key .g::before { background: var(--rest-g); }
+.rest-key .y::before { background: var(--rest-y); } .rest-key .c::before { background: var(--rest-c); } .rest-key .g::before { background: var(--rest-g); }
 .rest-row { margin: 12px 0; } .rest-row b { font-size: 13.5px; }
 .rest-row .rb-line { height: 20px; margin: 5px 0 0; }
 .rest-row i { color: #fff; font-size: 12px; font-weight: 700; text-align: right; padding: 1px 6px 0 0; }

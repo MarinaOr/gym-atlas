@@ -1002,7 +1002,7 @@ function nextSet(R) {
     const i = (from + k) % s.items.length, it = s.items[i], j = it.sets.findIndex(x => !x.done);
     if (j < 0 || !EX[it.ex]) continue;
     const d = itemDefaults(R.date, it), set = { w: it.sets[j].w ?? d.w, r: it.sets[j].r ?? d.r };
-    return { i, j, label: EX[it.ex].name, sub: `Set ${j + 1} of ${it.sets.length}${set.r != null ? ' · ' + setFmt(EX[it.ex])(set) : ''}` };
+    return { i, j, change: i !== from, pic: thumb(withFocus(EX[it.ex], it.focus)), label: EX[it.ex].name, sub: `Set ${j + 1} of ${it.sets.length}${set.r != null ? ' · ' + setFmt(EX[it.ex])(set) : ''}` };
   }
   return null;
 }
