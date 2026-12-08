@@ -197,22 +197,40 @@ function groupTargets(g, level, G) {
 export const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 export const SESSION_MINUTES = [30, 45, 60, 75, 90, 105, 120];
 
-// Everything the week check and the week plan need from the profile.
-export function targetsFor(p) {
+// A focus for one week: that area gets the most sets and comes first. The other half of the body gets clearly less, but
+// enough to keep it (SOURCES.maintain), so the week fits in the same time and you can recover from it. A small area (core,
+// arms, calves) needs little time, so then the rest loses only a little.
+export const MAX_FOCUS = 2;
+function withFocusOn(groups, on, goal, lvl) {
+  const half = g => (g === 'core' ? 'core' : areaOfGroup(g).lower ? 'lower' : 'upper'), near = on.map(half);
+  for (const [g, t] of Object.entries(groups)) {
+    if (on.includes(g)) { const grow = groupTargets(g, 'grow', goal); Object.assign(t, { level: 'grow', focus: true, freq: 2, lo: Math.max(t.lo, grow.lo), hi: Math.max(t.hi, 20 + 2 * lvl) }); t.plan = Math.max(t.plan, MAIN_G.includes(g) ? 18 + 2 * lvl : 13); }
+    else if (t.level === 'keep' || t.first) continue;
+    else if (MAIN_G.includes(g)) { const same = near.includes(half(g)) || !on.some(x => MAIN_G.includes(x)), lo = Math.min(t.lo, same ? 8 : 6); Object.assign(t, { level: 'goal', lo, plan: Math.min(t.plan, same ? lo + 4 : Math.max(lo + 1, Math.round(t.plan * 0.65))), less: true }); }
+    else Object.assign(t, { level: 'goal', lo: 0, plan: Math.min(t.plan, g === 'core' ? 4 : 2), less: true });
+  }
+}
+
+// Everything the week check and the week plan need from the profile. focus: areas with extra attention that week.
+export function targetsFor(p, focus = []) {
   const set = goalsOf(p), goals = set.length ? set : ['health'], lift = goals.filter(id => !GOALS[id].plus), base = lift.length ? lift : ['health'];
   const g = mixGoals(base);
   const lvl = { beginner: 0, intermediate: 1, advanced: 2 }[p.level] ?? 0;
-  const areas = areasFor(p);
+  const areas = areasFor(p), F = AREAS.filter(a => focus?.includes(a.id));
   const levelOf = gr => areas[areaOfGroup(gr)?.id] || 'goal';
   const groups = {};
   for (const gr of [...MAIN_G, 'thighs', 'calves', 'biceps', 'triceps', 'core']) groups[gr] = { level: levelOf(gr), ...groupTargets(gr, levelOf(gr), g) };
   // with more experience a muscle needs (and takes) more sets to keep growing, when there is time for them
   if (g.sets[0] >= 10) for (const gr of MAIN_G) { const t = groups[gr]; if (t.level !== 'keep') t.plan = Math.min(t.hi - 2, t.plan + 2 * lvl); }
+  if (F.length) {
+    withFocusOn(groups, F.flatMap(a => a.groups), g, lvl);
+    for (const a of AREAS) if (F.includes(a)) areas[a.id] = 'grow'; else if (areas[a.id] === 'grow') delete areas[a.id];
+  }
   // the split leans toward the half of the body with more areas to grow
   const growN = lower => AREAS.filter(a => !!a.lower === lower && areas[a.id] === 'grow').length;
   const emphasis = growN(true) > growN(false) ? 'lower' : growN(false) > growN(true) ? 'upper' : 'balanced';
   return {
-    goals, base, G: g, ...g, label: goals.map(id => GOALS[id].label).join(' + '), studio: studioOf(p), level: lvl, emphasis, areas, groups,
+    goals, base, G: g, ...g, label: goals.map(id => GOALS[id].label).join(' + '), studio: studioOf(p), level: lvl, emphasis, areas, groups, focus: F.map(a => a.id),
     grow: AREAS.filter(a => areas[a.id] === 'grow').map(a => a.id),
     keep: AREAS.filter(a => areas[a.id] === 'keep').map(a => a.id),
     days: (p.days?.length ? p.days : [0, 2, 4]).slice().sort((a, b) => a - b),
@@ -236,7 +254,7 @@ export function studioOf(p) {
 const areaNames = ids => ids.map(id => AREAS.find(a => a.id === id).name.toLowerCase()).join(', ');
 // "grow glutes · keep quads", or '' when every area is to be defined
 export function areaSummary(T) {
-  return [T.grow.length && `grow ${areaNames(T.grow)}`, T.keep.length && `keep ${areaNames(T.keep)}`].filter(Boolean).join(' · ');
+  return [T.grow.length && (T.focus?.length ? `focus this week: ${areaNames(T.focus)}` : `grow ${areaNames(T.grow)}`), T.keep.length && `keep ${areaNames(T.keep)}`].filter(Boolean).join(' · ');
 }
 // Sets and days for one area in words, for the profile
 export function areaTargetText(T, id) {
@@ -254,9 +272,10 @@ export function criteria(T) {
   const keep = T.keep.filter(id => MAIN_G.includes(id));
   const out = [
     [`${T.days.length} training day${T.days.length === 1 ? '' : 's'} a week (your plan), at least ${G.minDays}`, T.base.join() === 'health' ? 'who' : 'acsm'],
-    [`${G.sets[0]}–${G.sets[1]} hard sets a week for each main muscle group you want to define`, lift],
+    T.focus?.length ? [`This week's focus is ${areaNames(T.focus)}. The other main muscle groups get less, about ${Math.min(6, G.sets[0])} or more hard sets a week, and that is enough to keep them`, 'maintain']
+      : [`${G.sets[0]}–${G.sets[1]} hard sets a week for each main muscle group you want to define`, lift],
   ];
-  if (grow.length) { const t = T.groups[grow[0]]; out.push([`${t.lo}–${t.hi} hard sets a week, on 2+ days, for the areas you want to grow (${areaNames(grow)})`, 'volume2']); }
+  if (grow.length) { const t = T.groups[grow[0]]; out.push([`${t.lo}–${t.hi} hard sets a week, on 2+ days, for ${T.focus?.length ? 'the focus' : 'the areas you want to grow'} (${areaNames(grow)})`, 'volume2']); }
   if (G.core && T.groups.core.level !== 'keep') out.push([`${T.groups.core.lo}+ sets of core work a week on 2+ days, mostly exercises that hold the belly in and the trunk steady`, 'deepcore'], ['No heavy side bends: bigger side muscles can\'t make the waist narrower', 'balance']);
   if (growSmall.length) out.push([`${areaNames(growSmall)[0].toUpperCase() + areaNames(growSmall).slice(1)}: ${T.groups[AREAS.find(a => a.id === growSmall[0]).groups[0]].lo}+ sets a week of direct work`, 'volume2']);
   if (keep.length) out.push([`4–8 hard sets a week, on 1+ day, to keep ${areaNames(keep)} as ${keep.length > 1 ? 'they are' : 'it is'}`, 'maintain']);
@@ -266,7 +285,7 @@ export function criteria(T) {
     [G.cardioMust ? `${G.cardio[0]}+ min of cardio a week${G.cardio[1] > G.cardio[0] ? `, ideally ${G.cardio[1]}` : ''} (including the ${T.otherCardio} min of other activity in your profile)` : `Cardio is optional for muscle gain; ${G.cardio[0]} min a week is the health guideline`, has('lose') ? 'weightloss' : has('waist') ? 'waist' : G.cardioMust ? 'who' : 'concurrent'],
     ['Pushing balanced with pulling, quads with hamstrings', 'balance'],
   );
-  if (T.grow.length) out.push(['Exercises for the areas you want to grow come first in each workout', 'order']);
+  if (T.grow.length) out.push([`Exercises for the ${T.focus?.length ? 'focus' : 'areas you want to grow'} come first in each workout`, 'order']);
   if (has('flex')) out.push(['Several minutes of stretching a week for legs, hips, back and shoulders. About 10 each gives most of the gain', 'flex'], ['Long stretches after the weights, not right before', 'stretchafter']);
   if (has('skill')) out.push(['At least 3 short practices of your positions a week', 'practise']);
   out.push(['Main exercises stay for weeks so you can add weight; some smaller ones change now and then', 'vary']);

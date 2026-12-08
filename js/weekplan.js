@@ -29,6 +29,12 @@ const SPLITS = {
   lower: { 1: ['fullLower'], 2: ['fullLower', 'fullLower'], 3: ['fullLower', 'upper', 'fullLower'], 4: ['gq', 'upper', 'gh', 'upper'], 5: ['gq', 'upper', 'gh', 'upper', 'lower'], 6: ['gq', 'push', 'gh', 'pull', 'lower', 'upper'] },
   upper: { 1: ['fullUpper'], 2: ['fullUpper', 'fullUpper'], 3: ['upper', 'lower', 'fullUpper'], 4: ['upper', 'lower', 'upper', 'lower'], 5: ['push', 'pull', 'legs', 'upper', 'lower'], 6: ['push', 'pull', 'legs', 'push', 'pull', 'legs'] },
 };
+// With a focus for the week there are more ways to divide it: three days for that half of the body instead of two
+const FOCUS_SPLITS = {
+  lower: { 2: [['gq', 'gh'], ['fullLower', 'gh']], 3: [['gq', 'upper', 'gh'], ['fullLower', 'fullLower', 'fullLower'], ['gq', 'fullLower', 'gh']], 4: [['gq', 'upper', 'gh', 'fullLower'], ['lower', 'upper', 'gh', 'upper']], 5: [['gq', 'upper', 'gh', 'upper', 'fullLower'], ['gq', 'upper', 'lower', 'upper', 'gh']], 6: [['gq', 'upper', 'gh', 'upper', 'lower', 'upper']] },
+  upper: { 3: [['upper', 'fullUpper', 'upper'], ['fullUpper', 'fullUpper', 'fullUpper']], 4: [['upper', 'lower', 'upper', 'fullUpper'], ['push', 'lower', 'pull', 'fullUpper']], 5: [['upper', 'lower', 'upper', 'lower', 'upper'], ['push', 'pull', 'lower', 'upper', 'fullUpper']] },
+  balanced: {},
+};
 const FULL = new Set(['fullA', 'fullB', 'fullC', 'fullLower', 'fullUpper']);
 
 // The smaller areas fit in wherever the rest of that half of the body is trained; without this, "grow calves" or
@@ -158,7 +164,7 @@ const SLACK = 4;      // minutes a workout may take longer than asked, at the lo
 // exercise added, removed or replaced), while that brings it closer to the goal. rounds = 0: only measures.
 function improve(week, { T, pool, before, types, cardio, room }, rounds = 60) {
   const GR = Object.keys(T.groups), N = GR.length, tg = GR.map(g => T.groups[g]), main = GR.map(g => MAIN.includes(g)), wds = Object.keys(week).map(Number);
-  const weight = tg.map(t => (t.first ? 2.2 : t.level === 'grow' ? 1.6 : 1)), hard = tg.map(t => (t.level === 'keep' ? 6 : 12));
+  const weight = tg.map(t => (t.focus ? 2.6 : t.first ? 2.2 : t.level === 'grow' ? 1.6 : 1)), hard = tg.map(t => (t.level === 'keep' ? 6 : 12));
   const BIT = {}; Object.keys(MUSCLES).forEach((m, i) => { BIT[m] = 1 << i; });
   // the parts of each big muscle that should all be trained once it gets a lot of work
   const parts = GR.map((g, i) => (main[i] && tg[i].level !== 'keep' ? GROUP_MUSCLES[g].filter(m => m !== 'traps_upper').map(m => BIT[m]) : []));
@@ -215,7 +221,8 @@ function improve(week, { T, pool, before, types, cardio, room }, rounds = 60) {
       const t = tg[j], x = base[wd][j] + d.g[j], sets = r.sets[j] + x, freq = r.freq[j] + (x >= 2 ? 1 : 0);
       if (x >= 6 && main[j]) cost += 10 * r.near[j];                                       // hard on two days in a row
       if (sets < t.lo) { const f = (t.lo - sets) / t.lo; cost += weight[j] * (3 + 30 * f + 45 * f * f); }       // a little short everywhere is better than one muscle left behind
-      else if (sets < t.plan) cost += (main[j] ? 0.9 : 0.5) * (t.plan - sets);
+      else if (sets < t.plan) cost += (t.focus ? 4 : main[j] ? 0.9 : 0.5) * (t.plan - sets);
+      if (t.less && sets > t.plan + 2) cost += 0.6 * (sets - t.plan - 2);                             // the time goes to the focus
       if (sets > t.hi) cost += (t.level === 'keep' ? 2.5 : 1.5) * (sets - t.hi);
       if (t.lo) cost += 5 * weight[j] * Math.max(0, Math.min(t.freq, room) - freq);
       if (GR[j] === 'core' && sets < 2) cost += 5;
@@ -280,7 +287,9 @@ export function buildWeek({ T, start, today, existing, equip = null, seed = 1, m
     const easy = ex.rec.bw && levelOf(o.ex) === 0 && !kind(o).core, adv = ex.level === 'Advanced', credit = groupCredit(o.ex, o.focus, directCore(T)), times = {};
     if (shaped.ch) for (const g of Object.keys(credit)) credit[g] *= CH_SET;
     const fit = coreFit(T.goals, o.ex);       // core work chosen for the goals
-    const want = given ? 0 : pref(o.ex, kind(o).compound);
+    // with a focus, sooner the exercises that are mostly for that area (a hip thrust for the glutes, not one more squat)
+    const aim = !given && T.groups[MUSCLES[o.pri[0]]?.group]?.focus ? 1.2 : 0;
+    const want = given ? 0 : pref(o.ex, kind(o).compound) + aim;
     const mine = Object.keys(credit).filter(g => credit[g] === 1 && g !== 'lowerback');
     return { ...o, shaped, credit, pref: want, fixed: given, fit: fit ?? 0, compound: kind(o).compound, adv, easy, sig: [...new Set(o.pri.map(m => MUSCLES[m].group))].sort().join(), pp: pushPull(o), fam: FAMILY[o.ex],
       bar: ex.eq.includes('barbell') && kind(o).compound && (o.pri.includes('lower_back') || o.sec.includes('lower_back') || mine.some(g => ['glutes', 'quads', 'hamstrings'].includes(g))),      // heavy on the back or the legs
@@ -316,14 +325,17 @@ export function buildWeek({ T, start, today, existing, equip = null, seed = 1, m
     const mins = []; let left = need;
     for (let j = 0; j < k; j++) { const m = Math.min(longest, Math.max(20, Math.ceil(left / (k - j) / 5) * 5)); mins.push(m); left -= m; }
     const total = done + per * nOpen + mins.reduce((x, y) => x + y, 0);
-    return { per, mins, cost: (total < G.cardio[0] && G.cardioMust ? 6 + (G.cardio[0] - total) * (G.sets[0] >= 10 ? 1.1 : 2) : 0) + Math.max(0, aim - total) * 0.1 + Math.max(0, total - Math.max(aim, done)) * 0.06 + k * 2 };
+    return { per, mins, cost: (total < G.cardio[0] && G.cardioMust ? 6 + (G.cardio[0] - total) * (T.focus?.length ? 0.4 : 1) * (G.sets[0] >= 10 ? 1.1 : 2) : 0) + Math.max(0, aim - total) * 0.1 + Math.max(0, total - Math.max(aim, done)) * 0.06 + k * 2 };
   };
   const pers = like ? [like.per] : G.sessionCardio && nOpen && done < G.cardio[1] ? [0, 10, 15, 20, 25, 30, 35, 40].filter(m => !m || (m <= T.minutes / 2 && m * nOpen <= Math.max(10 * nOpen, G.cardio[1] - done + 25))) : [0];
 
   // ---- first versions: every way to divide the body over the days, with every amount of cardio
   const tries = [], names = new Set();
-  for (const em of like ? [T.emphasis] : [T.emphasis, 'balanced', 'lower', 'upper']) {
-    const split = like ? like.split : splitFor(weekdays, em);
+  const more = !like && T.focus?.length ? (FOCUS_SPLITS[T.emphasis][weekdays.length] || []).concat([SPLITS[T.emphasis][weekdays.length]]).map(s => arrange(s, weekdays))
+    // part of the week is over or planned: also with the days the other way round, so the focus isn't on a day that is gone
+    .flatMap(s => (nOpen < weekdays.length ? [s, [...s.slice(1), s[0]]] : [s])) : [];
+  for (const em of like ? [T.emphasis] : [...more, T.emphasis, 'balanced', 'lower', 'upper']) {
+    const split = like ? like.split : Array.isArray(em) ? em : splitFor(weekdays, em);
     if (names.has(split.join())) continue;
     names.add(split.join());
     const types = Object.fromEntries(weekdays.map((wd, i) => [wd, split[i]]));
@@ -344,13 +356,13 @@ export function buildWeek({ T, start, today, existing, equip = null, seed = 1, m
         lifts[wd] = dayWorkout(type, { G, T, pool, quota: quotaFor(type), week: sofar, cap, bal, usedWeek, usedType: usedType[base] = usedType[base] || new Set(), rnd, cardio: per ? cardioItem(per, equip, seed) : null, set: given(addDays(start, wd)) });
       }
       const ctx = { T, pool, before, types, cardio: per, room: new Set([...Object.keys(lifts).map(Number), ...before.days.map((g, i) => (Object.keys(g).length ? i : -1)).filter(i => i >= 0)]).size };
-      const C = cardioPlan(per), extra = C.cost + (em === T.emphasis ? 0 : 5);
+      const C = cardioPlan(per), extra = C.cost + (em === T.emphasis || Array.isArray(em) ? 0 : T.focus?.length ? 15 : 5);
       tries.push({ split, lifts, ctx, C, extra, first: improve(lifts, ctx, 0) + extra });
     }
   }
   // ---- the most promising ones are worked out, and the one closest to the goal is the plan
   tries.sort((x, y) => x.first - y.first);
-  const bySplit = {}, short = tries.filter(x => (bySplit[x.split.join()] = (bySplit[x.split.join()] || 0) + 1) <= 2).slice(0, 3);
+  const bySplit = {}, short = tries.filter(x => (bySplit[x.split.join()] = (bySplit[x.split.join()] || 0) + 1) <= 2).slice(0, T.focus?.length ? 5 : 3);
   for (const x of short) x.cost = improve(x.lifts, x.ctx) + x.extra;
   const { split, lifts, C } = short.sort((x, y) => x.cost - y.cost)[0];
 

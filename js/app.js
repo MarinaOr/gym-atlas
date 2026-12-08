@@ -10,7 +10,7 @@ import { routine, totalMin, MOVE } from './mobility.js';
 import { KINDS, FLOW, flowMoves, flowMin, flowDone, setFlowDone, loadOwn, ownFlows, twoSided, agendaOf, setAgenda, isSession, isAfter, sessionId, LENGTHS } from './flows.js';
 import moveViews, { TAG } from './moveviews.js';
 import weekViews, { flowEmoji, flowShort } from './weekviews.js';
-import { flowsOn, challengesOn, ownSession, refreshLinks, syncWorkout, unlink } from './agenda.js';
+import { flowsOn, challengesOn, ownSession, refreshLinks, syncWorkout, unlink, started, snapshot } from './agenda.js';
 import { CHALLENGE, activeChallenges, planOf, taskItem } from './challenges.js';
 import { mixWeek } from './weekmix.js';
 import { prefFor, varied } from './likes.js';
@@ -23,8 +23,9 @@ import { stats, PERIODS } from './stats.js';
 import { workoutTime, fmtRange } from './timing.js';
 import { initRest, startRest, stopRest, restAdd, restSync, restNow, restInfo, restFor, restText } from './rest.js';
 import { BARS, barsFor, usesBar, barFor, barKg, minOf, platesFor, loadText, barPic } from './bars.js';
-import { GOALS, GOAL_IDS, goalsOf, mixText, coreFit, coreFitText, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
+import { GOALS, GOAL_IDS, goalsOf, mixText, coreFit, coreFitText, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, MAX_FOCUS, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
 import { buildWeek, shapeFor, orderFor } from './weekplan.js';
+import { focusOf, setFocus, weekSets, areaSets, suggestFocus } from './focus.js';
 import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, flowKcal, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
@@ -250,7 +251,7 @@ const setsOf = s => s.items.reduce((n, it) => n + it.sets.length, 0);
 const setsDone = s => s.items.reduce((n, it) => n + it.sets.filter(x => x.done).length, 0);
 function todayView() {
   setTop('Today');
-  const t = today(), s = getSession(t), p = db.profile, T = targetsFor(p);
+  const t = today(), s = getSession(t), p = db.profile, T = targetsFor(p, focusOf(weekStart(t)));
   const start = weekStart(t), days = weekDays(start);
   const acts = activitiesOn(t);
   const wd = (parseISO(t).getDay() + 6) % 7;
@@ -1408,7 +1409,7 @@ function weekSheet(start) {
     let r;
     const draw = () => {
       const days = weekDays(start);
-      const T = targetsFor(db.profile);
+      const T = targetsFor(db.profile, focusOf(start));
       r = evaluateWeek(days, { T, maxLevel: userLevel(), dayLabel: DAY_SHORT, today: today() });
       const end = addDays(start, 6);
       body.innerHTML = `<div class="week-nav"><button class="icon-btn" data-s="prev" aria-label="Previous week">${ICON.back}</button>
@@ -1450,26 +1451,40 @@ function criteriaHTML(T) {
 // reorder exercises, change sets and reps, drop a day, and check each workout. Changes stay until the
 // inputs change (week, days, equipment, profile) or the user shuffles.
 // Next to the workouts it has the challenge days and the yoga, Pilates and practice of each day (WK.mix).
-const WK = { seed: 1, equip: null, restCardio: true, weeks: 1, plan: null, key: '', days: null, edited: false, mix: {}, on: {}, todo: {}, skipCh: new Set() };
+const WK = { seed: 1, equip: null, restCardio: true, weeks: 1, plan: null, key: '', days: null, edited: false, mix: {}, on: {}, todo: {}, skipCh: new Set(), focus: [], start: '', redo: null, plain: {} };
 const DAY_LONG = d => fmtDate(d, { weekday: 'long', day: 'numeric', month: 'short' });
 const wkStart = () => location.hash.split('/')[2];
 const wkRedraw = () => keepScroll(() => weekPlanView(wkStart()));
-const wkTargets = () => { const T = targetsFor(db.profile); return WK.days ? { ...T, days: [...WK.days] } : T; };
+const wkTargets = (focus = WK.focus) => { const T = targetsFor(db.profile, focus); return WK.days ? { ...T, days: [...WK.days] } : T; };
+// Workouts that are in the calendar but not started can be planned again (by default when the focus changes). Until
+// "Replace in the calendar" nothing is deleted: wkOpen only looks at the week as if they weren't there.
+const wkPlanned = start => [0, 1, 2, 3, 4, 5, 6].map(n => addDays(start, n)).filter(d => d >= today() && getSession(d)?.items?.length && !started(d));
+const wkRedo = start => wkPlanned(start).length > 0 && (WK.redo ?? WK.focus.join() !== focusOf(start).join());
+const notAfter = ids => ids.filter(id => !isAfter(FLOW[id]));
+function wkOpen(fn, start = WK.start) {
+  if (!start || !wkRedo(start)) return fn();
+  const was = wkPlanned(start).map(d => [d, db.sessions[d], db.agenda[d]]);
+  for (const [d] of was) { delete db.sessions[d]; setAgenda(d, notAfter(agendaOf(d))); }
+  try { return fn(); } finally { for (const [d, s, a] of was) { db.sessions[d] = s; if (a) db.agenda[d] = a; } }
+}
 const wkChallenges = () => activeChallenges(db.challenges).filter(c => !WK.skipCh.has(c.id));
 function weekPlans(start) {
   const T = wkTargets(), dates = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(start, n));
   const equip = !WK.equip || WK.equip.length === ALL_EQ.length ? null : WK.equip;
-  const key = JSON.stringify([start, WK.seed, equip, WK.restCardio, db.profile, T.days, today(), dates.map(d => [countedItems(d), agendaOf(d), activitiesOn(d)]), db.likes, db.challenges, [...WK.skipCh]]);
+  const inputs = JSON.stringify([start, WK.seed, equip, WK.restCardio, db.profile, T.days, today(), dates.map(d => [countedItems(d), agendaOf(d), activitiesOn(d)]), db.likes, db.challenges, [...WK.skipCh]]), key = inputs + T.focus;
   if (WK.key !== key) {
-    const base = { T, equip, seed: WK.seed, maxLevel: userLevel(), addDays, restCardio: WK.restCardio, pref: prefFor(start, db.profile.vary !== false) };
+    const base = { equip, seed: WK.seed, maxLevel: userLevel(), addDays, restCardio: WK.restCardio, pref: prefFor(start, db.profile.vary !== false) };
     const items = d => { const x = countedItems(d); return x.length ? x : null; };
-    const r = mixWeek({ T, start, today: today(), addDays, build: o => buildWeek({ ...base, start, today: today(), existing: items, ...o }), challenges: wkChallenges().map(c => ({ c, st: db.challenges[c.id] })), existing: items, extra: d => dayEffect(d, { flows: [], ch: [] }), agenda: agendaOf });
+    const run = T => mixWeek({ T, start, today: today(), addDays, build: o => buildWeek({ ...base, T, start, today: today(), existing: items, ...o }), challenges: wkChallenges().map(c => ({ c, st: db.challenges[c.id] })), existing: items, extra: d => dayEffect(d, { flows: [], ch: [] }), agenda: agendaOf });
+    const r = run(T);
+    // the same week without a focus, to compare with
+    if (WK.plain.key !== inputs) { const plan = T.focus.length ? run(wkTargets([])).plan : r.plan; WK.plain = { key: inputs, sets: weekSets(dates.map(d => plan.find(x => x.date === d && x.items)?.items || countedItems(d)), wkTargets([])) }; }
     WK.plan = r.plan; WK.mix = r.mix; WK.on = r.on;
     // the days of each challenge that fall in this week, in order
     WK.todo = {};
     for (const d of dates) for (const x of WK.mix[d].ch) (WK.todo[x.id] ||= []).push(x.i);
     // the same week with nothing planned yet: used for the weeks after this one
-    WK.template = () => mixWeek({ T, start, today: start, addDays, build: o => buildWeek({ ...base, start, today: start, existing: () => null, ...o }), existing: () => null, extra: () => null, agenda: () => [] });
+    WK.template = () => mixWeek({ T, start, today: start, addDays, build: o => buildWeek({ ...base, T, start, today: start, existing: () => null, ...o }), existing: () => null, extra: () => null, agenda: () => [] });
     WK.key = key;
     WK.edited = false;
   }
@@ -1478,7 +1493,8 @@ function weekPlans(start) {
 const wkDay = date => WK.plan?.find(d => d.date === date && d.items);
 const wkDates = () => Object.keys(WK.mix).sort();
 // After a change in the suggestion: the days of a challenge stay in order, and its exercises follow
-function wkFixCh() {
+const wkFixCh = () => wkOpen(fixCh);
+function fixCh() {
   const L = {};
   for (const d of wkDates()) for (const x of WK.mix[d].ch) (L[x.id] ||= []).push([d, x]);
   for (const [id, list] of Object.entries(L)) {
@@ -1498,8 +1514,8 @@ function wkFixCh() {
   }
 }
 // What can't change in the suggestion: the past, and days that already have a workout
-const wkFree = d => d >= today() && !getSession(d)?.items?.length;
-const wkDayText = d => [wkDay(d)?.name || (getSession(d)?.items?.length && getSession(d).name), ...WK.mix[d].flows.map(id => FLOW[id]).filter(f => !isAfter(f)).map(flowShort), ...agendaOf(d).map(id => FLOW[id]).filter(ownSession).map(flowShort), ...WK.mix[d].ch.filter(x => !x.in).map(x => CHALLENGE[x.id].name)].filter(Boolean).join(' + ');
+const wkFree = d => d >= today() && wkOpen(() => !getSession(d)?.items?.length);
+const wkDayText = d => wkOpen(() => [wkDay(d)?.name || (getSession(d)?.items?.length && getSession(d).name), ...WK.mix[d].flows.map(id => FLOW[id]).filter(f => !isAfter(f)).map(flowShort), ...agendaOf(d).map(id => FLOW[id]).filter(ownSession).map(flowShort), ...WK.mix[d].ch.filter(x => !x.in).map(x => CHALLENGE[x.id].name)].filter(Boolean).join(' + '));
 const wkMoved = text => { wkFixCh(); WK.edited = true; wkRedraw(); toast(text); };
 // A suggested workout goes to another day of the week, with what belongs to it; two workouts change places
 function wkMoveWorkout(from, to) {
@@ -1514,9 +1530,31 @@ function wkMoveWorkout(from, to) {
   put(ia.filter(x => !both.includes(x.id)), from, to); put(ib.filter(x => !both.includes(x.id)), to, from);
   wkMoved(q ? `${esc(p.name)} and ${esc(q.name)} changed places` : `${esc(p.name)} moved to ${DAY_SHORT(to)}`);
 }
+// The focus of the week: a suggestion, the areas to choose from, and what the choice changes
+const areaList = ids => ids.map(id => BODY_AREAS.find(a => a.id === id).name.toLowerCase()).join(' and ');
+function focusHTML(start, days, planned) {
+  const F = WK.focus, T0 = wkTargets([]), redo = wkRedo(start), old = planned.length ? weekSets(weekDays(start).map(d => d.items), T0) : null;
+  const before = redo ? old : WK.plain.sets, after = weekSets(days.map(d => d.items), T0), s = suggestFocus(T0, old && !F.length && !redo ? after : before, start);
+  const settled = F.length && planned.length && !redo && F.join() === focusOf(start).join();       // the calendar already follows this focus
+  const on = s.ids.length && s.ids.join() === F.join(), keep = F.filter(id => T0.keep.includes(id)), lit = F.filter(id => ['thighs', 'calves', 'arms', 'core'].includes(id)), big = F.filter(id => !lit.includes(id));
+  const row = (l, a, b) => `<div><span>${l}</span><b>${a === b ? b : `${a} <i>→</i> ${b}`}</b></div>`;
+  return `<div class="small muted" style="margin:14px 0 6px">Focus of the week</div>
+    <div class="chips prow" data-row="wk-focus">${tile('wk-focus', 'none', 'No focus', !F.length, 'g-all')}${BODY_AREAS.map(a => tile('wk-focus', a.id, a.name, F.includes(a.id), 'g-' + a.id)).join('')}</div>
+    ${settled ? `<p class="note">${small(ICON.check, 13)} The workouts in the calendar already follow this focus.</p>` : F.length && !on ? (s.ids.length ? `<p class="note">${small(ICON.spark, 13)} The suggestion is ${areaList(s.ids)}. <button class="link" data-act="wk-sug" data-v="${s.ids.join()}">Use it</button></p>` : `<p class="note">${small(ICON.spark, 13)} ${esc(s.why)}</p>`) : on ? `<p class="note">${small(ICON.spark, 13)} This is also the suggestion. ${esc(s.why)}</p>` : `<div class="wk-sug"><span class="ic">${ICON.spark}</span><div><b>${s.ids.length ? `Suggestion: ${areaList(s.ids)}` : 'Suggestion: no focus'}</b><span>${esc(s.why)}</span>${s.ids.length ? `<button class="btn sm" data-act="wk-sug" data-v="${s.ids.join()}">Focus on ${areaList(s.ids)}</button>` : ''}</div></div>`}
+    ${F.length ? `<div class="wk-diff"><div class="h">Sets a week${settled ? '' : `, ${redo ? 'now in the calendar' : 'without a focus'} → with it`}</div>${F.map(id => row(BODY_AREAS.find(a => a.id === id).name, areaSets(before, id), areaSets(after, id)) + row(`Exercises mainly for ${areaList([id])}`, before.main[id] || 0, after.main[id] || 0)).join('')}${row('Glutes and legs, all exercises', before.lower, after.lower)}${row('Upper body, all exercises', before.upper, after.upper)}</div>
+      <p class="note">${[big.length && `${cap1(areaList(big))} ${big.length > 1 || /s$/.test(areaList(big)) ? 'come first in the workouts, with more exercises made for them' : 'comes first in the workouts, with more exercises made for it'}.`, lit.length && `${cap1(areaList(lit))} ${lit.length > 1 || /s$/.test(areaList(lit)) ? 'get' : 'gets'} more exercises, after the big lifts.`].filter(Boolean).join(' ')} ${after.lower + after.upper <= before.lower + before.upper || after.upper < before.upper ? 'The other muscles get less, but enough to keep them.' : 'The other muscles get enough to keep them.'}${!settled && F.every(id => areaSets(before, id) >= 18 && (after.main[id] || 0) < (before.main[id] || 0) + 4) ? ' This area already had a lot of sets, so what changes most is the rest of the week.' : ''}${keep.length ? ` Your profile says Keep for ${areaList(keep)}: this week that is different.` : ''}${T0.days.length < 2 ? ' With one training day a focus can do little: two days or more work better.' : ''}</p>` : ''}
+    ${planned.length ? `<label class="switch"><input type="checkbox" data-wk="redo" ${redo ? 'checked' : ''}><span>Plan again what is in the calendar but not started: ${planned.map(d => `${DAY_SHORT(d)} ${esc(getSession(d).name)}`).join(', ')}</span></label>` : ''}`;
+}
 function weekPlanView(startArg) {
   const t = today(), thisWeek = weekStart(t);
   const start = startArg && startArg >= thisWeek ? weekStart(startArg) : thisWeek;
+  if (WK.start !== start) { const own = focusOf(start); if (own.length || WK.focus.join() === focusOf(WK.start).join()) WK.focus = own; WK.start = start; WK.redo = null; }
+  const planned = wkPlanned(start), redo = wkRedo(start);
+  const x = $('#wk-focus .prow')?.scrollLeft || 0, days = wkOpen(() => drawWeek(start, t, thisWeek, redo));
+  $('#wk-focus').innerHTML = focusHTML(start, days, planned);
+  $('#wk-focus .prow').scrollLeft = x;
+}
+function drawWeek(start, t, thisWeek, redo) {
   setTop('Plan my week', { back: '#/plans' });
   if (!WK.equip) WK.equip = [...GEN.equip];
   const p = db.profile;
@@ -1569,11 +1607,12 @@ function weekPlanView(startArg) {
     <section class="sec" style="margin-top:0"><h2>For your goal${T.goals.length > 1 ? 's' : ''}</h2>
       ${p.goal ? '' : `<p class="note" style="color:var(--warn)">No goal set yet, so this uses general fitness. <a href="#/me" style="color:var(--accent)">Set your goal</a>.</p>`}
       <div class="wk-goal"><b>${T.label}</b><span>${T.minutes} min per workout · ${['Beginner', 'Intermediate', 'Advanced'][T.level]}${areaSummary(T) ? ` · ${areaSummary(T)}` : ''}</span></div>
-      <p class="note">${T.goals.length > 1 ? "Built to reach the targets of all your goals at once:" : `${T.desc} Targets:`} ${T.sets[0]}–${T.sets[1]} sets a week per muscle group${T.grow.length ? `, ${T.groups[BODY_AREAS.find(a => a.id === T.grow[0]).groups[0]].lo}+ for the areas you want to grow (they also go first in each workout)` : ''}${T.keep.length ? `, 4–8 for the areas you keep as they are` : ''}${T.core && T.groups.core.lo ? `, ${T.groups.core.lo}+ sets of core work for your waist` : ''}${T.cardioMust ? `, ${T.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
+      <p class="note">${T.goals.length > 1 ? "Built to reach the targets of all your goals at once:" : `${T.desc} Targets:`} ${T.focus.length ? `${T.groups[BODY_AREAS.find(a => a.id === T.focus[0]).groups[0]].lo}+ sets for the focus of this week, about ${Math.min(6, T.sets[0])} or more for the other big muscles` : `${T.sets[0]}–${T.sets[1]} sets a week per muscle group${T.grow.length ? `, ${T.groups[BODY_AREAS.find(a => a.id === T.grow[0]).groups[0]].lo}+ for the areas you want to grow (they also go first in each workout)` : ''}`}${T.keep.length ? `, 4–8 for the areas you keep as they are` : ''}${T.core && T.groups.core.lo ? `, ${T.groups.core.lo}+ sets of core work for your waist` : ''}${T.cardioMust ? `, ${T.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
       <div class="seg" style="margin-top:6px"><a class="${start === thisWeek ? 'on' : ''}" href="#/week/${thisWeek}">This week</a><a class="${start !== thisWeek ? 'on' : ''}" href="#/week/${addDays(thisWeek, 7)}">Next week</a></div>
       <div class="small muted" style="margin:12px 0 6px">Days to train</div>
       <div class="chips wrap">${[0, 1, 2, 3, 4, 5, 6].map(dayChip).join('')}</div>
       <p class="note">${T.days.length} day${T.days.length === 1 ? '' : 's'}${custom ? ` for this plan (your profile has ${targetsFor(p).days.map(i => DAY_NAMES[i]).join(', ')}). <button class="link" data-act="wk-days-reset">Use the profile days</button>` : ', from your profile. Tap to change them for this plan only.'}</p>
+      <div id="wk-focus"></div>
       <div class="small muted" style="margin:12px 0 6px">Equipment</div>
       <div class="pgrid">${equipTiles('wk-eq', 'Everything', WK.equip.length === ALL_EQ.length, k => WK.equip.length !== ALL_EQ.length && WK.equip.includes(k))}</div>
       ${T.cardioMust ? `<label class="switch"><input type="checkbox" data-wk="restCardio" ${WK.restCardio ? 'checked' : ''}><span>Cardio on rest days when the workouts can't hold enough</span></label>` : ''}
@@ -1592,13 +1631,16 @@ function weekPlanView(startArg) {
     ${findingsHTML(r.findings.filter(f => f.type !== 'good').map(f => ({ ...f, action: null })))}
     ${criteriaHTML(T)}
     ${fresh.length || news ? `<div class="field" style="margin-top:14px"><label>Add to the calendar for</label><div class="seg">${[1, 2, 4].map(n => `<button data-act="wk-weeks" data-v="${n}" class="${WK.weeks === n ? 'on' : ''}">${n === 1 ? 'This week' : n + ' weeks'}</button>`).join('')}</div>
-      <span class="note">Repeating the same workouts lets you add weight week by week.${WK.weeks > 2 && p.vary !== false ? ' From week 3, one or two smaller exercises in each workout change for another one that trains the same muscle.' : ''} Days that already have a workout are never changed.</span></div>
-    <div class="btn-row" style="display:grid;grid-template-columns:1fr 2fr"><button class="btn" data-act="wk-shuffle">${WK.edited ? 'Start over' : 'Shuffle'}</button><button class="btn primary" data-act="wk-apply" data-start="${start}">${small(ICON.cal)} Add to calendar</button></div>`
-      : `<div class="empty small">Every training day of this week is already planned or over. Try next week or pick other days.</div>`}`;
+      <span class="note">Repeating the same workouts lets you add weight week by week.${WK.weeks > 2 && p.vary !== false ? ' From week 3, one or two smaller exercises in each workout change for another one that trains the same muscle.' : ''}${redo ? ' Workouts in these weeks that are not started are replaced.' : ' Days that already have a workout are never changed.'}</span></div>
+    <div class="btn-row" style="display:grid;grid-template-columns:1fr 2fr"><button class="btn" data-act="wk-shuffle">${WK.edited ? 'Start over' : 'Shuffle'}</button><button class="btn primary" data-act="wk-apply" data-start="${start}">${small(ICON.cal)} ${redo ? 'Replace in the calendar' : 'Add to calendar'}</button></div>`
+      : `<div class="empty small">Every training day of this week is already planned or over. Try next week, pick other days, or turn on “Plan again” above.</div>`}`;
+  return days;
 }
 function applyWeekPlan(start) {
-  const { T, plan, template } = weekPlans(start), M = WK.mix, dates = wkDates();
+  const undo = snapshot(), was = { ...db.weekFocus }, redo = wkRedo(start), { T, plan, template } = wkOpen(() => weekPlans(start)), M = WK.mix, dates = wkDates();
   let n = 0, f = 0;
+  if (redo) for (let w = 0; w < WK.weeks; w++) for (const d of wkPlanned(addDays(start, 7 * w))) { delete db.sessions[d]; setAgenda(d, notAfter(agendaOf(d))); }
+  for (let w = 0; w < WK.weeks; w++) setFocus(addDays(start, 7 * w), WK.focus);
   const changed = new Set();
   const put = (date, d, chs, week) => {
     if (date < today() || getSession(date)?.items.length || !d.items.length) return false;
@@ -1635,8 +1677,8 @@ function applyWeekPlan(start) {
   }
   refreshLinks();
   save();
-  WK.key = '';
-  toast(`Added ${[n && `${n} workout${n === 1 ? '' : 's'}`, f && `${f} session${f === 1 ? '' : 's'}`, !n && !f && 'the challenge days'].filter(Boolean).join(' and ')} to the calendar`, ['Move days', `#/arrange/${start}`]);
+  WK.key = ''; WK.redo = null;
+  toast(`${redo ? 'Replaced: ' : 'Added '}${[n && `${n} workout${n === 1 ? '' : 's'}`, f && `${f} session${f === 1 ? '' : 's'}`, !n && !f && 'the challenge days'].filter(Boolean).join(' and ')} ${redo ? 'in' : 'to'} the calendar`, redo ? ['Undo', () => { undo(); db.weekFocus = was; save(); WK.key = ''; keepScroll(route); toast('Undone'); }] : ['Move days', `#/arrange/${start}`]);
   calMonth = start.slice(0, 7);
   location.hash = '#/cal';
 }
@@ -2566,6 +2608,13 @@ const ACT = {
     if (WK.edited && !confirm('Changing the days makes a new suggestion. Your changes to this week are lost.')) return;
     WK.days = days.sort((x, y) => x - y); wkRedraw();
   },
+  'wk-focus'(b) {
+    const v = b.dataset.v, F = WK.focus, next = v === 'none' ? [] : F.includes(v) ? F.filter(x => x !== v) : [...F, v];
+    if (next.length > MAX_FOCUS) return toast('Two at most: with more, nothing is a focus');
+    if (WK.edited && !confirm('This makes a new suggestion. Your changes to this week are lost.')) return;
+    WK.focus = BODY_AREAS.map(a => a.id).filter(id => next.includes(id)); wkRedraw();
+  },
+  'wk-sug'(b) { if (WK.edited && !confirm('This makes a new suggestion. Your changes to this week are lost.')) return; WK.focus = b.dataset.v.split(','); wkRedraw(); },
   'wk-days-reset'() {
     if (WK.edited && !confirm('Changing the days makes a new suggestion. Your changes to this week are lost.')) return;
     WK.days = null; wkRedraw();
@@ -2819,6 +2868,7 @@ document.addEventListener('click', e => {
 view.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.wk === 'restCardio') { WK.restCardio = t.checked; keepScroll(() => weekPlanView(location.hash.split('/')[2])); return; }
+  if (t.dataset.wk === 'redo') { if (WK.edited && !confirm('This makes a new suggestion. Your changes to this week are lost.')) { t.checked = !t.checked; return; } WK.redo = t.checked; wkRedraw(); return; }
   if (t.dataset.wk === 'vary') { if (WK.edited && !confirm('This makes a new suggestion. Your changes to this week are lost.')) { t.checked = !t.checked; return; } db.profile.vary = t.checked; save(); wkRedraw(); return; }
   if (t.dataset.f === 'aw' || t.dataset.f === 'ar') {
     const idx = curItem(t), it = getSession(curDate).items[idx];
@@ -2911,7 +2961,7 @@ const W = weekViews({
   redraw() { refreshLinks(); if (location.hash.startsWith('#/me')) keepScroll(profileView); else keepScroll(route); },
   // Plan my week: a choice that makes a new suggestion
   mayChange: () => !location.hash.startsWith('#/week') || !WK.edited || confirm('This makes a new suggestion. Your changes to this week are lost.'),
-  scoreOf: start => evaluateWeek(weekDays(start), { T: targetsFor(db.profile), maxLevel: userLevel(), dayLabel: DAY_SHORT, today: today() }),
+  scoreOf: start => evaluateWeek(weekDays(start), { T: targetsFor(db.profile, focusOf(start)), maxLevel: userLevel(), dayLabel: DAY_SHORT, today: today() }),
   // the day you were looking at has moved: go along
   afterMove(from, to) { if (location.hash === `#/day/${from}` && !getSession(from)?.items?.length) navReplace(`#/day/${to}`); },
   afterLike(b) { const it = b.closest('.item'); if (it) refreshItem(Number(it.dataset.idx)); else if (location.hash.startsWith('#/ex/')) b.closest('.like-row').outerHTML = W.likeHTML(b.dataset.id); },

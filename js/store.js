@@ -16,6 +16,7 @@ const DEFAULT = () => ({
   challenges: {},      // challenge -> start, first result, days done (challenges.js)
   likes: {},           // exercise -> 1 favourite, -1 disliked (never suggested)
   agenda: {},          // date -> [routine, ...] yoga, pilates, position and stretching sessions planned for that day (flows.js)
+  weekFocus: {},       // Monday -> [area, ...] with extra attention that week (focus.js)
   mySessions: [],      // yoga, Pilates and stretching sessions made by the user: { id, name, make, focus, level, moves } (flows.js)
   mySetup: {},         // exercise (or exercise@variation) -> { v: { Seat: '4' }, note }: the user's own machine settings (mysetup.js)
   mineInfo: {},        // exercise -> { from, last }: the level before the latest change, and the last day it was logged by then
