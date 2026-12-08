@@ -39,6 +39,8 @@ export const AREAS = {
 export const kindOf = a => ACTIVITIES[a.type] || ACTIVITIES.other;
 export const activityName = a => a.name || kindOf(a).name;
 export const activitiesOn = date => db.activities?.[date] || [];
+// An activity from Plan my week has `plan` until you mark it as done: it counts as planned from today on, and not at all when the day is over
+export const countedActs = date => activitiesOn(date).filter(a => !a.plan || date >= today());
 
 export const bodyKg = () => Number(latestBody()?.weight || db.profile.bw) || 70;
 export const metOf = a => kindOf(a).met[a.level] ?? kindOf(a).met[1];
@@ -62,11 +64,12 @@ export function activityEffect(a) {
 }
 // What a day has besides its workout: logged activities, yoga, Pilates and practice (done, or planned from today on) and
 // challenge days outside the workout. plan: { flows: [id], ch: [{ id, i, in }] } of a suggested week, in place of the planned
-// challenge days. stretch: minutes per area; poses: positions practised; after: long stretches come after the workout.
+// challenge days; act: an activity of that week. stretch: minutes per area; poses: positions practised; after: long stretches come after the workout.
 export function dayEffect(date, plan = null) {
-  const list = activitiesOn(date), out = { any: list.length > 0, cardio: 0, sets: {}, strong: false, names: list.map(activityName) };
+  const list = [...countedActs(date), ...(plan?.act ? [{ ...plan.act, plan: true }] : [])], out = { any: list.length > 0, cardio: 0, sets: {}, strong: false, names: list.map(activityName) };
   for (const a of list) {
     const e = activityEffect(a);
+    if (a.plan) out.open = true;
     out.cardio += e.cardio;
     out.strong = out.strong || e.strong;
     for (const [g, v] of Object.entries(e.sets)) out.sets[g] = (out.sets[g] || 0) + v;
@@ -173,11 +176,11 @@ export function extrasKcal(date, kg = bodyKg()) {
 // One day: burned so far, and what the plan would still add (today and later)
 export function dayKcal(date) {
   const s = db.sessions[date], t = today(), kg = bodyKg();
-  const acts = activitiesOn(date).reduce((n, a) => n + activityKcal(a, kg), 0);
+  const sum = L => L.reduce((n, a) => n + activityKcal(a, kg), 0), acts = sum(activitiesOn(date).filter(a => !a.plan)), todo = sum(countedActs(date).filter(a => a.plan));
   const done = doneKcal(s, kg);
   const left = s?.items?.length && date >= t && !s.done ? Math.max(0, planKcal(s.items, kg) - done) : 0;
   const x = extrasKcal(date, kg);
-  return { done: done + x.done + (date <= t ? acts : 0), planned: left + x.planned + (date > t ? acts : 0), workout: done, activities: acts, extras: x.done };
+  return { done: done + x.done + (date <= t ? acts : 0), planned: left + x.planned + todo + (date > t ? acts : 0), workout: done, activities: acts, extras: x.done };
 }
 export function weekKcal(start) {
   const days = [0, 1, 2, 3, 4, 5, 6].map(n => ({ date: addDays(start, n), ...dayKcal(addDays(start, n)) }));

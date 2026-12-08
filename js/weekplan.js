@@ -1,6 +1,6 @@
 // Builds a week of workouts from the profile: goal, area goals, training days, time per workout, level.
 // The split follows the frequency evidence (each muscle about twice a week); sets and reps follow the goal;
-// cardio is added when the goal calls for it, after the strength work or on free days.
+// cardio is added when the goal calls for it, after the strength work or on the training days you keep for cardio only.
 // A first version of the week is built workout by workout; after that single exercises and sets are changed as long
 // as that brings the week closer to the targets of the goal (see misfit).
 import { EX, MUSCLES, withFocus } from './data.js';
@@ -267,6 +267,22 @@ function improve(week, { T, pool, before, types, cardio, room }, rounds = 60) {
 // Minutes left for the exercises after the warm-up and the stretches that go with them
 const limitFor = (list, T, cardio) => { const items = list.map(x => ({ ...x.o.shaped, sets: x.sets })), t = workoutTime(cardio ? [...items, { ex: 'stair-climber', focus: '', sets: 1, reps: `${cardio} min` }] : items); return room(T) - 0.5 - t.warm - t.stretch; };
 
+// Which of the training days are only for cardio: your own choice first, then a day that already is, then the one that leaves
+// the strength days best spread over the week (the later one when it makes no difference).
+export function pickCardioDays({ days, n, own = [], start, today, addDays, existing, extra }) {
+  const at = wd => addDays(start, wd), only = wd => { const L = existing(at(wd)) || [], e = extra(at(wd)); return L.length ? L.every(it => EX[it.ex]?.rec.cardio) : !e?.strong && e?.cardio >= 20; };
+  const lifts = wd => (existing(at(wd)) || []).some(it => EX[it.ex] && !EX[it.ex].rec.cardio) || extra(at(wd))?.strong;
+  const out = own.filter(wd => days.includes(wd) && !lifts(wd)).slice(0, n), free = days.filter(wd => at(wd) >= today && !(existing(at(wd)) || []).length && !extra(at(wd))?.strong);
+  for (const wd of days) if (out.length < n && !out.includes(wd) && only(wd)) out.push(wd);
+  const tight = list => list.reduce((s, wd, i) => s + 1 / (((list[(i + 1) % list.length] - wd + 7) % 7 || 7) ** 2), 0);
+  while (out.length < n) {
+    const left = (free.some(wd => !out.includes(wd)) ? free : days).filter(wd => !out.includes(wd)), cost = wd => tight(days.filter(x => x !== wd && !out.includes(x)));
+    if (!left.length) break;
+    out.push(left.sort((a, b) => cost(a) - cost(b) || b - a)[0]);
+  }
+  return out.sort((a, b) => a - b);
+}
+
 // start: Monday of the week (ISO date). existing(date) -> that day's workout items, or null when it is free.
 // Days before today and days that already have a workout are kept as they are, and count toward the targets.
 // extra(date) -> what activities outside the plans add that day (see dayEffect in energy.js); a class with
@@ -274,10 +290,13 @@ const limitFor = (list, T, cardio) => { const items = list.map(x => ({ ...x.o.sh
 // fixed: date -> items that have to be in that day's workout ({ ex, sets, reps, ch }: the exercises of a challenge); the rest
 // of the workout is built around them. like: the split and the cardio of an earlier version of this week (plan.like).
 // pref(exercise): + to choose it sooner (favourites, what worked last week), - to choose something else (see likes.js).
+// cardioDays: weekdays (0 = Monday) of the training days that are only for cardio, see pickCardioDays. cardioAct: the activity to do
+// on them, { type, level, per: minutes that count per minute }, or null for the machines in the gym.
+// No day outside the training days ever gets a workout. Cardio days have cardioDay and, for an activity, act and no items.
 // Returns [{ date, type, name, items, keep }] for every training day in the profile.
-export function buildWeek({ T, start, today, existing, equip = null, seed = 1, maxLevel = 2, addDays, restCardio = true, extra = () => null, fixed = {}, like = null, pref = () => 0 }) {
+export function buildWeek({ T, start, today, existing, equip = null, seed = 1, maxLevel = 2, addDays, cardioDays = [], cardioAct = null, extra = () => null, fixed = {}, like = null, pref = () => 0 }) {
   const G = T.G;
-  const weekdays = T.days.slice(0, 6);
+  const weekdays = T.days.slice(0, 6).filter(wd => !cardioDays.includes(wd)), fitDays = T.days.slice(0, 6).filter(wd => cardioDays.includes(wd));
   const taste = rng(seed * 104729 + 7);
   // carries and holds (distance or seconds) are left out, except for core work
   const usableHere = o => (levelOf(o.ex) <= maxLevel && !/\d\s*m\b/.test(EX[o.ex].reps) && !(/\d\s*s\b/.test(EX[o.ex].reps) && !kind(o).core));
@@ -314,18 +333,17 @@ export function buildWeek({ T, start, today, existing, equip = null, seed = 1, m
   const before = { push: 0, pull: 0, days: already.map((items, wd) => { const g = groupSets(items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio), directCore(T)); for (const [k, v] of Object.entries(acts[wd]?.sets || {})) g[k] = (g[k] || 0) + v; return g; }) };
   for (const items of already) for (const it of items) { const pp = EX[it.ex] && pushPull(it); if (pp) before[pp] += it.sets * (it.ch ? CH_SET : 1); }
 
-  // ---- cardio from the goal: after the strength work, or on free days with at least one full rest day left
+  // ---- cardio from the goal: after the strength work, and on the days that are only for cardio
   const done = already.reduce((s, items) => s + cardioPerSession(items), 0) + acts.reduce((s, x) => s + (x?.cardio || 0), 0) + T.otherCardio;
-  const free = restCardio && G.cardioMust ? [0, 1, 2, 3, 4, 5, 6].filter(wd => !weekdays.includes(wd)).map(wd => addDays(start, wd)).filter(date => date >= today && !(existing(date) || []).length && !extra(date)?.any) : [];
-  const restDays = [0, 1, 2, 3, 4, 5, 6].filter(wd => !weekdays.includes(wd) && !already[wd].length && !acts[wd]?.any).length;
-  const most = Math.min(free.length, Math.max(0, restDays - 1)), longest = Math.max(30, Math.min(50, T.minutes));
-  // per: minutes after each strength workout. The free days take what is still missing.
+  // a day with a workout, a class or enough cardio stays as it is
+  const free = fitDays.map(wd => addDays(start, wd)).filter(date => date >= today && !(existing(date) || []).length && !extra(date)?.strong && !(extra(date)?.cardio >= 20));
+  const k = free.length, longest = Math.min(G.cardioMust ? 60 : 45, T.minutes), f = cardioAct?.per || 1;
+  // per: minutes after each strength workout. The cardio days take what is still missing, at least half an hour.
   const cardioPlan = per => {
-    const aim = T.goals.includes('lose') ? 200 : G.cardio[0], need = Math.max(0, aim - done - per * nOpen), k = Math.min(most, Math.ceil(need / longest));
-    const mins = []; let left = need;
-    for (let j = 0; j < k; j++) { const m = Math.min(longest, Math.max(20, Math.ceil(left / (k - j) / 5) * 5)); mins.push(m); left -= m; }
-    const total = done + per * nOpen + mins.reduce((x, y) => x + y, 0);
-    return { per, mins, cost: (total < G.cardio[0] && G.cardioMust ? 6 + (G.cardio[0] - total) * (T.focus?.length ? 0.4 : 1) * (G.sets[0] >= 10 ? 1.1 : 2) : 0) + Math.max(0, aim - total) * 0.1 + Math.max(0, total - Math.max(aim, done)) * 0.06 + k * 2 };
+    const aim = T.goals.includes('lose') ? 200 : G.cardio[0], need = Math.max(0, aim - done - per * nOpen);
+    const mins = free.map(() => Math.max(Math.min(30, longest), Math.min(longest, Math.ceil(need / k / f / 5) * 5)));
+    const total = done + per * nOpen + mins.reduce((x, y) => x + y * f, 0);
+    return { per, mins, cost: (total < G.cardio[0] && G.cardioMust ? 6 + (G.cardio[0] - total) * (T.focus?.length ? 0.4 : 1) * (G.sets[0] >= 10 ? 1.1 : 2) : 0) + Math.max(0, aim - total) * 0.1 + Math.max(0, total - Math.max(aim, done)) * 0.06 };
   };
   const pers = like ? [like.per] : G.sessionCardio && nOpen && done < G.cardio[1] ? [0, 10, 15, 20, 25, 30, 35, 40].filter(m => !m || (m <= T.minutes / 2 && m * nOpen <= Math.max(10 * nOpen, G.cardio[1] - done + 25))) : [0];
 
@@ -376,9 +394,16 @@ export function buildWeek({ T, start, today, existing, equip = null, seed = 1, m
     const items = orderFor(lifts[wd].map(x => ({ ...x.o.shaped, sets: x.sets })), T), c = C.per ? cardioItem(C.per, equip, seed + i) : null;
     return { date, type, name, items: c ? [...items, c] : items };
   });
-  C.mins.forEach((m, j) => {
-    const c = cardioItem(m, equip, seed + j + 3);      // spread over the free days
-    if (c) plan.push({ date: free[Math.floor((j + 0.5) * free.length / C.mins.length)], type: 'cardio', name: 'Cardio', items: [c], cardioDay: true });
+  for (const wd of fitDays) if (!free.includes(addDays(start, wd))) plan.push({ date: addDays(start, wd), type: 'cardio', name: 'Cardio', keep: true });
+  free.forEach((date, j) => {
+    const m = C.mins[j], day = { date, type: 'cardio', name: 'Cardio', cardioDay: true, items: [] };
+    if (cardioAct) { plan.push({ ...day, act: { type: cardioAct.type, level: cardioAct.level, min: m } }); return; }
+    // a long one is split over two machines
+    const n = seed + j + 3, half = m > 40 ? Math.ceil(m / 10) * 5 : m, one = (min, i, not) => [0, 1, 2, 3, 4, 5].map(x => cardioItem(min, equip, i + x) || cardioItem(min, null, i + x)).find(x => x && x.ex !== not);
+    const A = one(half, n), B = m > half ? one(m - half, n + 1, A?.ex) : null;
+    if (A && m > half && !B) A.reps = `${m} min`;
+    day.items = [A, B].filter(Boolean);
+    if (A) plan.push(day);
   });
   plan.sort((x, y) => (x.date < y.date ? -1 : 1));
   plan.like = { split, per: C.per };

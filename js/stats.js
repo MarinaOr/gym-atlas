@@ -32,11 +32,12 @@ const isWorkout = (d, s, t) => d <= t && s?.items?.length && s.items.some(it => 
 const extraDays = t => new Set([...Object.entries(db.flows || {}).filter(([, l]) => Object.entries(l).some(([id, f]) => f.all && FLOW[id] && !FLOW[id].one)).map(([d]) => d),
   ...Object.values(db.challenges || {}).flatMap(st => Object.values(st.log || {}).map(x => x.date))].filter(d => d && d <= t));
 
+const did = a => !a.plan;      // not an activity that is only planned
 // First day with a workout or an activity, or null
 export function firstActive() {
   const t = today();
   const w = Object.entries(db.sessions).filter(([d, s]) => isWorkout(d, s, t)).map(([d]) => d);
-  const a = Object.entries(db.activities || {}).filter(([d, l]) => d <= t && l?.length).map(([d]) => d);
+  const a = Object.entries(db.activities || {}).filter(([d, l]) => d <= t && l?.some(did)).map(([d]) => d);
   return [...w, ...a, ...extraDays(t)].sort()[0] || null;
 }
 
@@ -98,8 +99,9 @@ export function stats(period = '4w') {
       u.points.push({ date: d, top, best });
     }
   }
-  for (const [d, list] of Object.entries(db.activities || {})) {
-    if (d < from || d > t || !list?.length) continue;
+  for (const [d, all] of Object.entries(db.activities || {})) {
+    const list = (all || []).filter(did);
+    if (d < from || d > t || !list.length) continue;
     const bk = bucketOf(d);
     for (const a of list) {
       const k = activityKcal(a, kg);
@@ -131,7 +133,7 @@ export function stats(period = '4w') {
 
   // week streak: weeks in a row with at least one session (this week counts once it has one)
   const anyIn = w => Object.entries(db.sessions).some(([d, s]) => d >= w && d <= addDays(w, 6) && isWorkout(d, s, t))
-    || Object.entries(db.activities || {}).some(([d, l]) => d >= w && d <= addDays(w, 6) && d <= t && l?.length) || [...extra].some(d => d >= w && d <= addDays(w, 6));
+    || Object.entries(db.activities || {}).some(([d, l]) => d >= w && d <= addDays(w, 6) && d <= t && l?.some(did)) || [...extra].some(d => d >= w && d <= addDays(w, 6));
   let streak = 0;
   const wk = weekStart(t);
   for (let w = anyIn(wk) ? wk : addDays(wk, -7); anyIn(w); w = addDays(w, -7)) streak++;

@@ -5,7 +5,8 @@ import { EX } from './data.js';
 import { MOVE } from './mobility.js';
 import { FLOW, flowMin, levelFor, sessionId, agendaOf, setAgenda, isAfter, isSession, listOf, ownFlows } from './flows.js';
 import { STUDIO_HOW, STUDIO_KINDS, studioOf, goalsOf } from './goals.js';
-import { flowsOn, challengesOn, ownSession, hasItems, started, blocked, moveWorkout, pushChain, pushLater, moveFlow, moveChallenge, snapshot, link, unlink } from './agenda.js';
+import { flowsOn, challengesOn, ownSession, hasItems, started, blocked, moveWorkout, pushChain, pushLater, moveFlow, moveChallenge, snapshot, link, unlink, openActs, moveAct, noSwitch, switchDays } from './agenda.js';
+import { activitiesOn, activityName, kindOf } from './energy.js';
 import { db, save, today, addDays, parseISO, fmtDate, likeOf, setLike } from './store.js';
 
 const WORD = ['', 'Easy', 'Medium', 'Hard'];
@@ -109,7 +110,7 @@ export default function weekViews(H) {
       if (e.target.closest('[data-push]')) { close(); onPush(); }
     }));
   }
-  const onDay = d => [hasItems(d) && db.sessions[d].name, ...flowsOn(d).filter(x => ownSession(x.f)).map(x => flowShort(x.f)), ...challengesOn(d).filter(x => !x.inside).map(x => x.c.name)].filter(Boolean).join(' + ');
+  const onDay = d => [hasItems(d) && db.sessions[d].name, ...openActs(d).map(activityName), ...flowsOn(d).filter(x => ownSession(x.f)).map(x => flowShort(x.f)), ...challengesOn(d).filter(x => !x.inside).map(x => x.c.name)].filter(Boolean).join(' + ');
   const ahead = from => { const a = from < today() ? today() : addDays(today(), 0), n = Math.max(10, Math.round((parseISO(from) - parseISO(a)) / 864e5) + 8); return Array.from({ length: n }, (_, i) => addDays(a, i)); };
   const say = L => L.map(x => `${x.name} to ${dayS(x.to)}`).join(', ');
   function doWorkout(from, to) { const no = blocked(from, to); if (no) return toast(no); const undo = snapshot(), L = moveWorkout(from, to); H.afterMove(from, to); moved(`Moved ${esc(say(L))}`, undo); }
@@ -120,6 +121,13 @@ export default function weekViews(H) {
     const undo = snapshot(), name = challengesOn(from).find(x => x.c.id === id)?.c.name || 'Challenge day';
     if (!moveChallenge(id, from, to)) { undo(); return toast('That day already has this challenge'); }
     moved(`${esc(name)} moved to ${dayS(to)}`, undo);
+  }
+  function doAct(id, from, to) { if (from === to) return; if (to < today()) return toast('That day is over'); const undo = snapshot(), a = openActs(from).find(x => x.id === id); moveAct(id, from, to); moved(`${esc(activityName(a))} moved to ${dayS(to)}`, undo); }
+  // two days change places, with everything on them
+  function doSwitch(a, b) { const no = noSwitch(a, b); if (no) return toast(no); const undo = snapshot(); switchDays(a, b); moved(`${dayS(a)} and ${dayS(b)} changed places`, undo); }
+  function switchSheet(a) {
+    const what = onDay(a);
+    daySheet(`Switch ${dist(a)} with…`, ahead(a).slice(0, 14).map(d => { const b = onDay(d), no = noSwitch(a, d); return { date: d, what: b || 'Rest', off: !!no || (!what && !b), note: d === a ? 'This day' : no || (b && what ? 'They change places' : b ? `It goes to ${fmtDate(a, { weekday: 'long' })}` : what ? `${what} goes here` : '') }; }), b => doSwitch(a, b));
   }
   function moveWorkoutSheet(from) {
     if (started(from)) return toast('This workout is already started');
@@ -137,23 +145,23 @@ export default function weekViews(H) {
   function arrangeView(start) {
     const t = today();
     cur = start = H.weekStart(start || t);
-    setTop('Move days', { back: '#/cal' });
+    setTop('Move or switch days', { back: '#/cal' });
     const days = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(start, n));
     const item = (kind, id, date, body, fixed) => `<div class="arr-i ${kind} ${fixed ? 'fixed' : ''}" data-k="${kind}" data-id="${id}" data-date="${date}">${fixed ? '' : `<span class="drag" aria-hidden="true">${ICON.grip}</span>`}<button class="arr-b" data-act="arr-pick" ${fixed ? 'disabled' : ''}>${body}</button>${fixed ? `<span class="badge ${fixed === 'Done' ? 'ok' : ''}">${fixed}</span>` : ''}</div>`;
     const R = scoreOf(start), warn = R.findings.filter(f => f.type === 'warn' && /in a row|rest day/i.test(f.title));
     view.innerHTML = `<div class="week-nav"><button class="icon-btn" data-act="arr-week" data-v="-7" aria-label="Previous week">${ICON.back}</button><b>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(days[6], { day: 'numeric', month: 'short' })}</b><button class="icon-btn" data-act="arr-week" data-v="7" aria-label="Next week">${ICON.next}</button></div>
-      <p class="sec-intro">Drag ${small(ICON.grip, 14)} to another day, or tap to choose one. Two workouts change places.</p>
+      <p class="sec-intro">Drag ${small(ICON.grip, 14)} to another day, or tap to choose one. Tap ${small(ICON.swap, 14)} to switch two whole days.</p>
       <div class="arr">${days.map(d => {
         const s = db.sessions[d], has = hasItems(d), C = challengesOn(d), inn = C.filter(x => x.inside), F = flowsOn(d).filter(x => !(isAfter(x.f) && has && x.planned));
         const after = has ? afterRows(d) : [];
         const w = has ? item('w', '', d, `<b>${esc(s.name)}</b><small>${s.items.length} exercise${s.items.length === 1 ? '' : 's'}${after.length ? ` · then ${after[0].f.id.startsWith('after-') ? 'stretching' : esc(flowShort(after[0].f).toLowerCase())}` : ''}</small>${inn.length ? `<span class="arr-in">${inn.map(x => `${x.c.emoji} ${esc(x.c.name)}`).join(' · ')}</span>` : ''}`, s.done ? 'Done' : started(d) ? (d < t ? 'Partly done' : 'Started') : '') : '';
-        const rows = [w, ...C.filter(x => !x.inside).map(x => item('c', x.c.id, d, `<b>${x.c.emoji} ${esc(x.c.name)}</b><small>Day ${x.i + 1}${x.day.k === 'test' ? ', test' : ''}</small>`, x.done ? 'Done' : '')), ...F.map(x => item('f', x.id, d, `<b>${flowEmoji(x.f)} ${esc(flowShort(x.f))}</b><small>${flowMin(x.f)} min</small>`, x.done ? 'Done' : ''))].filter(Boolean);
-        return `<section class="arr-d ${d === t ? 'today' : ''} ${d < t ? 'past' : ''}" data-d="${d}"><div class="arr-h"><b>${parseISO(d).getDate()}</b><span>${fmtDate(d, { weekday: 'short' })}</span></div><div class="arr-l">${rows.join('') || `<span class="arr-free">${d < t ? '' : 'Rest'}</span>`}</div></section>`;
+        const rows = [w, ...C.filter(x => !x.inside).map(x => item('c', x.c.id, d, `<b>${x.c.emoji} ${esc(x.c.name)}</b><small>Day ${x.i + 1}${x.day.k === 'test' ? ', test' : ''}</small>`, x.done ? 'Done' : '')), ...F.map(x => item('f', x.id, d, `<b>${flowEmoji(x.f)} ${esc(flowShort(x.f))}</b><small>${flowMin(x.f)} min</small>`, x.done ? 'Done' : '')), ...activitiesOn(d).map(a => item('a', esc(a.id), d, `<b>${kindOf(a).emoji} ${esc(activityName(a))}</b><small>${a.min} min</small>`, openActs(d).includes(a) ? '' : 'Done'))].filter(Boolean);
+        return `<section class="arr-d ${d === t ? 'today' : ''} ${d < t ? 'past' : ''}" data-d="${d}"><div class="arr-h"><b>${parseISO(d).getDate()}</b><span>${fmtDate(d, { weekday: 'short' })}</span></div><div class="arr-l">${rows.join('') || `<span class="arr-free">${d < t ? '' : 'Rest'}</span>`}</div>${d < t || (has && started(d)) ? '' : `<button class="icon-btn arr-sw" data-act="switch-day" data-date="${d}" aria-label="Switch ${fmtDate(d, { weekday: 'long' })} with another day" title="Switch with another day">${ICON.swap}</button>`}</section>`;
       }).join('')}</div>
       ${warn.map(f => `<div class="fit-note">${small(ICON.alert, 18)}<span><b>${esc(f.title)}.</b> About two days between hard sessions for the same muscles works best.</span></div>`).join('')}
       <div class="btn-row two-btns" style="margin-top:12px"><button class="btn" data-act="week-check">${small(ICON.spark)} Check the week</button><a class="btn" href="#/week/${start < H.weekStart(t) ? H.weekStart(t) : start}">Plan my week</a></div>`;
   }
-  const drop = (kind, id, from, to) => (kind === 'w' ? doWorkout(from, to) : kind === 'f' ? doFlow(id, from, to) : doChallenge(id, from, to));
+  const drop = (kind, id, from, to) => (kind === 'w' ? doWorkout(from, to) : kind === 'f' ? doFlow(id, from, to) : kind === 'a' ? doAct(id, from, to) : doChallenge(id, from, to));
   // drag by the grip; the day under the finger is marked
   document.addEventListener('pointerdown', e => {
     const g = e.target.closest('.arr-i .drag');
@@ -201,6 +209,7 @@ export default function weekViews(H) {
     'st-poses'() { posesOpen = !posesOpen; redraw(); },
     'st-pose'(b) { posesOpen = true; const S = studioOf(db.profile), v = b.dataset.v; setStudio({ poses: S.chosen.includes(v) ? S.chosen.filter(x => x !== v) : [...S.chosen, v] }); },
     like(b) { like(b.dataset.id, Number(b.dataset.v)); H.afterLike(b); },
+    'switch-day'(b) { switchSheet(b.dataset.date || H.curDate()); },
     'move-day'(b) { moveWorkoutSheet(b.dataset.date || H.curDate()); },
     'flow-add'(b) { const d = b.dataset.date; sessionSheet(`Add to ${dist(d)}`, id => { setAgenda(d, [...agendaOf(d), id]); save(); redraw(); toast(`${esc(FLOW[id].name)} added`); }); },
     'flow-plan'(b) { H.pickDate('Plan it on…', d => { setAgenda(d, [...agendaOf(d), b.dataset.id]); save(); toast(`Planned for ${day(d)}`, ['Open', `#/day/${d}`]); }); },
@@ -222,7 +231,7 @@ export default function weekViews(H) {
       });
     },
     'arr-week'(b) { H.navReplace(`#/arrange/${addDays(cur, Number(b.dataset.v))}`); },
-    'arr-pick'(b) { const { k, id, date } = b.closest('.arr-i').dataset; if (k === 'w') moveWorkoutSheet(date); else if (k === 'f') moveFlowSheet(id, date); else if (date >= today()) moveChSheet(id, date); },
+    'arr-pick'(b) { const { k, id, date } = b.closest('.arr-i').dataset; if (k === 'w') moveWorkoutSheet(date); else if (k === 'f') moveFlowSheet(id, date); else if (k === 'a') daySheet(`Move “${esc(activityName(openActs(date).find(a => a.id === id)))}”`, ahead(date).map(d => ({ date: d, what: onDay(d), off: d === date, note: d === date ? 'It is here now' : '' })), to => doAct(id, date, to)); else if (date >= today()) moveChSheet(id, date); },
   };
   return { studioHTML, testsHTML, afterHTML, extrasHTML, todayHTML, arrangeView, sessionSheet, daySheet, afterRows, mark, likeHTML, likeLink, like, acts };
 }

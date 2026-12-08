@@ -167,12 +167,37 @@ export function moveChallenge(id, from, to) {
   refreshLinks(); save();
   return true;
 }
+// Activities that are still to come
+export const openActs = date => (db.activities?.[date] || []).filter(a => a.plan || date > today());
+const setActs = (date, list) => { db.activities ||= {}; if (list.length) db.activities[date] = list; else delete db.activities[date]; };
+export function moveAct(id, from, to) {
+  const L = db.activities?.[from] || [], a = L.find(x => x.id === id);
+  setActs(from, L.filter(x => x !== a)); setActs(to, [...(db.activities?.[to] || []), a]); save();
+}
+// Why these two days can't change places, or ''
+export const noSwitch = (a, b) => (a === b ? 'This is the same day' : b < today() || a < today() ? 'That day is over' : [a, b].some(d => hasItems(d) && started(d)) ? 'A workout on these days is already started' : '');
+// Two days change places with everything that is planned on them. What is already done stays where it is.
+export function switchDays(a, b) {
+  const flows = d => flowsOn(d).filter(x => x.planned && !x.done).map(x => x.id), chs = d => challengesOn(d).filter(x => !x.done).map(x => x.c.id);
+  const S = [a, b].map(d => (hasItems(d) ? db.sessions[d] : null)), F = [a, b].map(flows), C = [a, b].map(chs), A = [a, b].map(openActs);
+  [a, b].forEach((d, i) => {
+    const o = 1 - i;
+    if (S[o]) db.sessions[d] = S[o]; else delete db.sessions[d];
+    setAgenda(d, [...agendaOf(d).filter(x => !F[i].includes(x)), ...F[o]]);
+    setActs(d, [...(db.activities?.[d] || []).filter(x => !A[i].includes(x)), ...A[o]]);
+  });
+  // the other days of these challenges stay where they are
+  for (const id of new Set(C.flat())) if (C[0].includes(id) !== C[1].includes(id)) pin(id, addDays(a > b ? a : b, 7));
+  for (const id of C[0]) if (!C[1].includes(id)) changeDate(id, a, b);
+  for (const id of C[1]) if (!C[0].includes(id)) changeDate(id, b, a);
+  refreshLinks(); save();
+}
 // To undo a move
 export function snapshot() {
-  const from = addDays(today(), -21), keep = JSON.stringify([Object.entries(db.sessions).filter(([d]) => d >= from), db.agenda, db.challenges]);
+  const from = addDays(today(), -21), keep = JSON.stringify([Object.entries(db.sessions).filter(([d]) => d >= from), db.agenda, db.challenges, db.activities || {}]);
   return () => {
-    const [s, a, c] = JSON.parse(keep);
+    const [s, a, c, o] = JSON.parse(keep);
     for (const d of Object.keys(db.sessions)) if (d >= from) delete db.sessions[d];
-    Object.assign(db.sessions, Object.fromEntries(s)); db.agenda = a; db.challenges = c; save();
+    Object.assign(db.sessions, Object.fromEntries(s)); db.agenda = a; db.challenges = c; db.activities = o; save();
   };
 }

@@ -235,9 +235,12 @@ export function targetsFor(p, focus = []) {
     keep: AREAS.filter(a => areas[a.id] === 'keep').map(a => a.id),
     days: (p.days?.length ? p.days : [0, 2, 4]).slice().sort((a, b) => a - b),
     minutes: Number(p.minutes) || 60,
+    cardioN: Number(p.cardioDay?.n) || 0,
     otherCardio: Math.max(0, Number(p.otherCardio) || 0),
   };
 }
+// How many of the training days can be only for cardio: at least two stay for strength
+export const cardioMax = days => Math.max(0, Math.min(2, days - 2));
 // ---------- yoga, Pilates and positions next to the workouts ----------
 export const STUDIO_HOW = { off: ['Off', 'Only the short stretching of each workout'], after: ['After workouts', 'About 10 minutes after each strength workout'], one: ['+ 1 session', 'About 10 minutes after each strength workout, and one session on a day without weights'], two: ['+ 2 sessions', 'About 10 minutes after each strength workout, and two sessions on days without weights'] };
 export const STUDIO_KINDS = { pilates: ['Pilates', 'Core, waist, glutes'], yoga: ['Yoga', 'Mobility, balance, stretching'], learn: ['Positions', 'Practise what you chose'] };

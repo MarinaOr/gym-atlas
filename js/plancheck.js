@@ -4,7 +4,7 @@ import { EX, MUSCLES, withFocus } from './data.js';
 import { alternatives, defaultsFor, levelOf, groupsOf, cardioItem } from './plangen.js';
 import { likeOf } from './store.js';
 import { workoutTime, fmtRange } from './timing.js';
-import { SOURCES, WAIST_BEST, coreFit } from './goals.js';
+import { SOURCES, WAIST_BEST, coreFit, cardioMax } from './goals.js';
 import { routine } from './mobility.js';
 import { flowStretch, AREA_NAME } from './flows.js';
 const cardioOf = it => !!EX[it.ex]?.rec.cardio;
@@ -315,7 +315,8 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   // free days from today on, on the user's training days first
   const openDays = days.filter(d => d.date >= today && !d.items.length && !d.act?.strong);
   const planAction = openDays.length ? { label: 'Plan the rest of the week', action: { type: 'plan' } } : null;
-  const intended = T.days.length;
+  const intended = T.days.length, only = Math.min(T.cardioN || 0, cardioMax(intended), days.filter(d => !d.lift.length && !d.act?.strong && cardioMinutes(d.items) + (d.act?.cardio || 0) >= 20).length);      // training days you keep for cardio only
+  const ofCardio = only ? ` and ${only} cardio day${only > 1 ? 's' : ''}` : '';
 
   if (!train.length) {
     const skipped = days.filter(d => d.missed);
@@ -337,9 +338,9 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   if (strong < G.minDays) {
     add('warn', `${strong || 'No'} strength day${strong === 1 ? '' : 's'} this week`,
       `For "${G.label.toLowerCase()}" plan at least ${G.minDays} days of strength training${has('lose') ? ', so the weight you lose comes from fat and not muscle' : ''}.`, planAction, has('lose') ? 'aerobicfat' : 'who');
-  } else if (strong < intended) {
-    add('info', `${strong} of your ${intended} training days planned`, 'Your profile says how many days you want to train. Fill the free days with a plan built for your goal.', planAction);
-  } else good(strong === intended ? `${strong} strength day${strong === 1 ? '' : 's'}, matching your profile.` : `${strong} strength days, more than the ${intended} in your profile.`, T.base.join() === 'health' ? 'who' : 'acsm');
+  } else if (strong + only < intended) {
+    add('info', `${strong + only} of your ${intended} training days planned`, 'Your profile says how many days you want to train. Fill the free days with a plan built for your goal.', planAction);
+  } else good(strong + only === intended ? `${strong} strength day${strong === 1 ? '' : 's'}${ofCardio}, matching your profile.` : `${strong} strength days${ofCardio}, more than the ${intended} in your profile.`, T.base.join() === 'health' ? 'who' : 'acsm');
   // cardio-only days count as active rest
   const maxDays = [4, 5, 6][T.level];
   if (strong === 7) add('warn', 'No rest day', 'Muscles adapt while they recover. Plan at least one or two days without strength training.', null, 'acsm');

@@ -35,7 +35,7 @@ export function mixWeek({ T, start, today, addDays, build, challenges = [], exis
   if (!challenges.length && !S.after) return { plan, mix, on };
   const look = () => dates.map(date => {
     const p = plan.find(x => x.date === date && x.items), old = existing(date) || [], items = p ? p.items : old, lift = items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio), e = extra(date);
-    return { date, has: new Set(p ? [] : old.map(it => it.ch).filter(Boolean)), open: date >= today, fresh: !!p && !p.cardioDay, lift: lift.length > 0, cardio: items.length > 0 && !lift.length, g: groupSets(lift), act: !!e?.any, part: lift.length ? dayPart(lift) : '' };
+    return { date, has: new Set(p ? [] : old.map(it => it.ch).filter(Boolean)), open: date >= today, fresh: !!p && !p.cardioDay, lift: lift.length > 0, cardio: (items.length > 0 || !!p?.act) && !lift.length, g: groupSets(lift), act: !!e?.any, part: lift.length ? dayPart(lift) : '' };
   });
   let D = look();
 
