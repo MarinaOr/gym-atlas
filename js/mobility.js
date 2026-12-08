@@ -1,6 +1,7 @@
 // Warm-up drills and stretches, and the routine recommended for a workout's muscle groups.
 import { EX, MUSCLES, withFocus } from './data.js';
 import { FLEX_MOVES } from './flex.js';
+import { STUDIO_MOVES } from './pilates.js';
 
 const STAND = { P: [110, 80], t: -90, A1: [114, 158], A2: [110, 158], W1: ['S', 3, 53] };
 const SUPINE = { P: [118, 152], t: 181, h: 4, A1: [160, 158], A2: [156, 158] };
@@ -251,8 +252,12 @@ export const MOVES = [
   { id: 'co-side-plank', kind: 'core', use: 'side-plank', name: 'Side plank', dose: '30 s each side', sec: 60, steps: ['Lie on your side, elbow under your shoulder.', 'Lift your hips until your body is one straight line.', 'Too hard? Keep the lower knee on the floor.'] },
   { id: 'co-plank', kind: 'core', use: 'plank', name: 'Plank', dose: '40 s', sec: 40, steps: ['Elbows under your shoulders, body in one straight line.', 'Squeeze your glutes and belly and keep breathing.', 'Put your knees down when your lower back starts to sink.'] },
   { id: 'co-hollow', kind: 'core', use: 'hollow-hold', name: 'Hollow hold', dose: '2 × 20 s', sec: 60, steps: ['Lie on your back and press your lower back into the floor.', 'Lift your head, shoulders and legs. Arms past your ears, or forward to make it easier.', 'Hold for 20 seconds, rest for 20 and repeat.'] },
+  { id: 'co-abduction', kind: 'core', use: 'side-lying-abduction', name: 'Side leg lifts', dose: '12 each side', sec: 80, steps: ['Lie on your side in a straight line, hips stacked.', 'Lift the top leg with the toes pointing forward or a little down.', 'Lower it slowly without dropping it. Do all reps, then change sides.'] },
+  { id: 'co-donkey', kind: 'core', use: 'donkey-kick', name: 'Donkey kicks', dose: '12 each leg', sec: 80, steps: ['On hands and knees, pull your belly in.', 'Push one bent leg up until the thigh is level with your back.', 'Lower it slowly. Your lower back doesn\'t move. Do all reps, then change sides.'] },
   // ---------------- MOBILITY, FLEXIBILITY, POSITIONS ----------------
   ...FLEX_MOVES,
+  // ---------------- PILATES AND YOGA ----------------
+  ...STUDIO_MOVES,
 ];
 
 // Fill in borrowed illustrations and the muscle fields the figure engine expects.

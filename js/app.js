@@ -7,8 +7,13 @@ import { play3D, supported, musclePicture } from './viewer3d.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import { routine, totalMin, MOVE } from './mobility.js';
-import { KINDS, FLOW, flowMoves, flowDone, setFlowDone, twoSided } from './flows.js';
+import { KINDS, FLOW, flowMoves, flowMin, flowDone, setFlowDone, twoSided, agendaOf, setAgenda, isSession, isAfter, sessionId, LENGTHS } from './flows.js';
 import moveViews, { sectionBar, TAG } from './moveviews.js';
+import weekViews, { flowEmoji, flowShort } from './weekviews.js';
+import { flowsOn, challengesOn, ownSession, refreshLinks, syncWorkout, unlink } from './agenda.js';
+import { CHALLENGE, activeChallenges, planOf, taskItem } from './challenges.js';
+import { mixWeek } from './weekmix.js';
+import { prefFor, varied } from './likes.js';
 import { evaluate, evaluateWeek } from './plancheck.js';
 import './setup.js';
 import { RENDERS, FORM_PICS } from './renders.js';
@@ -19,12 +24,12 @@ import { initRest, startRest, stopRest, restAdd, restSync, restNow, restInfo, re
 import { BARS, barsFor, usesBar, barFor, barKg, minOf, platesFor, loadText, barPic } from './bars.js';
 import { GOALS, GOAL_IDS, goalsOf, mixText, coreFit, coreFitText, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
 import { buildWeek, shapeFor, orderFor } from './weekplan.js';
-import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
+import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, flowKcal, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
   db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, PER_LABEL,
   lastPerf, history, e1rm, fmtSet, getSession, ensureSession, newItem, applyTemplate,
-  effectiveBW, latestBody, leanMass, addBody, roundTo, setLevel, LEVELS, profileLevel, myLevel,
+  effectiveBW, latestBody, leanMass, addBody, roundTo, setLevel, LEVELS, profileLevel, myLevel, likeOf,
 } from './store.js';
 import { suggest, startWeight, repsWith, bandRec, bodyweightTip, plan as loadPlan, layoff, kindOfLift, PACE, everyText, LOAD_SOURCES } from './load.js';
 
@@ -154,6 +159,8 @@ const ICON = {
   shield: I('<path d="M12 3 5 6v5.5c0 4.3 3 7.9 7 9.5 4-1.6 7-5.2 7-9.5V6z"/><path d="m9 12 2.2 2.2L15.5 10"/>'),
   repeat: I('<path d="M17 2.5 20.5 6 17 9.5"/><path d="M3.5 11V9.5A3.5 3.5 0 0 1 7 6h13.5M7 21.5 3.5 18 7 14.5"/><path d="M20.5 13v1.5A3.5 3.5 0 0 1 17 18H3.5"/>'),
   x: I('<path d="M18 6 6 18M6 6l12 12"/>'),
+  heart: I('<path d="M12 20.5C5 16 3 12.2 3 9a4.8 4.8 0 0 1 9-2.4A4.8 4.8 0 0 1 21 9c0 3.2-2 7-9 11.5z"/>'),
+  ban: I('<circle cx="12" cy="12" r="9"/><path d="m5.8 5.8 12.4 12.4"/>'),
 };
 const small = (icon, s = 16) => icon.replace('<svg', `<svg width="${s}" height="${s}"`);
 
@@ -183,10 +190,10 @@ function toast(msg, link) {
   document.querySelector('.toast')?.remove();
   const t = document.createElement('div');
   t.className = 'toast';
-  t.innerHTML = `<span>${msg}</span>${link ? `<a href="${link[1]}">${link[0]}</a>` : ''}`;
+  t.innerHTML = `<span>${msg}</span>${!link ? '' : typeof link[1] === 'function' ? `<button>${link[0]}</button>` : `<a href="${link[1]}">${link[0]}</a>`}`;
   document.body.append(t);
-  t.addEventListener('click', () => t.remove());
-  setTimeout(() => t.remove(), 3500);
+  t.addEventListener('click', e => { t.remove(); if (e.target.closest('button')) link[1](); });
+  setTimeout(() => t.remove(), link ? 6000 : 3500);
 }
 function sheet(html, mount) {
   const ov = document.createElement('div');
@@ -207,9 +214,10 @@ function route() {
   anim?.stop(); anim = null;
   stopFollow(); X.stopWatch();
   document.body.classList.remove('has-cta', 'following');
+  refreshLinks();                      // a missed challenge day moves on, and the workouts it is in with it
   const [r, a, b] = (location.hash.slice(2) || 'today').split('/');
   const tab = r === 'day' || r === 'routine' ? ((a || today()) === today() ? 'today' : 'cal')
-    : { today: 'today', ex: 'ex', cal: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', week: 'plans', moves: 'ex', move: 'ex', flow: 'ex', challenges: 'plans', challenge: 'plans', stats: 'stats', me: '' }[r] ?? 'today';
+    : { today: 'today', ex: 'ex', cal: 'cal', plans: 'plans', plan: 'plans', gen: 'plans', week: 'plans', moves: 'ex', move: 'ex', flow: 'ex', challenges: 'plans', challenge: 'plans', arrange: 'cal', stats: 'stats', me: '' }[r] ?? 'today';
   document.querySelectorAll('.nav a').forEach(n => n.classList.toggle('on', n.dataset.tab === tab));
   if (r === 'ex' && a) exerciseView(decodeURIComponent(a), b || '');
   else if (r === 'cal') calendarView();
@@ -224,6 +232,7 @@ function route() {
   else if (r === 'plan') planView(a);
   else if (r === 'gen') genView();
   else if (r === 'week') weekPlanView(a);
+  else if (r === 'arrange') W.arrangeView(a);
   else if (r === 'stats') statsView();
   else if (r === 'me') profileView();
   else if (r === 'ex') libraryView();
@@ -242,10 +251,11 @@ function todayView() {
   const start = weekStart(t), days = weekDays(start);
   const acts = activitiesOn(t);
   const wd = (parseISO(t).getDay() + 6) % 7;
-  // today's workout card
+  // today's workout card, or the yoga, Pilates or practice session on a day without one
   let main;
+  const own = s?.items.length ? null : flowsOn(t).find(x => x.planned && !x.done);
   if (s?.items.length) {
-    const n = setsOf(s), d = setsDone(s), tm = workoutTime(s.items);
+    const n = setsOf(s), d = setsDone(s), tm = workoutTime(s.items, true, afterMin(t));
     const label = s.done ? 'View workout' : d ? 'Continue workout' : 'Start workout';
     main = `<section class="hero-card ${s.done ? 'is-done' : ''}">
       <div class="hc-top"><span class="eyebrow">${s.done ? 'Done today' : "Today's workout"}</span>${s.done ? `<span class="badge ok">${small(ICON.check, 13)} Complete</span>` : ''}</div>
@@ -257,12 +267,17 @@ function todayView() {
       <div class="progress lg" role="progressbar" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${d}" aria-label="Sets done"><span style="width:${n ? (d / n) * 100 : 0}%"></span></div>
       <div class="small muted">${d} of ${n} sets done</div>
       <a class="btn ${s.done ? '' : 'primary'} block lg" href="#/day/${t}">${s.done ? '' : small(ICON.play, 16)} ${label}</a></section>`;
+  } else if (own) {
+    const f = own.f;
+    main = `<section class="hero-card"><div class="hc-top"><span class="eyebrow">Today's session</span></div><h2>${flowEmoji(f)} ${esc(f.name)}</h2>
+      <div class="stat-row"><span>${small(ICON.clock, 15)} ${flowMin(f)} min</span><span>${small(ICON.leaf, 15)} ${f.moves.length} moves</span><span>${small(ICON.flame, 15)} ≈ ${fmtKcal(flowKcal(f))}</span></div>
+      <a class="btn primary block lg" href="#/flow/${f.id}">${small(ICON.play, 16)} Start the session</a><a class="btn block ghost" href="#/day/${t}">Change or move it</a></section>`;
   } else {
-    const rest = !T.days.includes(wd);
+    const rest = !T.days.includes(wd), fin = flowsOn(t).filter(x => x.done && ownSession(x.f)).map(x => x.f), did = [...fin.map(f => `${flowShort(f)} (${flowMin(f)} min)`), ...acts.map(activityName)];
     main = `<section class="hero-card empty-card">
-      <span class="eyebrow">${rest ? 'Rest day' : 'Nothing planned yet'}</span>
-      <h2>${acts.length ? 'Active day' : rest ? 'Recover today' : 'Ready when you are'}</h2>
-      <p class="muted small">${acts.length ? `${acts.map(a => esc(activityName(a))).join(', ')} logged.` : rest ? 'Muscles grow while they recover. A walk or <a class="in-link" href="#/moves/flex">some stretching</a> is a good idea.' : "Today is one of your training days. Plan the week or pick a workout for today."}</p>
+      <span class="eyebrow">${fin.length ? 'Done today' : rest ? 'Rest day' : 'Nothing planned yet'}</span>
+      <h2>${did.length ? 'Active day' : rest ? 'Recover today' : 'Ready when you are'}</h2>
+      <p class="muted small">${did.length ? `${esc(did.join(', '))} ${fin.length ? 'done. Well done!' : 'logged.'}` : rest ? 'Muscles grow while they recover. A walk or <a class="in-link" href="#/moves/flex">some stretching</a> is a good idea.' : "Today is one of your training days. Plan the week or pick a workout for today."}</p>
       <div class="btn-row two-btns">${rest ? `<a class="btn" href="#/day/${t}">${small(ICON.plus)} Workout anyway</a>` : `<button class="btn primary" data-act="load-plan" data-date="${t}">${small(ICON.clipboard)} Pick a workout</button>`}
         <a class="btn ${rest ? 'primary' : ''}" href="#/week/${start}">${small(ICON.spark)} Plan my week</a></div></section>`;
   }
@@ -272,16 +287,16 @@ function todayView() {
   // the week at a glance
   const r = evaluateWeek(days, { T, maxLevel: userLevel(), dayLabel: DAY_SHORT, today: t });
   const kc = weekKcal(start);
-  const nDone = days.filter(d => d.done || (d.date < t && d.items.length) || (d.date <= t && d.act.any)).length;
+  const nDone = days.filter(d => d.done || (d.date < t && d.items.length) || (d.date <= t && d.act.any && !d.act.open)).length;
   const nPlan = days.filter(d => getSession(d.date)?.items.length || d.act.any).length;
   const dot = d => {
     const x = getSession(d.date), has = x?.items.length, isT = d.date === t;
-    const st = d.done ? 'done' : d.missed ? 'missed' : has ? 'planned' : d.act.any ? (d.date <= t ? 'done' : 'planned') : 'rest';
+    const st = d.done ? 'done' : d.missed ? 'missed' : has ? 'planned' : d.act.any ? (d.date <= t && !d.act.open ? 'done' : 'planned') : 'rest';
     const lbl = `${DAY_SHORT(d.date)}: ${st === 'missed' ? 'not done' : st}`;
     return `<a class="wk-dot ${st} ${isT ? 'today' : ''}" href="#/day/${d.date}" aria-label="${esc(lbl)}"><small>${DAY_SHORT(d.date).slice(0, 2)}</small><span>${st === 'done' ? small(ICON.check, 14) : parseISO(d.date).getDate()}</span></a>`;
   };
   const weekHTML = `<section class="sec">
-      <div class="sec-h"><h2>This week</h2><button class="link-btn" data-act="week-check">Week check ${small(ICON.next, 14)}</button></div>
+      <div class="sec-h"><h2>This week</h2><span class="lnk2"><a class="link-btn" href="#/arrange/${start}">Move days</a><button class="link-btn" data-act="week-check">Week check ${small(ICON.next, 14)}</button></span></div>
       <div class="wk-dots">${days.map(dot).join('')}</div>
       <div class="mini-stats">
         <div><b>${nDone}<small>/${Math.max(nPlan, T.days.length)}</small></b><span>active days</span></div>
@@ -295,14 +310,14 @@ function todayView() {
       <a class="goal-chip" href="#/me">${small(ICON.target, 14)} ${esc(goal)}</a></div>
     ${main}
     ${nextHTML}
-    ${X.todayHTML()}
+    ${W.todayHTML(own?.id)}
     ${weekHTML}
     <div class="qa-grid">
       ${tile(`#/week/${start}`, ICON.spark, 'Plan my week', 'Workouts for your goal')}
       ${tile('', ICON.pulse, 'Log an activity', 'Class, ride, hike…', 'act-add')}
       ${tile('#/gen', ICON.clipboard, 'Create a plan', 'Pick muscles and time')}
       ${tile('#/ex', ICON.dumbbell, 'Exercises', 'Form guides & muscles')}
-      ${tile('#/moves/mobility', ICON.leaf, 'Mobility & flexibility', 'Guided routines, splits, bridge…')}
+      ${tile('#/moves/studio', ICON.leaf, 'Yoga & Pilates', 'Sessions, splits, bridge, crow…')}
       ${tile('#/challenges', ICON.target, 'Challenges', 'Plank, push-ups, pull-up, splits…')}
     </div>`;
 }
@@ -310,7 +325,7 @@ function todayView() {
 // ---------- library ----------
 // Muscle and equipment filters work together: muscle chips choose the sections, equipment chips
 // (several can be on) narrow every section to exercises that use that equipment.
-const LS = { group: 'all', sub: 'all', equip: [], q: '' };
+const LS = { group: 'all', sub: 'all', equip: [], q: '', like: 0 };
 const chip = (act, v, label, on) => `<button class="chip ${on ? 'on' : ''}" data-act="${act}" data-v="${v}">${esc(label)}</button>`;
 // The same with a picture (img/pick, made by tools/choices.html): muscle groups g-, muscles m-, equipment e-
 const pickPic = file => `<span class="ppic"><img src="img/pick/${file}.webp" alt="" width="72" height="72" decoding="async"></span>`;
@@ -333,7 +348,9 @@ function libraryView() {
 }
 function renderChips() {
   const g = GROUPS.find(x => x.id === LS.group);
-  let h = `<div class="filter-label">Muscle</div>
+  const nLike = v => EXERCISES.filter(e => likeOf(e.id) === v).length;
+  let h = `<div class="chips like-chips">${[[0, 'All exercises'], [1, `${small(ICON.heart, 14)} Favourites ${nLike(1) || ''}`], [-1, `${small(ICON.ban, 14)} Not for me ${nLike(-1) || ''}`]].map(([v, l]) => `<button class="chip ${LS.like === v ? 'on' : ''}" aria-pressed="${LS.like === v}" data-act="lib-like" data-v="${v}">${l}</button>`).join('')}</div>
+    <div class="filter-label">Muscle</div>
     <div class="chips prow" data-row="group">${tile('lib-group', 'all', 'All', LS.group === 'all', 'g-all')}${GROUPS.map(x => tile('lib-group', x.id, x.name, LS.group === x.id, 'g-' + x.id)).join('')}</div>`;
   if (g) h += `<div class="filter-label">Part of ${g.name.toLowerCase()}</div><div class="chips prow sub" data-row="sub-${g.id}">${tile('lib-sub', 'all', 'All of it', LS.sub === 'all', 'g-' + g.id)}${g.muscles.map(m => tile('lib-sub', m, MUSCLES[m].name, LS.sub === m, 'm-' + m)).join('')}</div>`;
   h += `<div class="filter-label">Equipment${LS.equip.length > 1 ? ' <span>· any of these</span>' : ''}</div>
@@ -364,11 +381,11 @@ function card(ex, fid = '') {
   const tag = fid ? `<div class="card-tag">${esc(focusTag(ex, fid))}</div>`
     : ex.focus ? `<div class="card-tag dim">${focusList(ex).length} ${{ Setup: 'setups', Variation: 'variations', Grip: 'grips', Focus: 'focus options' }[focusWord(ex)]}</div>` : '';
   return `<a class="card" href="${exHref(ex.id, fid)}"><div class="fig-box">${thumb(d)}</div><div class="card-body">
-    <div class="card-title">${ex.name}</div>${tag}<div class="card-sub">${musclesOf(d.pri)}</div>
+    <div class="card-title">${W.mark(ex.id)}${ex.name}</div>${tag}<div class="card-sub">${musclesOf(d.pri)}</div>
     <div class="card-eq">${ex.eq.map(e => EQUIP[e]).join(' · ')} · <span class="${tooHard(ex.id) ? 'hard' : ''}">${HARD_NAME[ex.level]}</span></div></div></a>`;
 }
 function renderList() {
-  const pool = EXERCISES.filter(e => matchQ(e, LS.q) && (!LS.equip.length || e.eq.some(q => LS.equip.includes(q))));
+  const pool = EXERCISES.filter(e => matchQ(e, LS.q) && (!LS.like || likeOf(e.id) === LS.like) && (!LS.equip.length || e.eq.some(q => LS.equip.includes(q))));
   const forMuscles = ms => pool.map(e => [e, bestFocus(e, ms)]).filter(([, f]) => f !== null);
   const g = GROUPS.find(x => x.id === LS.group);
   let secs;
@@ -384,7 +401,8 @@ function renderList() {
   const also = X.findMoves(LS.q);
   $('#list').innerHTML = (secs.length || !also ? '' : also) + (secs.length
     ? secs.map(s => `<div class="group-title"><h2>${s.t}</h2><span>${s.items.length}</span></div><div class="grid">${s.items.map(([e, f]) => card(e, f)).join('')}</div>`).join('') + also
-    : also ? '' : `<div class="empty">No exercises for ${what || 'this filter'}.<br><button class="btn sm" style="margin-top:10px" data-act="lib-clear">Clear filters</button></div>`);
+    : also ? '' : LS.like && !EXERCISES.some(e => likeOf(e.id) === LS.like) ? `<div class="empty">${LS.like > 0 ? 'No favourites yet. Open an exercise and tap Favourite: it is suggested first in your plans.' : 'Nothing here. Open an exercise you don\'t like and tap Not for me: it is never suggested again.'}<br><button class="btn sm" style="margin-top:10px" data-act="lib-clear">Show all exercises</button></div>`
+    : `<div class="empty">No exercises for ${what || 'this filter'}.<br><button class="btn sm" style="margin-top:10px" data-act="lib-clear">Clear filters</button></div>`);
 }
 
 // ---------- exercise detail ----------
@@ -597,6 +615,7 @@ function exerciseView(id, fid = '') {
     <div class="ex-head"><h1>${ex.name}</h1>
       <div>${fid ? `<span class="tag lvl">${esc(focusTag(ex, fid))}</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button><span class="tag">${HARD_NAME[ex.level]} to learn</span><span class="tag">${ex.reps}</span></div></div>
     ${L ? `<div class="from-bar">${small(ICON.clipboard, 18)}<span><b>In ${esc(L.name)}</b>${Array.isArray(L.it.sets) ? L.it.sets.length : L.it.sets} × ${esc(L.it.reps)}${ex.focus ? `. The ${focusWord(ex).toLowerCase()} you choose here is saved there.` : ''}</span></div>` : ''}
+    ${W.likeHTML(id)}
     ${howHTML(ex)}
     ${levelNotice(ex, fid)}
     ${(f => (f ? `<div class="fit-note ${f.good ? 'ok' : ''}">${small(f.good ? ICON.okc : ICON.info, 18)}<span>${f.text}</span></div>` : ''))(coreFitText(goalsOf(db.profile), ex.id))}
@@ -634,12 +653,13 @@ function calendarView() {
     const d = iso(new Date(y, mo - 1, 1 - lead + i));
     const s = getSession(d);
     const has = s && s.items.length;
-    const acts = activitiesOn(d);
+    const acts = [...activitiesOn(d).map(a => kindOf(a).emoji), ...flowsOn(d).filter(x => ownSession(x.f) && (x.done || d >= t)).map(x => flowEmoji(x.f)), ...challengesOn(d).map(x => x.c.emoji)];
     const cls = ['d', d.slice(0, 7) !== m && 'out', d === t && 'today', has && 'has', has && (s.done ? 'done' : 'plan')].filter(Boolean).join(' ');
-    grid += `<a class="${cls}" href="#/day/${d}"><span class="n">${Number(d.slice(8))}</span>${acts.length ? `<span class="ac">${acts.slice(0, 3).map(a => kindOf(a).emoji).join('')}</span>` : ''}${has ? `<span class="w">${esc(s.name)}</span>` : ''}</a>`;
+    grid += `<a class="${cls}" href="#/day/${d}"><span class="n">${Number(d.slice(8))}</span>${has ? `<span class="w">${esc(s.name)}</span>` : ''}${acts.length ? `<span class="ac">${acts.slice(0, 3).join('')}</span>` : ''}</a>`;
   }
   // workouts and activities together, one row per day for each
   const all = [...Object.entries(db.sessions).filter(([, s]) => s.items.length),
+    ...Object.keys(db.agenda).flatMap(d => flowsOn(d).filter(x => x.planned && ownSession(x.f) && (x.done || d >= t)).map(x => [d, { flow: x }])),
     ...Object.entries(db.activities || {}).flatMap(([d, list]) => list.map(a => [d, { act: a }]))].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   const up = all.filter(([d]) => d >= t).slice(0, 6);
   const past = all.filter(([d]) => d < t).slice(-6).reverse();
@@ -648,6 +668,9 @@ function calendarView() {
     if (s.act) return `<a class="up" href="#/day/${d}"><div class="date"><b>${pd.getDate()}</b><span>${pd.toLocaleDateString(undefined, { month: 'short' })}</span></div>
       <div class="t"><div>${kindOf(s.act).emoji} ${esc(activityName(s.act))}</div><div class="small muted">${s.act.min} min · ≈ ${fmtKcal(activityKcal(s.act))}</div></div>
       <span class="badge ${d <= t ? 'ok' : ''}">${d <= t ? 'Done' : 'Planned'}</span></a>`;
+    if (s.flow) return `<a class="up" href="#/day/${d}"><div class="date"><b>${pd.getDate()}</b><span>${pd.toLocaleDateString(undefined, { month: 'short' })}</span></div>
+      <div class="t"><div>${flowEmoji(s.flow.f)} ${esc(s.flow.f.name)}</div><div class="small muted">${flowMin(s.flow.f)} min · ≈ ${fmtKcal(flowKcal(s.flow.f))}</div></div>
+      <span class="badge ${s.flow.done ? 'ok' : ''}">${s.flow.done ? 'Done' : d === t ? 'Today' : 'Planned'}</span></a>`;
     const nsets = s.items.reduce((n, it) => n + it.sets.filter(x => x.done).length, 0);
     return `<a class="up" href="#/day/${d}"><div class="date"><b>${pd.getDate()}</b><span>${pd.toLocaleDateString(undefined, { month: 'short' })}</span></div>
       <div class="t"><div>${esc(s.name)}</div><div class="small muted">${s.items.length} exercises${nsets ? ` · ${nsets} sets done` : ''}</div></div>
@@ -660,6 +683,7 @@ function calendarView() {
     <div class="cal">${grid}</div>
     <div class="btn-row" style="display:grid;grid-template-columns:1fr 1fr;margin-top:10px"><button class="btn check-btn" style="margin:0" data-act="week-check">${small(ICON.spark)} Check this week</button>
       <a class="btn" href="#/week/${weekStart(m === today().slice(0, 7) ? today() : m + '-01')}">Plan my week</a></div>
+    <a class="btn block" style="margin-top:8px" href="#/arrange/${weekStart(m === today().slice(0, 7) ? today() : m + '-01')}">${small(ICON.swap)} Move workouts and sessions to other days</a>
     <button class="btn block" style="margin-top:8px" data-act="act-add" data-date="${t}">${small(ICON.plus)} Log a class, ride, hike or other activity</button>
     <p class="note" style="margin-top:8px">Tap a day to plan or log a workout. <span style="color:var(--accent)">○</span> planned · <span style="color:var(--ok)">●</span> done</p>
     <div class="group-title"><h2>Coming up</h2></div>
@@ -676,6 +700,7 @@ function itemDefaults(date, it) {
   const last = lastPerf(it.ex, date, fo);
   const sg = suggest(ex, { before: date, focus: it.focus, reps: it.reps });
   const [lo] = parseReps(it.reps);
+  if (it.ch) return { ex, last, sg: {}, bw: !!(ex.rec.bw || ex.rec.band), tip: null, w: 0, r: lo };          // the challenge sets the target
   if (ex.rec.cardio) return { ex, last, sg: {}, bw: false, cardio: true, w: last?.sets[0]?.w ?? null, r: last?.sets[0]?.r ?? lo ?? null };
   const bw = ex.rec.bw || ex.rec.band;
   // Pre-fill with the weight used last time (an increase has its own button). After a break, or with other target
@@ -711,7 +736,7 @@ function itemHTML(date, it, idx) {
       <input data-f="r" class="${s.r == null ? 'dflt' : ''}" type="number" inputmode="numeric" min="0" value="${curR[i] ?? ''}" aria-label="${rLbl} set ${i + 1}">
       <button class="chk" data-act="set-done" aria-label="Mark set ${i + 1} done">${ICON.check}</button></div>`;
   }).join('');
-  const sugLine = n && nDone === n ? '' : cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}. Go a little longer or a little further.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
+  const sugLine = n && nDone === n ? '' : it.ch ? `<span class="ch-badge">${CHALLENGE[it.ch]?.emoji || ''} ${esc(CHALLENGE[it.ch]?.name || 'Challenge')}</span> Tick it once, it counts in both.` : cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}. Go a little longer or a little further.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
     : bw ? (tip ? `<span class="${tip.up ? 'up-sug' : tip.back ? 'back-sug' : ''}">${tip.text}</span>` : ex.rec.band ? `Suggested: ${bandRec(ex)}` : 'Bodyweight. Log any added weight.')
     : sg.back || sg.moved ? `<span class="back-sug">${sg.kg === sg.last ? 'Same weight' : sg.kg < sg.last ? `Lighter today: <b>${fmtW(sg.kg)}</b>` : `Heavier today: <b>${fmtW(sg.kg)}</b>`}. ${cap1(sg.why)}.</span>`
     : sg.up ? `<span class="up-sug">↑ Ready to increase to <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
@@ -723,11 +748,11 @@ function itemHTML(date, it, idx) {
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
   return `<div class="item ${n && nDone === n ? 'complete' : ''}" data-idx="${idx}">
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
-      <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${levelBadge(ex.id)}${focusSel}
+      <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${W.mark(ex.id)}${it.ch ? '' : levelBadge(ex.id)}${focusSel}
         <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${rest ? ` · <button class="rest-in" data-act="rest-info">rest ${restText(rest)}</button>` : ''} · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
         ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
         <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Your level: ${myLevel(ex)}, change">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button>`}
-        ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">${small(ICON.sliders, 13)} Machine setup</button>` : ''}</div></div></div>
+        ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">${small(ICON.sliders, 13)} Machine setup</button>` : ''}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div></div>
     ${barBox(ex, curW[Math.max(0, at)], 'sm')}
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     ${!cardio && n && nDone === n ? `<div class="feel"><span>How many more ${timed ? 'could you do' : 'reps could you do'}?</span><div class="seg">${[['hard', timed ? 'None' : '0–1'], ['ok', timed ? 'A little' : '2–3'], ['easy', timed ? 'A lot' : '4 or more']].map(([v, l]) => `<button data-act="feel" data-v="${v}" class="${it.feel === v ? 'on' : ''}" aria-pressed="${it.feel === v}">${l}</button>`).join('')}</div></div>` : ''}
@@ -752,6 +777,8 @@ function backHTML(date, s) {
       : 'You keep your strength for about 3 weeks, so the weights stay the same. Nothing goes up today; stop with 2–3 reps left.'}</p>
     <div class="back-btns">${less ? '<button class="btn sm" data-act="fewer-sets">Max. 2 sets per exercise</button>' : ''}<button class="link-btn" data-act="load-info">Why?</button></div></div></div>`;
 }
+// Minutes of the practice or long stretches after the workout, in place of its own stretching
+const afterMin = date => W.afterRows(date).reduce((n, x) => n + flowMin(x.f), 0);
 let curDate = null;
 const OPEN_SETS = new Set(); // exercises whose individual sets are expanded ("date|index")
 function dayView(date) {
@@ -765,7 +792,7 @@ function dayView(date) {
     <div class="t"><b>${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'long' })}</b>${rel ? `<span class="small muted">${rel}</span>` : ''}</div>
     <a class="icon-btn" href="#/day/${addDays(date, 1)}" aria-label="Next day">${ICON.next}</a></div>`;
   if (!has) {
-    view.innerHTML = `${nav}<div class="empty">${ICON.cal}<p>${activitiesOn(date).length ? 'No workout from a plan on this day.' : 'No workout on this day yet.'}</p></div>${X.dayHTML(date)}${activitiesHTML(date)}
+    view.innerHTML = `${nav}<div class="empty">${ICON.cal}<p>${activitiesOn(date).length ? 'No workout from a plan on this day.' : 'No workout on this day yet.'}</p></div>${W.extrasHTML(date)}${activitiesHTML(date)}
       <button class="opt" data-act="load-plan"><span class="ic">${ICON.clipboard}</span><div><b>Load a plan</b><span>For example Glutes & Quads Day, Push Day, or one of yours</span></div></button>
       <button class="opt" data-act="gen-for-day"><span class="ic">${ICON.spark}</span><div><b>Create a plan for me</b><span>Pick muscle groups, 4 to 20 exercises and optional cardio</span></div></button>
       <button class="opt" data-act="pick-ex"><span class="ic">${ICON.dumbbell}</span><div><b>Build a custom workout</b><span>Pick exercises from the library</span></div></button>`;
@@ -778,19 +805,20 @@ function dayView(date) {
     <div id="day-sum">${daySummary(date)}</div>
     ${backHTML(date, s)}
     ${db.profile.tipDay ? '' : `<div class="tip-card"><span class="ic">${ICON.bulb}</span><p>Weights and reps are filled in with the suggestion or last time's numbers. Change them if needed and tap ${small(ICON.check, 13)} when a set is done. Tap + to edit set by set.</p><button class="icon-btn" data-act="tip-ok" aria-label="Got it, hide this tip">${ICON.x}</button></div>`}
-    ${routineHTML(date, s, 'warmup')}
+    ${W.testsHTML(date)}${routineHTML(date, s, 'warmup')}
     <div id="items" data-sort="day">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
     <button class="btn block add-ex" data-act="pick-ex">${small(ICON.plus)} Add exercises</button>
-    ${routineHTML(date, s, 'stretch')}
+    ${W.afterHTML(date) || routineHTML(date, s, 'stretch')}
     <button class="btn block check-btn" data-act="day-check">${small(ICON.shield)} Check this workout</button>
     ${!s.done ? `<button class="btn ${allDone ? 'primary' : ''} block lg" style="margin-top:10px" data-act="toggle-done">${small(ICON.check)} Finish workout</button>` : ''}
-    ${X.dayHTML(date)}${activitiesHTML(date)}`;
+    ${!s.done && !setsDone(s) ? `<button class="btn block" style="margin-top:8px" data-act="move-day" data-date="${date}">${small(ICON.cal)} Move to another day</button>` : ''}
+    ${W.extrasHTML(date)}${activitiesHTML(date)}`;
 }
 // Time, energy and sets for the day at a glance; "Details" explains both estimates.
 function daySummary(date) {
   const s = getSession(date);
   if (!s?.items.length) return '';
-  const t = workoutTime(s.items), n = setsOf(s), d = setsDone(s);
+  const t = workoutTime(s.items, true, afterMin(date)), n = setsOf(s), d = setsDone(s);
   const done = doneKcal(s), all = planKcal(s.items);
   return `<div class="day-sum">
       <div class="ds"><span>${small(ICON.clock, 15)} Time</span><b>${fmtRange(t.lo, t.hi).split(' – ').map(x => `<span class="nw">${x}</span>`).join(' <span class="nw">–</span> ')}</b></div>
@@ -823,7 +851,7 @@ function activitiesHTML(date) {
   return `<section class="sec acts"><h2>Other activities</h2>
     ${list.map(a => `<button class="act-row" data-act="act-edit" data-id="${esc(a.id)}"><span class="act-e">${kindOf(a).emoji}</span>
       <span class="t"><b>${esc(activityName(a))}</b><span>${a.min} min · ${INTENSITY[a.level] || INTENSITY[1]} · ${effectText(a)}</span></span><span class="act-k">≈ ${fmtKcal(activityKcal(a))}</span></button>`).join('')
-      || '<p class="note" style="margin-top:-4px">A class, a bike ride, a hike, pilates… anything that is not in your workout plan. It counts in the week check.</p>'}
+      || '<p class="note" style="margin-top:-4px">A class, a bike ride, a hike… anything that is not planned above. It counts in the week check.</p>'}
     ${list.length && k.workout ? `<p class="small" style="margin:8px 0">Whole day: <b>≈ ${fmtKcal(k.done + k.planned)}</b></p>` : ''}
     <button class="btn block" data-act="act-add" data-date="${date}">${small(ICON.plus)} Add activity</button></section>`;
 }
@@ -888,6 +916,7 @@ function activitySheet(date, old) {
       }
       for (const day of [date, d]) if (!activitiesOn(day).length) delete db.activities[day];
       save(); close(); WK.key = '';
+      for (const day of new Set([date, d])) syncCh(day);          // cardio counts for a challenge that asks for it
       keepScroll(route);
       toast(del ? 'Activity deleted' : `${esc(activityName(A))} saved · ≈ ${fmtKcal(activityKcal(A))}`, ok && !location.hash.startsWith('#/day/' + d) ? ['Open the day', '#/day/' + d] : null);
     });
@@ -938,11 +967,20 @@ function markSetDone(date, it, i, row) {
   if (set.r == null && rIn.value !== '') set.r = Math.round(Number(rIn.value));
   set.done = true;
 }
+// The sets of today's workout also count in the challenges that are part of it, and cardio for the ones that ask for it
+function syncCh(date = curDate) {
+  const s = getSession(date), ticked = s?.items.some(it => it.sets.some(x => x.done));
+  const cardio = (s?.items || []).filter(it => isCardio(it.ex)).reduce((n, it) => n + it.sets.filter(x => x.done || (s.done && !ticked)).reduce((m, x) => m + (Number(x.r) || parseInt(it.reps) || 0), 0), 0) + activitiesOn(date).reduce((n, a) => n + activityEffect(a).cardio, 0);
+  for (const { c, i } of syncWorkout(date, cardio)) {
+    if (db.challenges[c.id].done) setTimeout(() => party('🏅', 'Challenge complete!', esc(c.name)), 400);
+    else toast(`${c.emoji} Day ${i + 1} of ${esc(c.name)} done too`, ['Open', `#/challenge/${c.id}`]);
+  }
+}
 function checkComplete() {
   const s = getSession(curDate);
   if (s.items.every(it => it.sets.every(x => x.done)) && !s.done) {
     s.done = true; save();
-    dayView(curDate);
+    syncCh(); dayView(curDate);
     celebrate(s);
   }
 }
@@ -969,6 +1007,7 @@ function tickSet(date, i, j) {
   if (row) markSetDone(date, it, j, row);
   else { const d = itemDefaults(date, it), x = it.sets[j]; x.w ??= d.w; x.r ??= d.r; x.done = true; }
   save();
+  syncCh(date);
   if (here) refreshItem(i);
   startRest(date, i, it);
   if (s.items.every(x => x.sets.every(y => y.done))) { if (here) checkComplete(); else { s.done = true; save(); curDate = date; location.hash = `#/day/${date}`; celebrate(s); } }
@@ -1102,12 +1141,14 @@ function routineView(date, kind) {
   if (!R || !R.moves.length) { view.innerHTML = `<div class="empty"><p>No workout on this day, so there is no ${title.toLowerCase()} to show.</p><a class="btn" href="#/day/${date}">Back to the day</a></div>`; return; }
   const { moves, ramp, done } = R;
   const nDone = moves.filter(m => done[m.id]).length;
-  const mins = totalMin(moves) + ramp.length * 2;
+  const mins = flow ? flowMin(flow) : totalMin(moves) + ramp.length * 2;
   view.innerHTML = `
+    ${flow && isSession(flow) ? `<div class="ses-bar"><div class="seg">${(flow.pose ? [10, ...LENGTHS] : LENGTHS).map(m => `<button data-act="ses-go" data-v="${sessionId(flow.group, m, flow.level)}" class="${m === flow.min ? 'on' : ''}">${m}${m === flow.min ? ' min' : ''}</button>`).join('')}</div><div class="seg">${['Easy', 'Medium', 'Hard'].map((l, i) => `<button data-act="ses-go" data-v="${sessionId(flow.group, flow.min, i + 1)}" class="${flow.level === i + 1 ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="rt-page-head ${flow ? 'stretch' : kind}">
       <div><b>${esc(title)} · about ${mins} min</b><span>${moves.length} move${moves.length === 1 ? '' : 's'}${ramp.length ? ` + ramp-up sets` : ''} · ${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
       <div class="rt-progress"><span style="width:${(nDone / moves.length) * 100}%"></span></div>
       <button class="btn primary block" data-act="follow-start">${ICON.play} ${nDone && nDone < moves.length ? 'Continue' : 'Start'} follow-along</button>
+      ${flow && !flow.one ? `<button class="btn block" style="margin-top:8px" data-act="flow-plan" data-id="${flow.id}">${small(ICON.cal)} Plan it on a day</button>` : ''}
       <p class="note" style="margin:8px 0 0">${flow ? KINDS[flow.kind]?.note || '' : low ? 'Move smoothly and gradually increase the range.' : 'Stretch to mild tension, not pain, and breathe slowly.'} Each move has a timer; the screen stays on while you follow along.</p>
     </div>
     ${moves.map((m, i) => `<article class="rt-card ${done[m.id] ? 'done' : ''}" id="rt-${m.id}" data-id="${m.id}">
@@ -1127,7 +1168,7 @@ function routineView(date, kind) {
         <p class="small muted" style="margin:0 0 8px">Lighter sets of your first heavy exercise so the muscles and joints are ready.</p>
         <div class="rt-actions"><span></span><button class="chk ${done['ramp:' + r.ex.id] ? 'on' : ''}" data-act="rt-done" data-id="ramp:${r.ex.id}" aria-label="Mark ramp-up sets done">${ICON.check}</button></div>
       </div></article>`).join('')}
-    <a class="btn block" style="margin-top:6px" href="${flow ? `#/moves/${KINDS[flow.kind] ? flow.kind : 'mobility'}` : `#/day/${date}`}">${flow ? 'More routines' : kind === 'warmup' ? 'Go to the workout' : 'Back to the workout'}</a>
+    <a class="btn block" style="margin-top:6px" href="${flow ? `#/moves/${isSession(flow) ? 'studio' : KINDS[flow.kind] ? flow.kind : 'mobility'}` : `#/day/${date}`}">${flow ? 'More routines' : kind === 'warmup' ? 'Go to the workout' : 'Back to the workout'}</a>
     <div class="follow-bar" id="follow-bar" hidden></div>`;
   routineAnims.splice(0).forEach(a => a.stop());
   view.querySelectorAll('[data-anim]').forEach(el => routineAnims.push(heroAnim(el, MOVE[el.dataset.anim])));
@@ -1319,8 +1360,10 @@ function dayCheckCtx() {
     readOnly: s.done ? 'finished' : curDate < today() ? 'in the past' : '',
     get: () => s.items.map((it, i) => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps, _src: i })),
     set(items) {
-      const orig = s.items;
+      const orig = s.items, had = [...(s.chs || [])];
       s.items = items.map(x => (x._src != null && orig[x._src]?.ex === x.ex ? orig[x._src] : newItem(x.ex, x.sets, x.reps, x.focus)));
+      // a challenge exercise was replaced: that challenge day goes on its own
+      for (const id of had) if (s.items.filter(it => it.ch === id).length < orig.filter(it => it.ch === id).length) unlink(curDate, id);
       save(); keepScroll(() => dayView(curDate));
     },
   };
@@ -1400,27 +1443,71 @@ function criteriaHTML(T) {
 // The suggested week can be reviewed and changed before it goes into the calendar: swap, remove, add or
 // reorder exercises, change sets and reps, drop a day, and check each workout. Changes stay until the
 // inputs change (week, days, equipment, profile) or the user shuffles.
-const WK = { seed: 1, equip: null, restCardio: true, weeks: 1, plan: null, key: '', days: null, edited: false };
+// Next to the workouts it has the challenge days and the yoga, Pilates and practice of each day (WK.mix).
+const WK = { seed: 1, equip: null, restCardio: true, weeks: 1, plan: null, key: '', days: null, edited: false, mix: {}, on: {}, todo: {}, skipCh: new Set() };
 const DAY_LONG = d => fmtDate(d, { weekday: 'long', day: 'numeric', month: 'short' });
 const wkStart = () => location.hash.split('/')[2];
 const wkRedraw = () => keepScroll(() => weekPlanView(wkStart()));
 const wkTargets = () => { const T = targetsFor(db.profile); return WK.days ? { ...T, days: [...WK.days] } : T; };
+const wkChallenges = () => activeChallenges(db.challenges).filter(c => !WK.skipCh.has(c.id));
 function weekPlans(start) {
-  const T = wkTargets();
+  const T = wkTargets(), dates = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(start, n));
   const equip = !WK.equip || WK.equip.length === ALL_EQ.length ? null : WK.equip;
-  const key = JSON.stringify([start, WK.seed, equip, WK.restCardio, db.profile, T.days, today(), [0, 1, 2, 3, 4, 5, 6].map(n => countedItems(addDays(start, n)))]);
+  const key = JSON.stringify([start, WK.seed, equip, WK.restCardio, db.profile, T.days, today(), dates.map(d => [countedItems(d), agendaOf(d), activitiesOn(d)]), db.likes, db.challenges, [...WK.skipCh]]);
   if (WK.key !== key) {
-    const base = { T, equip, seed: WK.seed, maxLevel: userLevel(), addDays, restCardio: WK.restCardio };
+    const base = { T, equip, seed: WK.seed, maxLevel: userLevel(), addDays, restCardio: WK.restCardio, pref: prefFor(start, db.profile.vary !== false) };
     const items = d => { const x = countedItems(d); return x.length ? x : null; };
-    WK.plan = buildWeek({ ...base, start, today: today(), existing: items, extra: dayEffect });
+    const r = mixWeek({ T, start, today: today(), addDays, build: o => buildWeek({ ...base, start, today: today(), existing: items, ...o }), challenges: wkChallenges().map(c => ({ c, st: db.challenges[c.id] })), existing: items, extra: d => dayEffect(d, { flows: [], ch: [] }), agenda: agendaOf });
+    WK.plan = r.plan; WK.mix = r.mix; WK.on = r.on;
+    // the days of each challenge that fall in this week, in order
+    WK.todo = {};
+    for (const d of dates) for (const x of WK.mix[d].ch) (WK.todo[x.id] ||= []).push(x.i);
     // the same week with nothing planned yet: used for the weeks after this one
-    WK.template = () => buildWeek({ ...base, start, today: start, existing: () => null });
+    WK.template = () => mixWeek({ T, start, today: start, addDays, build: o => buildWeek({ ...base, start, today: start, existing: () => null, ...o }), existing: () => null, extra: () => null, agenda: () => [] });
     WK.key = key;
     WK.edited = false;
   }
   return { T, plan: WK.plan, template: WK.template };
 }
 const wkDay = date => WK.plan?.find(d => d.date === date && d.items);
+const wkDates = () => Object.keys(WK.mix).sort();
+// After a change in the suggestion: the days of a challenge stay in order, and its exercises follow
+function wkFixCh() {
+  const L = {};
+  for (const d of wkDates()) for (const x of WK.mix[d].ch) (L[x.id] ||= []).push([d, x]);
+  for (const [id, list] of Object.entries(L)) {
+    const P = planOf(CHALLENGE[id], db.challenges[id]), todo = [...WK.todo[id]].sort((p, q) => p - q);
+    list.forEach(([d, x], n) => {
+      const w = wkDay(d), old = x.i;
+      x.i = todo[n]; x.k = P[x.i].k;
+      if (!w && getSession(d)?.items?.some(it => it.ch === id)) { x.in = x.k === 'do'; return; }               // already in the workout of that day
+      if (!x.in) return;
+      const own = w ? w.items.filter(it => it.ch === id) : [], want = x.k === 'do' ? P[x.i].tasks.filter(t => t.ex).map(t => taskItem(t, id)) : [];
+      if (!own.length || !want.length) { x.in = false; if (w) w.items = w.items.filter(it => it.ch !== id); return; }
+      if (old === x.i) return;
+      const at = w.items.indexOf(own[0]), rest = w.items.filter(it => it.ch !== id);
+      rest.splice(at, 0, ...want.filter(y => !rest.some(it => it.ex === y.ex)));
+      w.items = rest;
+    });
+  }
+}
+// What can't change in the suggestion: the past, and days that already have a workout
+const wkFree = d => d >= today() && !getSession(d)?.items?.length;
+const wkDayText = d => [wkDay(d)?.name || (getSession(d)?.items?.length && getSession(d).name), ...WK.mix[d].flows.map(id => FLOW[id]).filter(f => !isAfter(f)).map(flowShort), ...agendaOf(d).map(id => FLOW[id]).filter(ownSession).map(flowShort), ...WK.mix[d].ch.filter(x => !x.in).map(x => CHALLENGE[x.id].name)].filter(Boolean).join(' + ');
+const wkMoved = text => { wkFixCh(); WK.edited = true; wkRedraw(); toast(text); };
+// A suggested workout goes to another day of the week, with what belongs to it; two workouts change places
+function wkMoveWorkout(from, to) {
+  const p = wkDay(from), q = WK.plan.find(d => d.date === to && d.items), M = WK.mix;
+  WK.plan = Object.assign(WK.plan.filter(d => d === p || d === q || d.date !== to), { like: WK.plan.like });      // a skipped day makes room
+  p.date = to; if (q) q.date = from;
+  WK.plan.sort((x, y) => (x.date < y.date ? -1 : 1));
+  const after = d => M[d].flows.filter(id => isAfter(FLOW[id])), fa = after(from), fb = q ? after(to) : [], ia = M[from].ch.filter(x => x.in), ib = M[to].ch.filter(x => x.in);
+  M[from].flows = [...M[from].flows.filter(x => !fa.includes(x)), ...fb]; M[to].flows = [...M[to].flows.filter(x => !fb.includes(x)), ...fa];
+  const put = (list, a, b) => { for (const x of list) { const there = M[b].ch.find(y => y.id === x.id); if (there && !there.in) there.in = true, x.in = false; else if (!there) { M[a].ch = M[a].ch.filter(y => y !== x); M[b].ch.push(x); } } };
+  const both = ia.filter(x => ib.some(y => y.id === x.id)).map(x => x.id);
+  put(ia.filter(x => !both.includes(x.id)), from, to); put(ib.filter(x => !both.includes(x.id)), to, from);
+  wkMoved(q ? `${esc(p.name)} and ${esc(q.name)} changed places` : `${esc(p.name)} moved to ${DAY_SHORT(to)}`);
+}
 function weekPlanView(startArg) {
   const t = today(), thisWeek = weekStart(t);
   const start = startArg && startArg >= thisWeek ? weekStart(startArg) : thisWeek;
@@ -1429,28 +1516,43 @@ function weekPlanView(startArg) {
   const p = db.profile;
   const { T, plan } = weekPlans(start);
   const byDate = Object.fromEntries(plan.map(d => [d.date, d]));
-  const fresh = plan.filter(d => d.items);
+  const fresh = plan.filter(d => d.items), M = WK.mix, news = Object.values(M).reduce((n, x) => n + x.flows.length + x.ch.length, 0);
   // the week as it will look: what is already there plus the new workouts
-  const days = weekDays(start).map(d => (byDate[d.date]?.items && !d.items.length ? { ...d, label: byDate[d.date].name, items: byDate[d.date].items.map(x => ({ ...x })) } : d));
+  const days = weekDays(start).map(d => ({ ...d, act: dayEffect(d.date, M[d.date]), ...(byDate[d.date]?.items && !d.items.length ? { label: byDate[d.date].name, items: byDate[d.date].items.map(x => ({ ...x })) } : {}) }));
   const r = evaluateWeek(days, { T, maxLevel: userLevel(), dayLabel: DAY_SHORT, today: t });
-  const dayCard = d => {
+  // sessions and challenge days of the suggestion, each with move and remove
+  const tools = (d, k, id) => `<button class="icon-btn" data-act="wk-x-move" data-d="${d}" data-k="${k}" data-id="${id}" aria-label="Move to another day">${small(ICON.cal, 18)}</button><button class="icon-btn danger" data-act="wk-x-rm" data-d="${d}" data-k="${k}" data-id="${id}" aria-label="Remove">${small(ICON.x, 18)}</button>`;
+  const extras = d => {
+    const rows = M[d].ch.map(x => { const c = CHALLENGE[x.id], D = planOf(c, db.challenges[x.id])[x.i]; return `<div class="wk-x"><a class="ch-go" href="#/challenge/${c.id}"><span class="ch-emo">${c.emoji}</span><span class="t"><b>${esc(c.name)}</b><span>Day ${x.i + 1}${x.k === 'test' ? ': test, before anything else' : x.in ? ': in this workout, tick it once' : `: ${esc(X.dayText(c, D))}`}</span></span></a>${tools(d, 'c', c.id)}</div>`; });
+    rows.push(...M[d].flows.map(id => FLOW[id]).map(f => `<div class="wk-x"><a class="ch-go" href="#/flow/${f.id}"><span class="ch-emo">${flowEmoji(f)}</span><span class="t"><b>${esc(f.name)}</b><span>${flowMin(f)} min${isAfter(f) && (wkDay(d) || cur(d)) ? ' · after the workout' : f.level ? ` · ${['', 'Easy', 'Medium', 'Hard'][f.level]}` : ''}</span></span></a>${tools(d, 'f', f.id)}</div>`));
+    rows.push(...agendaOf(d).map(id => FLOW[id]).map(f => `<div class="wk-x old"><span class="ch-emo">${flowEmoji(f)}</span><span class="t"><b>${esc(f.name)}</b><span>Already planned</span></span></div>`));
+    return rows.length ? `<div class="wk-xs">${rows.join('')}</div>` : '';
+  };
+  const cur = d => getSession(d)?.items.length;
+  const dayCard = d => dayBody(d).replace('<!--x-->', () => extras(d.date));
+  const dayBody = d => {
     const x = byDate[d.date], cur = getSession(d.date);
     const acts = activitiesOn(d.date).map(a => `<div class="small muted">${kindOf(a).emoji} ${esc(activityName(a))} · ${a.min} min · ≈ ${fmtKcal(activityKcal(a))}</div>`).join('');
     if (x?.items) {
-      const tm = workoutTime(x.items);
+      const tm = workoutTime(x.items, true, M[d.date].flows.map(id => FLOW[id]).filter(isAfter).reduce((n, f) => n + flowMin(f), 0));
       return `<div class="wk-day new" data-wkd="${d.date}"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge ${x.cardioDay ? '' : 'ok'}">${esc(x.name)}</span></div>
         <div class="small muted">${small(ICON.clock, 13)} ${fmtRange(tm.lo, tm.hi)}${x.cardioDay ? ' · light, counts as active rest' : ''} · ${x.items.length} exercise${x.items.length === 1 ? '' : 's'} · ≈ ${fmtKcal(planKcal(x.items))}</div>${acts}
-        <div data-sort="wk|${d.date}">${x.items.map((it, i) => planItemRow(it, i, 'wk')).join('') || '<div class="empty small">No exercises. Add some or skip this day.</div>'}</div>
+        <div data-sort="wk|${d.date}">${x.items.map((it, i) => planItemRow(it, i, 'wk')).join('') || '<div class="empty small">No exercises. Add some or skip this day.</div>'}</div><!--x-->
         <div class="wk-act"><button class="btn sm" data-act="wk-add">${small(ICON.plus)} Add exercise</button>
           ${x.items.length ? `<button class="btn sm" data-act="wk-check">${small(ICON.spark)} Check</button>` : ''}
+          <button class="btn sm" data-act="wk-move">${small(ICON.cal)} Move</button>
+          <button class="btn sm" data-act="wk-flow" data-d="${d.date}">${small(ICON.plus)} Session</button>
           <button class="btn sm ghost danger" data-act="wk-skip">Skip this day</button></div></div>`;
     }
-    if (x?.skipped) return `<div class="wk-day rest" data-wkd="${d.date}"><b>${DAY_LONG(d.date)}</b><span class="small muted">Skipped · <button class="link" data-act="wk-restore">Restore ${esc(x.name)}</button></span></div>`;
-    if (cur && cur.items.length) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">${cur.done ? 'Done' : d.missed ? 'Not done' : d.date < t ? 'Past' : 'Already planned'}</span></div><div class="small muted">${esc(cur.name)} · ${d.missed ? 'not counted' : 'kept as it is'}</div>${acts}</div>`;
-    if (acts) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">Activity</span></div>${acts}</div>`;
+    if (x?.skipped) return `<div class="wk-day rest" data-wkd="${d.date}"><b>${DAY_LONG(d.date)}</b><span class="small muted">Skipped · <button class="link" data-act="wk-restore">Restore ${esc(x.name)}</button></span><!--x--></div>`;
+    if (cur && cur.items.length) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">${cur.done ? 'Done' : d.missed ? 'Not done' : d.date < t ? 'Past' : 'Already planned'}</span></div><div class="small muted">${esc(cur.name)} · ${d.missed ? 'not counted' : 'kept as it is'}</div>${acts}<!--x--></div>`;
+    if (acts) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">Activity</span></div>${acts}<!--x--></div>`;
     if (x?.keep) return `<div class="wk-day kept"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">Past</span></div><div class="small muted">${esc(x.name)} day · already over</div></div>`;
-    return `<div class="wk-day rest"><b>${DAY_LONG(d.date)}</b><span class="small muted">Rest</span></div>`;
+    const own = [...M[d.date].flows, ...agendaOf(d.date)].map(id => FLOW[id]).some(ownSession), any = own || M[d.date].ch.length || agendaOf(d.date).length;
+    if (any) return `<div class="wk-day new" data-wkd="${d.date}"><div class="wk-h"><b>${DAY_LONG(d.date)}</b><span class="badge">${own ? 'No weights' : 'Rest from the gym'}</span></div><!--x--></div>`;
+    return `<div class="wk-day rest"><b>${DAY_LONG(d.date)}</b><span class="small muted">Rest${d.date >= t ? ` · <button class="link" data-act="wk-flow" data-d="${d.date}">add a session</button>` : ''}</span></div>`;
   };
+  const act = activeChallenges(db.challenges), nLike = Object.values(db.likes).filter(v => v > 0).length, nNo = Object.values(db.likes).filter(v => v < 0).length;
   const lowSets = r.findings.some(f => f.type !== 'good' && /Below your goal's volume|Not trained/.test(f.title)), lowCardio = r.findings.some(f => (f.type === 'warn' || f.type === 'info') && /min of cardio/.test(f.title)), lowTime = lowSets || lowCardio;
   const dayChip = i => {
     const date = addDays(start, i), past = date < t, on = T.days.includes(i);
@@ -1461,7 +1563,7 @@ function weekPlanView(startArg) {
     <section class="sec" style="margin-top:0"><h2>For your goal${T.goals.length > 1 ? 's' : ''}</h2>
       ${p.goal ? '' : `<p class="note" style="color:var(--warn)">No goal set yet, so this uses general fitness. <a href="#/me" style="color:var(--accent)">Set your goal</a>.</p>`}
       <div class="wk-goal"><b>${T.label}</b><span>${T.minutes} min per workout · ${['Beginner', 'Intermediate', 'Advanced'][T.level]}${areaSummary(T) ? ` · ${areaSummary(T)}` : ''}</span></div>
-      <p class="note">${T.goals.length > 1 ? "Built to reach the targets of all your goals at once:" : `${T.desc} Targets:`} ${T.sets[0]}–${T.sets[1]} sets a week per muscle group${T.grow.length ? `, ${T.groups[BODY_AREAS.find(a => a.id === T.grow[0]).groups[0]].lo}+ for the areas you want to grow (they also go first in each workout)` : ''}${T.keep.length ? `, 4–8 for the areas you maintain` : ''}${T.core && T.groups.core.lo ? `, ${T.groups.core.lo}+ sets of core work for your waist` : ''}${T.cardioMust ? `, ${T.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
+      <p class="note">${T.goals.length > 1 ? "Built to reach the targets of all your goals at once:" : `${T.desc} Targets:`} ${T.sets[0]}–${T.sets[1]} sets a week per muscle group${T.grow.length ? `, ${T.groups[BODY_AREAS.find(a => a.id === T.grow[0]).groups[0]].lo}+ for the areas you want to grow (they also go first in each workout)` : ''}${T.keep.length ? `, 4–8 for the areas you keep as they are` : ''}${T.core && T.groups.core.lo ? `, ${T.groups.core.lo}+ sets of core work for your waist` : ''}${T.cardioMust ? `, ${T.cardio[0]}+ min of cardio` : ''}. <a href="#/me" style="color:var(--accent)">Change in profile</a></p>
       <div class="seg" style="margin-top:6px"><a class="${start === thisWeek ? 'on' : ''}" href="#/week/${thisWeek}">This week</a><a class="${start !== thisWeek ? 'on' : ''}" href="#/week/${addDays(thisWeek, 7)}">Next week</a></div>
       <div class="small muted" style="margin:12px 0 6px">Days to train</div>
       <div class="chips wrap">${[0, 1, 2, 3, 4, 5, 6].map(dayChip).join('')}</div>
@@ -1469,51 +1571,77 @@ function weekPlanView(startArg) {
       <div class="small muted" style="margin:12px 0 6px">Equipment</div>
       <div class="pgrid">${equipTiles('wk-eq', 'Everything', WK.equip.length === ALL_EQ.length, k => WK.equip.length !== ALL_EQ.length && WK.equip.includes(k))}</div>
       ${T.cardioMust ? `<label class="switch"><input type="checkbox" data-wk="restCardio" ${WK.restCardio ? 'checked' : ''}><span>Cardio on rest days when the workouts can't hold enough</span></label>` : ''}
+      <label class="switch"><input type="checkbox" data-wk="vary" ${p.vary !== false ? 'checked' : ''}><span>Now and then something new: the main lifts stay about 2 months, smaller exercises change after 3–5 weeks</span></label>
+      <p class="note">${nLike || nNo ? `Your ${[nLike && `${nLike} favourite${nLike > 1 ? 's' : ''} come${nLike > 1 ? '' : 's'} first`, nNo && `${nNo} you don't like ${nNo > 1 ? 'are' : 'is'} left out`].filter(Boolean).join(', ')}. <a href="#/ex" style="color:var(--accent)">Change</a>` : 'Mark exercises as Favourite or Not for me on their page, and the plan follows.'}</p>
+    </section>
+    <section class="sec"><h2>Next to the workouts</h2>${W.studioHTML(p)}
+      ${act.length ? `<div class="field"><label>Challenges to fit in</label><div class="chips wrap">${act.map(c => `<button class="chip ${WK.skipCh.has(c.id) ? '' : 'on'}" aria-pressed="${!WK.skipCh.has(c.id)}" data-act="wk-ch" data-v="${c.id}">${c.emoji} ${esc(c.name)}</button>`).join('')}</div>
+        <span class="note">Their exercises go inside the workouts and take the place of similar ones.${act.length - WK.skipCh.size > 2 ? ' Two at the same time work best: one for strength, one for flexibility.' : ''}</span></div>` : `<p class="note">Doing a <a href="#/challenges" style="color:var(--accent)">challenge</a>? Its exercises can go inside your workouts.</p>`}
     </section>
     <div class="group-title"><h2>${fmtDate(start, { day: 'numeric', month: 'short' })} – ${fmtDate(addDays(start, 6), { day: 'numeric', month: 'short' })}</h2><span>${fresh.length} new${WK.edited ? ' · edited' : ''}</span></div>
-    ${fresh.length ? `<p class="note" style="margin-top:-4px">Review the suggestion: swap or remove exercises, change sets and reps, hold an exercise for 2 seconds to move it, or skip a day. The week check below updates as you go.</p>` : ''}
+    ${fresh.length ? `<p class="note" style="margin-top:-4px">Review the suggestion: swap or remove exercises, change sets and reps, hold an exercise for 2 seconds to move it, move a whole workout to another day, or skip it. The week check below updates as you go.</p>` : ''}
     ${days.map(dayCard).join('')}
     ${scoreHTML(r, 'Week check with these workouts')}
     ${lowTime ? `<p class="note">${plan.some(d => d.keep) ? "Part of this week is already over or planned, so the new workouts can't reach every target. Next week's plan starts fresh." : `${T.days.length} × ${T.minutes} min doesn't fit all the ${[lowSets && 'sets', lowCardio && 'cardio'].filter(Boolean).join(' and ')} your goal asks for (warm-up, stretching and 2–3 min rests included), so this plan is the closest that fits. ${lowSets ? 'More time per workout or one more day closes the gap.' : WK.restCardio ? 'Brisk walks count too: log them as an activity.' : 'Turn on cardio on rest days to close the gap.'}`}</p>` : ''}
     ${findingsHTML(r.findings.filter(f => f.type !== 'good').map(f => ({ ...f, action: null })))}
     ${criteriaHTML(T)}
-    ${fresh.length ? `<div class="field" style="margin-top:14px"><label>Add to the calendar for</label><div class="seg">${[1, 2, 4].map(n => `<button data-act="wk-weeks" data-v="${n}" class="${WK.weeks === n ? 'on' : ''}">${n === 1 ? 'This week' : n + ' weeks'}</button>`).join('')}</div>
-      <span class="note">Repeating the same workouts lets you add weight week by week. Days that already have a workout are never changed.</span></div>
+    ${fresh.length || news ? `<div class="field" style="margin-top:14px"><label>Add to the calendar for</label><div class="seg">${[1, 2, 4].map(n => `<button data-act="wk-weeks" data-v="${n}" class="${WK.weeks === n ? 'on' : ''}">${n === 1 ? 'This week' : n + ' weeks'}</button>`).join('')}</div>
+      <span class="note">Repeating the same workouts lets you add weight week by week.${WK.weeks > 2 && p.vary !== false ? ' From week 3, one or two smaller exercises in each workout change for another one that trains the same muscle.' : ''} Days that already have a workout are never changed.</span></div>
     <div class="btn-row" style="display:grid;grid-template-columns:1fr 2fr"><button class="btn" data-act="wk-shuffle">${WK.edited ? 'Start over' : 'Shuffle'}</button><button class="btn primary" data-act="wk-apply" data-start="${start}">${small(ICON.cal)} Add to calendar</button></div>`
       : `<div class="empty small">Every training day of this week is already planned or over. Try next week or pick other days.</div>`}`;
 }
 function applyWeekPlan(start) {
-  const { plan, template } = weekPlans(start);
-  let n = 0;
-  const put = (date, d) => {
-    if (date < today() || getSession(date)?.items.length || !d.items.length) return;
+  const { T, plan, template } = weekPlans(start), M = WK.mix, dates = wkDates();
+  let n = 0, f = 0;
+  const changed = new Set();
+  const put = (date, d, chs, week) => {
+    if (date < today() || getSession(date)?.items.length || !d.items.length) return false;
     const x = ensureSession(date, d.name);
-    x.name = d.name; x.done = false;
-    x.items = d.items.map(it => newItem(it.ex, it.sets, it.reps, it.focus || ''));
+    x.name = d.name; x.done = false; delete x.chs;
+    // later in the month a few smaller exercises change
+    const items = week < 2 || db.profile.vary === false ? d.items : varied(d.items, { seed: week > 1 ? 2 : 1, maxLevel: userLevel(), equip: WK.equip?.length === ALL_EQ.length ? null : WK.equip, shape: it => shapeFor(it, T), goodFor: id => coreFit(T.goals, id) ?? 0 });
+    for (const it of items) if (it.was) changed.add(it.ex);
+    x.items = items.map(it => ({ ...newItem(it.ex, it.sets, it.reps, it.focus || ''), ...(it.ch ? { ch: it.ch } : {}) }));
+    if (chs.length) x.chs = chs;
     n++;
+    return true;
   };
-  for (const d of plan) if (d.items) put(d.date, d);
+  const flows = (date, ids) => { if (date < today() || !ids.length) return; const had = agendaOf(date); setAgenda(date, [...had, ...ids]); f += agendaOf(date).length - had.length; };
+  for (const id of Object.keys(WK.on)) {
+    const st = db.challenges[id], mine = dates.filter(d => M[d].ch.some(x => x.id === id));
+    st.on = [...new Set([...WK.on[id].filter(d => d < today() || !dates.includes(d)), ...mine])].sort();
+  }
+  for (const d of plan) if (d.items) put(d.date, d, M[d.date].ch.filter(x => x.in).map(x => x.id), 0);
+  for (const d of dates) flows(d, M[d].flows);
   // later weeks repeat the reviewed days; days that were already over this week come from the full template
   const reviewed = Object.fromEntries(plan.filter(d => d.items || d.skipped).map(d => [d.date, d]));
-  const full = WK.weeks > 1 ? template() : [];
+  const full = WK.weeks > 1 ? template() : null;
   for (let w = 1; w < WK.weeks; w++) {
-    for (const d of full) {
-      const own = reviewed[d.date];
+    const later = d => addDays(d, 7 * w);
+    for (const id of Object.keys(WK.on)) { const st = db.challenges[id], past = dates.filter(d => d < today()).length, on = dates.filter(d => M[d].ch.some(x => x.id === id)); if (on.length && past < 3) st.on = [...new Set([...st.on.filter(d => d < later(start) || d > later(dates[6])), ...on.map(later)])].sort(); }
+    for (const d of dates) {
+      const own = reviewed[d], was = d < today();
       if (own?.skipped) continue;
-      const use = own?.items ? own : d;
-      if (use.items) put(addDays(d.date, 7 * w), use);
+      const use = own?.items ? own : full.plan.find(x => x.date === d && x.items && (was || !plan.some(y => y.date === d && !y.keep)));
+      if (use?.items && (own?.items || was || plan.some(y => y.date === d && y.keep))) put(later(d), use, own?.items ? M[d].ch.filter(x => x.in).map(x => x.id) : [], w);
+      if (!was) flows(later(d), M[d].flows); else flows(later(d), full.mix[d].flows);
     }
   }
+  refreshLinks();
   save();
   WK.key = '';
-  toast(`Added ${n} workout${n === 1 ? '' : 's'} to the calendar`, ['Check the week', '#/cal']);
+  toast(`Added ${[n && `${n} workout${n === 1 ? '' : 's'}`, f && `${f} session${f === 1 ? '' : 's'}`, !n && !f && 'the challenge days'].filter(Boolean).join(' and ')} to the calendar`, ['Move days', `#/arrange/${start}`]);
   calMonth = start.slice(0, 7);
   location.hash = '#/cal';
 }
 // A day of the suggested week, for "Check this workout" and the item buttons
 const wkCtx = date => {
   const d = wkDay(date);
-  return { what: 'workout', title: d.name, get: () => d.items.map(x => ({ ...x })), set(items) { d.items = items; WK.edited = true; wkRedraw(); } };
+  return { what: 'workout', title: d.name, get: () => d.items.map(x => ({ ...x })), set(items) {
+    // a challenge exercise that was replaced: that challenge day goes on its own
+    for (const x of WK.mix[date].ch) if (x.in && d.items.filter(it => it.ch === x.id).some(it => !items.some(y => y.ch === x.id && y.ex === it.ex))) { x.in = false; items = items.filter(y => y.ch !== x.id); }
+    d.items = items; WK.edited = true; wkRedraw();
+  } };
 };
 
 // ---------- plans ----------
@@ -1551,16 +1679,16 @@ function planItemRow(it, i, ctx) {
   if (!ex) return '';
   const d = withFocus(ex, it.focus);
   const fl = it.focus ? focusLabel(ex, it.focus) : '';
-  const edit = ctx === 'plan' || ctx === 'wk';
+  const edit = !it.ch && (ctx === 'plan' || ctx === 'wk');
   const focusSel = edit && ex.focus ? `<select class="focus-sel" data-pf="focus" aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
   return `<div class="pi" data-i="${i}"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
-    <div class="t"><b>${ex.name}</b>${levelBadge(ex.id)}${fl && !edit ? `<span class="ftag">${esc(focusTag(ex, it.focus))}</span>` : ''}
+    <div class="t"><b>${ex.name}</b>${W.mark(ex.id)}${it.ch ? `<span class="ch-badge">${CHALLENGE[it.ch].emoji} ${esc(CHALLENGE[it.ch].name)}</span>` : levelBadge(ex.id)}${fl && !edit ? `<span class="ftag">${esc(focusTag(ex, it.focus))}</span>` : ''}
       ${edit ? `${focusSel}<div class="ctl"><label>Sets</label><input data-pf="sets" type="number" inputmode="numeric" min="1" max="12" value="${it.sets}">
         <label>Reps</label><input class="reps" data-pf="reps" value="${esc(it.reps)}"><span class="pkc">${small(ICON.flame, 12)} ≈ ${Math.round(exerciseKcal(it))} kcal</span></div>`
         : `<span class="small muted">${it.sets} × ${esc(it.reps)} · ≈ ${Math.round(exerciseKcal(it))} kcal · ${musclesOf(d.pri)}</span>`}
     </div>
     <div class="pi-act">
-      <button class="icon-btn" data-act="swap" data-ctx="${ctx}" data-i="${i}" aria-label="Swap for another exercise" title="Swap">${ICON.swap}</button>
+      ${it.ch ? '' : `<button class="icon-btn" data-act="swap" data-ctx="${ctx}" data-i="${i}" aria-label="Swap for another exercise" title="Swap">${ICON.swap}</button>`}
       ${ctx !== 'tpl' ? `<button class="icon-btn danger" data-act="${ctx}-rm" aria-label="Remove">${ICON.trash}</button>` : ''}
     </div></div>`;
 }
@@ -1679,7 +1807,7 @@ function statsView() {
   const rangeTxt = period === 'week' ? `${fd(S.from)} – ${fd(addDays(S.from, 6), true)}` : `${fd(S.from, S.from.slice(0, 4) !== S.to.slice(0, 4))} – today`;
   const head = `<div class="pseg" role="radiogroup" aria-label="Period">${PERIODS.map(x => `<button role="radio" aria-checked="${x.id === period}" class="${x.id === period ? 'on' : ''}" data-act="stats-period" data-v="${x.id}" aria-label="${x.label}" title="${x.label}">${x.short}</button>`).join('')}</div>
     <div class="small muted range-txt"><b>${PERIODS.find(x => x.id === period).label}</b> · ${rangeTxt}</div>`;
-  if (!S.sessions) {
+  if (!S.sessions && !S.activeDays) {
     view.innerHTML = head + `<div class="empty">${ICON.spark}<p>Nothing logged in this period yet.<br>Tick off your sets during a workout, or log another activity on a day, and your statistics appear here.</p><a class="btn primary" href="#/day/${today()}">Go to today's workout</a></div>`;
     return;
   }
@@ -1689,8 +1817,8 @@ function statsView() {
     tile('Sessions', S.sessions, A ? `≈ ${A.sessions.toFixed(1)} a week` : S.activities ? `${S.workouts} gym · ${S.activities} other` : 'workouts'),
     tile('Active days', S.activeDays, `of ${S.days} day${S.days === 1 ? '' : 's'}`),
     tile('Week streak', `${S.streak} ${small(ICON.flame, 17)}`, S.streak === 1 ? 'week' : 'weeks in a row'),
-    tile('kcal burned', `≈ ${kShort(S.kcal.total)}`, A ? `≈ ${kShort(A.kcal)} a week` : `≈ ${kShort(S.kcal.total / S.sessions)} a session`),
-    tile('Time active', hmin(S.minutes.total), A ? `≈ ${hmin(A.min)} a week` : `≈ ${hmin(S.minutes.total / S.sessions)} a session`),
+    tile('kcal burned', `≈ ${kShort(S.kcal.total)}`, A ? `≈ ${kShort(A.kcal)} a week` : S.sessions ? `≈ ${kShort(S.kcal.total / S.sessions)} a session` : ''),
+    tile('Time active', hmin(S.minutes.total), A ? `≈ ${hmin(A.min)} a week` : S.sessions ? `≈ ${hmin(S.minutes.total / S.sessions)} a session` : ''),
     tile('Sets', S.sets, S.volume ? `${kShort(unit() === 'lb' ? S.volume * 2.20462 : S.volume)} ${unit()} lifted` : 'strength'),
   ];
   const avgNote = A ? ` Averages count from ${A.weeks * 7 < S.days ? 'your first session' : 'the start of the period'}${A.weeks < 4 ? `, ${A.weeks.toFixed(1)} weeks so far` : ''}.` : '';
@@ -1700,7 +1828,7 @@ function statsView() {
   const energyHTML = `<section class="sec"><h2>kcal burned per ${W}</h2>${legend(S, S.kcal.activities > 0)}
       ${stackBars(S, 'kcalW', 'kcalA', kShort)}
       <div class="small muted chart-note">≈ ${fmtKcal(S.kcal.workouts)} in workouts${S.kcal.activities ? ` and ${fmtKcal(S.kcal.activities)} in other activities` : ''}.${A ? ` Average ≈ ${fmtKcal(A.kcal)} a week.` : ''}${avgNote} <button class="link" data-act="kcal-info">How is this estimated?</button></div></section>`;
-  const actRows = S.otherActivities.slice(0, 8).map(x => ({ label: `${kindOf(x.a).emoji} ${esc(activityName(x.a))}`, v: x.min, text: `${x.n}× · ${hmin(x.min)} · ≈ ${kShort(x.kcal)} kcal` }));
+  const actRows = S.otherActivities.slice(0, 8).map(x => ({ label: x.f ? `${flowEmoji(x.f)} ${esc(flowShort(x.f))}` : `${kindOf(x.a).emoji} ${esc(activityName(x.a))}`, v: x.min, text: `${x.n}× · ${hmin(x.min)} · ≈ ${kShort(x.kcal)} kcal` }));
   const actHTML = actRows.length ? `<section class="sec"><h2>Other activities</h2>${bars(actRows, Math.max(...actRows.map(x => x.v)), 'wide')}</section>` : '';
   const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], maxD = Math.max(1, ...S.weekday);
   const daysHTML = period === 'week' ? '' : `<section class="sec"><h2>Active days by weekday</h2>
@@ -1718,7 +1846,7 @@ function statsView() {
     ${groupsTrained.length ? `<section class="sec"><h2>Muscle areas</h2>
       ${musclePic(topMuscles, nextMuscles)}
       <div class="legend mus"><span><i class="m1"></i>Most trained</span><span><i class="m2"></i>Also trained</span></div>
-      ${bars(groupsTrained.map(g => ({ label: g.name, v: g.sets, text: `${g.sets} sets` })), maxG)}
+      ${bars(groupsTrained.map(g => ({ label: g.name, v: g.sets, text: `${g.sets} set${g.sets === 1 ? '' : 's'}` })), maxG)}
       ${notTrained.length ? `<p class="note">Not trained in this period: ${notTrained.join(', ')}.</p>` : ''}</section>` : ''}
     <section class="sec"><h2>Progression</h2>
       ${S.progress.length ? S.progress.slice(0, 8).map(p => `<a class="prog" href="#/ex/${p.id}">
@@ -1774,17 +1902,17 @@ function bodySection() {
     ${importBtns}
     <button class="btn sm ghost danger" style="margin-top:8px" data-act="body-clear">Delete scale data</button></section>`;
 }
-// Goal per area: grow, maintain or follow the main goal. Plan my week, the plan generator and the week check use it.
+// What you want for each area: grow, define or keep. Plan my week, the plan generator and the week check use it.
 function areaGoalsHTML(p, T) {
   const cur = areasFor(p);
   const same = preset => BODY_AREAS.every(a => (cur[a.id] || 'goal') === (preset[a.id] || 'goal'));
   const sexNote = p.sex === 'f' ? 'glutes & legs' : p.sex === 'm' ? 'upper body' : '';
-  return `<div class="field"><label>Goal per area</label>
-    <span class="note" style="margin:0 0 8px">On top of your main goal: grow an area (more weekly sets, muscle-building reps, trained first), or maintain one you don't want bigger (fewer sets, kept heavy). Everything else follows the main goal.</span>
+  return `<div class="field"><label>Your body, area by area</label>
+    <span class="note" style="margin:0 0 8px">${Object.values(AREA_LEVELS).map(l => `<b>${l.label}</b>: ${l.short[0].toLowerCase()}${l.short.slice(1)}.`).join('<br>')}</span>
     <div class="chips wrap">${AREA_PRESETS.map(([l, pr], i) => chip('p-area-preset', i, l, same(pr))).join('')}</div>
     <div class="areas">${BODY_AREAS.map(a => {
       const lv = cur[a.id] || 'goal';
-      return `<div class="area-row ${lv}">${pickPic('g-' + a.id)}<div class="area-t"><b>${a.name}</b><span>${lv === 'goal' ? T.label : AREA_LEVELS[lv].label}: ${areaTargetText(T, a.id)}</span></div>
+      return `<div class="area-row ${lv}">${pickPic('g-' + a.id)}<div class="area-t"><b>${a.name}</b><span>${cap1(areaTargetText(T, a.id))}</span></div>
         <div class="seg">${Object.entries(AREA_LEVELS).map(([k, v]) => `<button data-act="p-area" data-a="${a.id}" data-v="${k}" class="${lv === k ? 'on' : ''}">${v.label}</button>`).join('')}</div></div>`;
     }).join('')}</div>
     ${!p.areas && sexNote ? `<span class="note">Starting point: ${sexNote}, the most common choice for your sex. Change any area to make it your own.</span>` : ''}
@@ -1804,6 +1932,7 @@ function profileView() {
         <span class="note">${T.days.length} day${T.days.length === 1 ? '' : 's'} a week. Days with a rest day between them recover best.</span></div>
       <div class="field"><label>Time per workout</label><div class="seg seg-wrap">${SESSION_MINUTES.map(m => `<button data-act="p-min" data-v="${m}" class="${T.minutes === m ? 'on' : ''}">${m} min</button>`).join('')}</div>
         <span class="note">Including warm-up, rests and stretching.</span></div>
+      ${W.studioHTML(p)}
       ${areaGoalsHTML(p, T)}
       <div class="field"><label for="oc">Other cardio (min/week)</label><input id="oc" data-p="otherCardio" type="number" inputmode="numeric" min="0" value="${p.otherCardio || 0}">
         <span class="note">Regular activity you don't log in the app, such as walking to work. Leave out what you add under “Other activities” on a day, or it counts twice.</span></div>
@@ -1952,14 +2081,16 @@ function swapSheet(it, exclude, onPick) {
   const row = (o, cls = '') => {
     const e = EX[o.ex], d = withFocus(e, o.focus);
     return `<div class="pick ${cls}" ${cls ? '' : `data-ex="${o.ex}" data-fo="${o.focus}"`}><div class="fig-box">${thumb(d)}</div>
-      <div class="t"><b>${e.name}${o.focus ? ` · <span class="ftag">${esc(focusLabel(e, o.focus))}</span>` : ''}${levelBadge(o.ex)}</b><span>${musclesOf(d.pri)} · ${e.eq.map(q => EQUIP[q]).join(', ')}</span></div></div>`;
+      <div class="t"><b>${e.name}${o.focus ? ` · <span class="ftag">${esc(focusLabel(e, o.focus))}</span>` : ''}${W.mark(o.ex)}${levelBadge(o.ex)}</b><span>${musclesOf(d.pri)} · ${e.eq.map(q => EQUIP[q]).join(', ')}</span></div></div>`;
   };
   sheet(`${sheetHead('Swap exercise')}<div class="sheet-body">
       <div class="small muted">Replacing</div>${row(it, 'cur')}
+      ${likeOf(it.ex) < 0 ? '' : `<button class="btn block sm" data-no>${small(ICON.ban, 15)} Never suggest this one again</button>`}
       <div class="small muted" style="margin-top:12px">Works the same muscles</div>
       ${alternatives(it, exclude, userLevel()).map(o => row(o)).join('')}</div>`, (el, close) => {
     el.addEventListener('click', e => {
-      const p = e.target.closest('[data-ex]');
+      const p = e.target.closest('[data-ex]'), no = e.target.closest('[data-no]');
+      if (no) { W.like(it.ex, -1); no.remove(); }
       if (p) { close(); onPick({ ex: p.dataset.ex, focus: p.dataset.fo || '' }); }
     });
   });
@@ -2019,7 +2150,8 @@ const ACT = {
     else i < 0 ? LS.equip.push(k) : LS.equip.splice(i, 1);
     renderChips(); renderList();
   },
-  'lib-clear'() { LS.group = 'all'; LS.sub = 'all'; LS.equip = []; LS.q = ''; libraryView(); },
+  'lib-like'(b) { LS.like = Number(b.dataset.v); renderChips(); renderList(); },
+  'lib-clear'() { LS.like = 0; LS.group = 'all'; LS.sub = 'all'; LS.equip = []; LS.q = ''; libraryView(); },
   'anim-toggle'(b) {
     if (!anim) return;
     if (anim.playing) { anim.pause(); setPlayIcon(false); }
@@ -2090,7 +2222,7 @@ const ACT = {
     row.classList.toggle('done', set.done);
     row.querySelectorAll('input').forEach(x => x.classList.remove('dflt'));
     save();
-    refreshItem(idx);
+    syncCh(); refreshItem(idx);
     if (set.done) { startRest(curDate, idx, it); checkComplete(); }
     else if (restNow()?.i === idx) stopRest();
   },
@@ -2109,7 +2241,7 @@ const ACT = {
       // expanded: take each set's own row; collapsed: the shared row holds the values for every set
       markSetDone(curDate, it, i, el.querySelector(`.set-row[data-i="${i}"]`) || all);
     });
-    save(); refreshItem(idx);
+    save(); syncCh(); refreshItem(idx);
     if (!allDone) { startRest(curDate, idx, it); checkComplete(); }
     else if (restNow()?.i === idx) stopRest();
   },
@@ -2138,6 +2270,7 @@ const ACT = {
       toast(`Added to the ${name} of ${fmtDate(d)}`, ['Open', `#/day/${d}`]);
     });
   },
+  'ses-go'(b) { navReplace(`#/flow/${b.dataset.v}`); },
   'follow-start'() { startFollow(...rtHere()); },
   'follow-one'(b) { startFollow(...rtHere(), Number(b.dataset.i)); },
   'follow-pause'() { if (FOLLOW) { FOLLOW.paused = !FOLLOW.paused; drawFollow(); } },
@@ -2158,7 +2291,7 @@ const ACT = {
   'day-more'() {
     sheet(`${sheetHead('Workout')}<div class="sheet-body menu">
       ${[['load-plan', ICON.clipboard, 'Load a plan', 'Replace this workout or add to it'], ['save-plan', ICON.save, 'Save as plan', 'Reuse it on other days'],
-        ['copy-day', ICON.copy, 'Copy to another day', 'Weights start from last time'], ['day-check', ICON.shield, 'Check this workout', 'Order, balance, time and more'],
+        ...(setsDone(getSession(curDate)) || getSession(curDate).done ? [] : [['move-day', ICON.cal, 'Move to another day', 'Or this one and the next ones a day later']]), ['copy-day', ICON.copy, 'Copy to another day', 'Weights start from last time'], ['day-check', ICON.shield, 'Check this workout', 'Order, balance, time and more'],
         ['clear-day', ICON.trash, 'Clear day', 'Remove every exercise']].map(([act, ic, t, sub]) => `<button class="opt ${act === 'clear-day' ? 'danger' : ''}" data-menu="${act}"><span class="ic">${ic}</span><div><b>${t}</b><span>${sub}</span></div></button>`).join('')}</div>`,
       (el, close) => el.addEventListener('click', e => { const m = e.target.closest('[data-menu]'); if (m) { close(); ACT[m.dataset.menu]?.(m); } }));
   },
@@ -2279,12 +2412,17 @@ const ACT = {
   },
   'rm-item'(b) {
     const idx = curItem(b), s = getSession(curDate);
+    const ch = s.items[idx].ch;
+    if (ch && !s.items[idx].sets.some(x => x.done)) {
+      if (!confirm(`Take “${CHALLENGE[ch]?.name}” out of this workout? You can still do that day on its own.`)) return;
+      unlink(curDate, ch); save(); keepScroll(() => dayView(curDate)); return;
+    }
     if (!confirm(`Remove ${EX[s.items[idx].ex].name} from this day?`)) return;
     s.items.splice(idx, 1);
     if (!s.items.length) delete db.sessions[curDate];
     save(); keepScroll(() => dayView(curDate));
   },
-  'toggle-done'() { const s = getSession(curDate); s.done = !s.done; save(); dayView(curDate); if (s.done) celebrate(s); },
+  'toggle-done'() { const s = getSession(curDate); s.done = !s.done; save(); syncCh(); dayView(curDate); if (s.done) celebrate(s); },
   'clear-day'() {
     if (!confirm('Remove this workout and everything logged in it?')) return;
     delete db.sessions[curDate]; save(); dayView(curDate);
@@ -2425,21 +2563,61 @@ const ACT = {
   'wk-check'(b) { checkSheet(wkCtx(b.closest('[data-wkd]').dataset.wkd)); },
   'wk-rm'(b) {
     const d = wkDay(b.closest('[data-wkd]').dataset.wkd);
-    d.items.splice(Number(b.closest('.pi').dataset.i), 1); WK.edited = true; wkRedraw();
+    const [it] = d.items.splice(Number(b.closest('.pi').dataset.i), 1);
+    // an exercise of a challenge: that challenge day goes on its own
+    if (it.ch) { const x = WK.mix[d.date].ch.find(y => y.id === it.ch); if (x) x.in = false; d.items = d.items.filter(y => y.ch !== it.ch); toast('Taken out of the workout. The challenge day stays on its own'); }
+    WK.edited = true; wkRedraw();
   },
   'wk-skip'(b) {
     const d = wkDay(b.closest('[data-wkd]').dataset.wkd);
-    d.saved = d.items; d.items = null; d.skipped = true; WK.edited = true; wkRedraw();
+    const M = WK.mix[d.date], inn = M.ch.filter(x => x.in), after = M.flows.filter(id => isAfter(FLOW[id]));
+    d.saved = d.items; d.kept = { inn, after }; d.items = null; d.skipped = true;
+    for (const x of inn) x.in = false;
+    M.flows = M.flows.filter(id => !after.includes(id));
+    WK.edited = true; wkRedraw();
   },
   'wk-restore'(b) {
     const d = WK.plan.find(x => x.date === b.closest('[data-wkd]').dataset.wkd);
-    d.items = d.saved; d.skipped = false; wkRedraw();
+    d.items = d.saved; d.skipped = false;
+    const M = WK.mix[d.date];
+    for (const x of d.kept.inn) { if (M.ch.includes(x)) x.in = true; else d.items = d.items.filter(it => it.ch !== x.id); }
+    M.flows.push(...d.kept.after.filter(id => !M.flows.includes(id)));
+    wkFixCh(); wkRedraw();
+  },
+  'wk-move'(b) {
+    const from = b.closest('[data-wkd]').dataset.wkd;
+    W.daySheet(`Move “${esc(wkDay(from).name)}”`, wkDates().filter(d => d >= today()).map(d => ({ date: d, what: wkDayText(d), off: d === from || !wkFree(d), note: d === from ? 'It is here now' : !wkFree(d) ? 'Already planned' : wkDay(d) ? 'They change places' : '' })), to => wkMoveWorkout(from, to));
+  },
+  'wk-flow'(b) { const d = b.dataset.d; W.sessionSheet(`Add to ${DAY_LONG(d)}`, id => { if (!WK.mix[d].flows.includes(id)) WK.mix[d].flows.push(id); WK.edited = true; wkRedraw(); }); },
+  'wk-ch'(b) { if (WK.edited && !confirm('This makes a new suggestion. Your changes to this week are lost.')) return; const v = b.dataset.v; WK.skipCh.has(v) ? WK.skipCh.delete(v) : WK.skipCh.add(v); wkRedraw(); },
+  'wk-x-move'(b) {
+    const { d: from, k, id } = b.dataset, M = WK.mix, name = k === 'f' ? FLOW[id].name : CHALLENGE[id].name, has = d => (k === 'f' ? M[d].flows.includes(id) : M[d].ch.some(x => x.id === id));
+    W.daySheet(`Move “${esc(name)}”`, wkDates().filter(d => d >= today()).map(d => ({ date: d, what: wkDayText(d), off: has(d), note: d === from ? 'It is here now' : has(d) ? 'Already on that day' : '' })), to => {
+      if (k === 'f') { M[from].flows = M[from].flows.filter(x => x !== id); M[to].flows.push(id); } else {
+        const x = M[from].ch.find(y => y.id === id), w = wkDay(from), t = wkDay(to), P = planOf(CHALLENGE[id], db.challenges[id])[x.i];
+        M[from].ch = M[from].ch.filter(y => y !== x); M[to].ch.push(x);
+        const ex = P.k === 'do' ? P.tasks.filter(y => y.ex).map(y => taskItem(y, id)) : [];
+        if (x.in && w) w.items = w.items.filter(it => it.ch !== id);
+        // inside the workout of that day when it was inside one before
+        x.in = x.in && !!t && !t.cardioDay && ex.length > 0;
+        if (x.in) t.items.splice(Math.max(0, t.items.findLastIndex(it => !isCardio(it.ex)) + 1), 0, ...ex.filter(y => !t.items.some(it => it.ex === y.ex)));
+      }
+      wkMoved(`${esc(name)} moved to ${DAY_SHORT(to)}`);
+    });
+  },
+  'wk-x-rm'(b) {
+    const { d, k, id } = b.dataset, M = WK.mix[d], w = wkDay(d);
+    if (k === 'f') M.flows = M.flows.filter(x => x !== id);
+    else { M.ch = M.ch.filter(x => x.id !== id); if (w) w.items = w.items.filter(it => it.ch !== id); }
+    wkMoved('Removed from this week');
   },
   'wk-weeks'(b) { WK.weeks = Number(b.dataset.v); keepScroll(() => weekPlanView(location.hash.split('/')[2])); },
   'wk-apply'(b) { applyWeekPlan(b.dataset.start); },
   'p-goal'(b) {
     const p = db.profile, v = b.dataset.v, was = goalsOf(p), now = GOAL_IDS.filter(id => (id === v ? !was.includes(id) : was.includes(id)));
-    p.goals = now; p.goal = now[0] || ''; p.set = true; save(); keepScroll(profileView);
+    p.goals = now; p.goal = now[0] || ''; p.set = true;
+    if (GOALS[v].plus && now.includes(v) && p.studio?.how === 'off') delete p.studio.how;          // these goals need some practice
+    save(); keepScroll(profileView);
     toast(now.length ? `Goal${now.length > 1 ? 's' : ''}: ${targetsFor(p).label}` : 'No goal: general fitness is used');
   },
   'p-day'(b) {
@@ -2622,6 +2800,7 @@ document.addEventListener('click', e => {
 view.addEventListener('change', e => {
   const t = e.target;
   if (t.dataset.wk === 'restCardio') { WK.restCardio = t.checked; keepScroll(() => weekPlanView(location.hash.split('/')[2])); return; }
+  if (t.dataset.wk === 'vary') { if (WK.edited && !confirm('This makes a new suggestion. Your changes to this week are lost.')) { t.checked = !t.checked; return; } db.profile.vary = t.checked; save(); wkRedraw(); return; }
   if (t.dataset.f === 'aw' || t.dataset.f === 'ar') {
     const idx = curItem(t), it = getSession(curDate).items[idx];
     if (t.value === '') return;
@@ -2678,7 +2857,7 @@ view.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!data.sessions || !data.profile) throw new Error('bad');
       if (!confirm('Replace all data on this phone with the backup?')) return;
-      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, bars: data.bars || {}, barKg: data.barKg || {}, mine: data.mine || {}, mineInfo: data.mineInfo || {}, flows: data.flows || {}, challenges: data.challenges || {} });
+      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, bars: data.bars || {}, barKg: data.barKg || {}, mine: data.mine || {}, mineInfo: data.mineInfo || {}, flows: data.flows || {}, challenges: data.challenges || {}, likes: data.likes || {}, agenda: data.agenda || {} });
       toast('Backup restored'); profileView();
     }).catch(() => toast('That file is not a Gym Atlas backup'));
   }
@@ -2697,7 +2876,17 @@ const X = moveViews({
   $, view, esc, small, ICON, thumb, setTop, sheet, sheetHead, toast, exHref, fmtClock, beep, party, keepScroll, navReplace, heroHTML, howHTML, musclePic, legendRows, drawMuscles,
   startHero(m) { anim = heroAnim($('#anim'), m, heroOpts()); },
 });
-Object.assign(ACT, X.acts);
+const W = weekViews({
+  $, view, esc, small, ICON, thumb, setTop, sheet, sheetHead, toast, keepScroll, navReplace, pickDate, weekStart, dayText: X.dayText, resting: X.resting, curDate: () => curDate,
+  redraw() { refreshLinks(); if (location.hash.startsWith('#/me')) keepScroll(profileView); else keepScroll(route); },
+  // Plan my week: a choice that makes a new suggestion
+  mayChange: () => !location.hash.startsWith('#/week') || !WK.edited || confirm('This makes a new suggestion. Your changes to this week are lost.'),
+  scoreOf: start => evaluateWeek(weekDays(start), { T: targetsFor(db.profile), maxLevel: userLevel(), dayLabel: DAY_SHORT, today: today() }),
+  // the day you were looking at has moved: go along
+  afterMove(from, to) { if (location.hash === `#/day/${from}` && !getSession(from)?.items?.length) navReplace(`#/day/${to}`); },
+  afterLike(b) { const it = b.closest('.item'); if (it) refreshItem(Number(it.dataset.idx)); else if (location.hash.startsWith('#/ex/')) b.closest('.like-row').outerHTML = W.likeHTML(b.dataset.id); },
+});
+Object.assign(ACT, X.acts, W.acts);
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pendingInstall = e; });
 // ---------- back button ----------
 // Android's back button walks the browser history, and every screen (tabs included) adds an entry. Keep at

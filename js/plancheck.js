@@ -2,8 +2,11 @@
 // Every suggestion carries an `apply(items) -> newItems` function; nothing changes unless the user taps it.
 import { EX, MUSCLES, withFocus } from './data.js';
 import { alternatives, defaultsFor, levelOf, groupsOf, cardioItem } from './plangen.js';
+import { likeOf } from './store.js';
 import { workoutTime, fmtRange } from './timing.js';
 import { SOURCES, WAIST_BEST, coreFit } from './goals.js';
+import { routine } from './mobility.js';
+import { flowStretch, AREA_NAME } from './flows.js';
 const cardioOf = it => !!EX[it.ex]?.rec.cardio;
 
 const full = it => withFocus(EX[it.ex], it.focus);
@@ -68,9 +71,11 @@ const sum = (m, keys) => keys.reduce((s, k) => s + (m[k] || 0), 0);
 // First exercise (within the user's level and not already in the plan) that targets a muscle.
 function pickFor(muscles, items, maxLevel, prefer = []) {
   const used = new Set(items.map(i => i.ex));
-  for (const id of prefer) if (EX[id] && !used.has(id) && levelOf(id) <= maxLevel) return item(id);
+  const fine = id => !used.has(id) && levelOf(id) <= maxLevel && likeOf(id) >= 0;
+  for (const ex of Object.values(EX)) if (likeOf(ex.id) > 0 && fine(ex.id) && ex.pri.some(m => muscles.includes(m))) return item(ex.id);
+  for (const id of prefer) if (EX[id] && fine(id)) return item(id);
   for (const ex of Object.values(EX)) {
-    if (used.has(ex.id) || levelOf(ex.id) > maxLevel) continue;
+    if (!fine(ex.id)) continue;
     if (ex.pri.some(m => muscles.includes(m))) return item(ex.id);
     const f = ex.focus?.options.find(o => o.pri.some(m => muscles.includes(m)));
     if (f) return item(ex.id, f.id);
@@ -268,10 +273,12 @@ export function groupCredit(ex, focus, direct = false) {
   for (const m of d.pri) c[wkGroup(m)] = 1;
   return c;
 }
+// The sets of a challenge stop well before the limit (about half to 80% of your best), so they count for half
+export const CH_SET = 0.5;
 export const directCore = T => !!T?.groups?.core?.first;
 export function groupSets(items, direct = false) {
   const g = {};
-  for (const it of items) for (const [x, k] of Object.entries(groupCredit(it.ex, it.focus, direct))) g[x] = (g[x] || 0) + it.sets * k;
+  for (const it of items) for (const [x, k] of Object.entries(groupCredit(it.ex, it.focus, direct))) g[x] = (g[x] || 0) + it.sets * k * (it.ch ? CH_SET : 1);
   return g;
 }
 export const cardioMinutes = items => items.filter(cardioOf).reduce((s, it) => s + (Number(String(it.reps).match(/\d+/)?.[0]) || 0) * Math.max(1, it.sets || 1), 0);
@@ -332,7 +339,7 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
       `For "${G.label.toLowerCase()}" plan at least ${G.minDays} days of strength training${has('lose') ? ', so the weight you lose comes from fat and not muscle' : ''}.`, planAction, has('lose') ? 'aerobicfat' : 'who');
   } else if (strong < intended) {
     add('info', `${strong} of your ${intended} training days planned`, 'Your profile says how many days you want to train. Fill the free days with a plan built for your goal.', planAction);
-  } else good(strong === intended ? `${strong} strength day${strong === 1 ? '' : 's'}, matching your profile.` : `${strong} strength days, more than the ${intended} in your profile.`, T.goals.join() === 'health' ? 'who' : 'acsm');
+  } else good(strong === intended ? `${strong} strength day${strong === 1 ? '' : 's'}, matching your profile.` : `${strong} strength days, more than the ${intended} in your profile.`, T.base.join() === 'health' ? 'who' : 'acsm');
   // cardio-only days count as active rest
   const maxDays = [4, 5, 6][T.level];
   if (strong === 7) add('warn', 'No rest day', 'Muscles adapt while they recover. Plan at least one or two days without strength training.', null, 'acsm');
@@ -374,8 +381,8 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
     else if (sets > t.hi + 6) add('info', `Very high volume for ${GROUP_NAME[g].toLowerCase()}`, `About ${Math.round(sets)} sets this week. Past roughly ${t.hi} sets, extra sets add more fatigue than results.`, null, 'volume2');
     if (sets >= 2 && t.freq >= 2 && freq < t.freq && sets >= 6) once.push(g);
   }
-  if (tooMuch.length) add('info', `More than maintaining needs: ${tooMuch.map(([g, n]) => `${GROUP_NAME[g].toLowerCase()} ${Math.round(n)}`).join(', ')} sets`,
-    `You set ${tooMuch.map(([g]) => GROUP_NAME[g].toLowerCase()).join(' and ')} to maintain: ${tg(tooMuch[0][0]).lo}–${tg(tooMuch[0][0]).hi} hard sets a week keep ${tooMuch.length > 1 ? 'them' : 'it'}. Extra sets add fatigue and can make ${tooMuch.length > 1 ? 'them' : 'it'} grow. Swap one exercise for one that trains your other areas.`, null, 'maintain');
+  if (tooMuch.length) add('info', `More than you need to keep: ${tooMuch.map(([g, n]) => `${GROUP_NAME[g].toLowerCase()} ${Math.round(n)}`).join(', ')} sets`,
+    `You set ${tooMuch.map(([g]) => GROUP_NAME[g].toLowerCase()).join(' and ')} to Keep: ${tg(tooMuch[0][0]).lo}–${tg(tooMuch[0][0]).hi} hard sets a week keep ${tooMuch.length > 1 ? 'them' : 'it'}. Extra sets add fatigue and can make ${tooMuch.length > 1 ? 'them' : 'it'} grow. Swap one exercise for one that trains your other areas.`, null, 'maintain');
   function suggestAdd(g, prefer) {
     const lower = LOWER_G.has(g);
     // a training day from today on: same half of the body first, then the shortest session
@@ -393,7 +400,7 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   if (low.length) {
     const [g, sets, want] = low.sort((a, b) => a[1] / a[2] - b[1] / b[2])[0];
     const names = low.map(([x, s]) => `${GROUP_NAME[x].toLowerCase()} ${Math.round(s)}`).join(', ');
-    const why = low.map(([x, , w]) => `${GROUP_NAME[x].toLowerCase()} ${w}+${tg(x).level === 'grow' ? ' (to grow)' : tg(x).level === 'keep' ? ' (to maintain)' : ''}`).join(', ');
+    const why = low.map(([x, , w]) => `${GROUP_NAME[x].toLowerCase()} ${w}+${tg(x).level === 'grow' ? ' (to grow)' : tg(x).level === 'keep' ? ' (to keep)' : ''}`).join(', ');
     const growLow = low.some(([x]) => tg(x).level === 'grow');
     add((low.length >= 3 && sets < want / 2) || (growLow && sets < want * 0.6) ? 'warn' : 'info', `Below your goal's volume: ${names} sets`,
       `For "${G.label.toLowerCase()}" and your area goals, aim for ${why} hard sets a week. Add an exercise or a set to the exercises you have.`,
@@ -433,11 +440,31 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   const acts = days.filter(d => d.act?.any);
   if (acts.length) good(`Also counted: ${acts.map(d => `${d.act.names.join(', ')} (${dayLabel(d.date)})`).join(', ')}.`);
 
+  // ---- flexibility and positions
+  if (has('flex')) {
+    const M = { legs: 0, hips: 0, spine: 0, shoulders: 0 };
+    for (const d of days) {
+      for (const [a, v] of Object.entries(d.act?.stretch || {})) if (a in M) M[a] += v;
+      if (d.lift.length && d.date >= today && !d.done && !d.act?.after) for (const [a, v] of Object.entries(flowStretch({ moves: routine(d.items, 'stretch').map(m => m.id) }))) if (a in M) M[a] += v;
+    }
+    const low = Object.entries(M).filter(([, v]) => v < 5), total = Object.values(M).reduce((a, b) => a + b, 0);
+    const list = Object.entries(M).map(([a, v]) => `${AREA_NAME[a].toLowerCase()} ${Math.round(v)} min`).join(', ');
+    if (total < 12) add('info', 'Little stretching for your flexibility goal', `This week: ${list}. The first minutes bring the most, and about 10 a week for an area is enough. Add a yoga session or the 10 minutes after your workouts.`, planAction, 'flex');
+    else if (low.length) tip(`Stretching: ${list}`, `About 10 minutes a week for an area is enough. If you want more for ${low.map(([a]) => AREA_NAME[a].toLowerCase()).join(' and ')}, add a short routine on any day.`, 'flex');
+    else good(`Stretching: ${list}.`, 'flex');
+  }
+  if (has('skill')) {
+    const n = days.filter(d => d.act?.poses?.length).length;
+    if (n >= 3) good(`You practise your positions on ${n} days.`, 'practise');
+    else add('info', n ? `Only ${n} day${n > 1 ? 's' : ''} of practice for your positions` : 'No practice for your positions', 'Short and often works best: 3 or more days a week, 10 minutes each. After a workout you are already warm.', planAction, 'practise');
+  }
+
   // ---- balance across the week
   const all = days.flatMap(d => d.lift);
   const S = setsPer(all);
   let push = 0, pull = 0;
-  for (const it of all) { const pp = pushPull(it); if (pp === 'push') push += it.sets; else if (pp === 'pull') pull += it.sets; }
+  for (const it of all) { const pp = pushPull(it), n = it.sets * (it.ch ? CH_SET : 1); if (pp === 'push') push += n; else if (pp === 'pull') pull += n; }
+  push = Math.round(push); pull = Math.round(pull);
   if (push >= 8 && pull < push * 0.6) {
     const day = lift.filter(editable).sort((a, b) => (groupSets(b.lift).chest || 0) - (groupSets(a.lift).chest || 0))[0];
     const pick = pickFor(['traps_mid', 'delt_rear', 'lats'], all, maxLevel, ['seated-cable-row', 'face-pull', 'lat-pulldown']);

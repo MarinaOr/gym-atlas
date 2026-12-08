@@ -1,13 +1,14 @@
 // Challenges: a plan of days that starts from what you can do now and grows from there.
 // Kept in db.challenges: id -> { start, base, log: { day: { date, v } }, part: { i, done: { task: sets } }, done, past: [] }.
-// The plan waits for you: a missed day is simply done later, and rest days pass by themselves.
+// on: [dates] the days you planned for it (Plan my week, or moved by you); the next days of the plan take those dates in order.
+// Without them the rest days of the plan decide. The plan waits for you: a missed day is simply done later.
 import { addDays } from './store.js';
 
 const r5 = x => (x < 30 ? Math.max(5, Math.round(x)) : Math.round(x / 5) * 5), rep = x => Math.max(1, Math.round(x));
 const hold = (ex, sets, n, note = '', each = false) => ({ ex, sets, n: r5(n), unit: 's', note, each });
 const reps = (ex, sets, n, note = '', each = false) => ({ ex, sets, n: rep(n), unit: 'reps', note, each });
 const flow = id => ({ flow: id });
-const cardio = (min, text) => ({ check: true, name: `${min} min of cardio`, text });
+const cardio = (min, text) => ({ check: true, min, name: `${min} min of cardio`, text });
 
 // week: x = train, . = rest, repeated. tests: days (from 1) with a test instead of training.
 // day(B, p, n, d): the tasks; B = your latest result, p = 0..1 how far between two tests, n = number of the training day, d = day.
@@ -114,9 +115,40 @@ export function statusOf(c, st, now) {
   if (todo < 0) return { P, i: null, done, work, pct: 1, due: null };
   let last = -1;
   for (let i = 0; i < todo; i++) if (st.log[i]) last = i;
-  const due = last < 0 ? addDays(st.start, todo) : addDays(st.log[last].date, todo - last);
+  const set = (st.on || []).find(d => (last < 0 ? d >= st.start : d > st.log[last].date));
+  const due = set || (last < 0 ? addDays(st.start, todo) : addDays(st.log[last].date, todo - last));
   const left = P.length - 1 - todo, from = due > now ? due : now;
   return { P, i: todo, done, work, pct: done / work, due, isDue: due <= now, late: last >= 0 && addDays(due, 7) < now, end: addDays(from, left), doneToday: last >= 0 && st.log[last].date === now };
 }
+// The days to come: [{ date, i }], i = the day of the challenge that falls on it, up to the date `to`
+export function aheadOf(c, st, now, to) {
+  if (!st?.start || st.done) return [];
+  const S = statusOf(c, st, now), out = [];
+  if (S.i === null) return out;
+  const days = S.P.map((x, i) => (x.k !== 'rest' && i >= S.i && !st.log[i] ? i : -1)).filter(i => i >= 0), from = S.doneToday ? addDays(now, 1) : now;
+  const on = (st.on || []).filter(d => d >= from);
+  let prev = null;
+  days.forEach((i, n) => {
+    const date = on[n] || (prev ? addDays(prev.date, Math.max(1, i - prev.i)) : S.due > from ? S.due : from);
+    prev = { date, i };
+    if (date <= to) out.push(prev);
+  });
+  return out;
+}
+// What falls on a date: { i, day, done } or null
+export function challengeOn(c, st, date, now) {
+  if (!st?.start) return null;
+  const P = planOf(c, st), i = Object.keys(st.log || {}).find(k => st.log[k].date === date);
+  if (i !== undefined) return { i: Number(i), day: P[i], done: true };
+  const x = date >= now ? aheadOf(c, st, now, date).find(y => y.date === date) : null;
+  return x ? { i: x.i, day: P[x.i], done: false } : null;
+}
+export const activeChallenges = list => CHALLENGES.filter(c => list[c.id]?.start && !list[c.id].done);
+// A task as an exercise of a workout
+export const taskItem = (t, ch) => ({ ex: t.ex, focus: '', sets: t.sets, reps: `${t.n}${t.unit === 's' ? ' s' : ''}${t.each ? ' each side' : ''}`, ch });
+// Days a week it asks for, and the most days in a row
+export const perWeek = c => Math.round([...c.week].filter(x => x === 'x').length / c.week.length * 7);
+export const inARow = c => Math.max(...(c.week + c.week).split('.').map(x => x.length));
+
 // Results of the tests, from the start: [[label, value], …]
 export const resultsOf = (c, st) => (c.test && st.base != null ? [['Start', st.base], ...c.tests.filter(t => st.log[t - 1]?.v != null).map(t => [`Day ${t}`, st.log[t - 1].v])] : []);

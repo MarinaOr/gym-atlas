@@ -1,9 +1,14 @@
 // Statistics for the Progress screen, over a chosen period. A session is a workout (the sets ticked off, or the
 // whole workout if it was finished without ticking any) or another activity logged on a day (a class, a ride…).
+// Finished yoga, Pilates and practice sessions count as activities. Short routines and challenge days only add their
+// minutes and kcal and make it an active day; what comes right after a workout belongs to that workout.
 import { EX, MUSCLES, GROUPS, withFocus } from './data.js';
 import { db, today, addDays, parseISO, iso, e1rm } from './store.js';
-import { activitiesOn, activityKcal, doneKcal, bodyKg } from './energy.js';
-import { workoutTime } from './timing.js';
+import { activityKcal, doneKcal, bodyKg, flowKcal, challengeKcal } from './energy.js';
+import { workoutTime, exerciseTime } from './timing.js';
+import { FLOW, flowMin, isAfter } from './flows.js';
+import { flowsOn, challengesOn, ownSession } from './agenda.js';
+import { taskItem } from './challenges.js';
 
 export const PERIODS = [
   { id: 'week', short: 'W', label: 'This week' }, { id: '4w', short: '4W', label: 'Last 4 weeks' }, { id: '12w', short: '12W', label: 'Last 12 weeks' },
@@ -23,12 +28,16 @@ function doneSetsOf(s) {
 }
 const isWorkout = (d, s, t) => d <= t && s?.items?.length && s.items.some(it => doneSetsOf(s)(it).length);
 
+// Days with a finished routine or session, or a finished challenge day
+const extraDays = t => new Set([...Object.entries(db.flows || {}).filter(([, l]) => Object.entries(l).some(([id, f]) => f.all && FLOW[id] && !FLOW[id].one)).map(([d]) => d),
+  ...Object.values(db.challenges || {}).flatMap(st => Object.values(st.log || {}).map(x => x.date))].filter(d => d && d <= t));
+
 // First day with a workout or an activity, or null
 export function firstActive() {
   const t = today();
   const w = Object.entries(db.sessions).filter(([d, s]) => isWorkout(d, s, t)).map(([d]) => d);
   const a = Object.entries(db.activities || {}).filter(([d, l]) => d <= t && l?.length).map(([d]) => d);
-  return [...w, ...a].sort()[0] || null;
+  return [...w, ...a, ...extraDays(t)].sort()[0] || null;
 }
 
 // The chart buckets of a period: days for one week, weeks up to 12 weeks, months beyond (years if very long)
@@ -65,11 +74,12 @@ export function stats(period = '4w') {
 
   for (const [d, s] of Object.entries(db.sessions).sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (d < from || !isWorkout(d, s, t)) continue;
-    const ds = doneSetsOf(s), bk = bucketOf(d), k = doneKcal(s, kg);
+    const after = flowsOn(d).filter(x => x.done && isAfter(x.f)).map(x => x.f);
+    const ds = doneSetsOf(s), bk = bucketOf(d), k = doneKcal(s, kg) + after.reduce((n, f) => n + flowKcal(f, kg), 0);
     workouts++; active.add(d); kcalW += k;
     if (bk) { bk.workouts++; bk.kcalW += k; }
     const done = s.items.map(it => ({ ...it, sets: ds(it) })).filter(it => it.sets.length && EX[it.ex]);
-    const tm = workoutTime(done); minW += (tm.lo + tm.hi) / 2;
+    const tm = workoutTime(done, true, after.reduce((n, f) => n + flowMin(f), 0)); minW += (tm.lo + tm.hi) / 2;
     for (const it of done) {
       if (EX[it.ex].rec.cardio) {
         cardio.sessions++;
@@ -101,11 +111,27 @@ export function stats(period = '4w') {
     }
     active.add(d);
   }
+  const extra = extraDays(t);
+  for (const d of extra) {
+    if (d < from) continue;
+    const bk = bucketOf(d), gym = isWorkout(d, db.sessions[d], t);
+    const add = (min, k) => { minA += min; kcalA += k; if (bk) bk.kcalA += k; };
+    for (const { f } of flowsOn(d).filter(x => x.done && !(gym && isAfter(x.f)))) {
+      const min = flowMin(f), k = flowKcal(f, kg);
+      add(min, k);
+      if (!ownSession(f)) continue;
+      activities++; if (bk) bk.activities++;
+      const x = byActivity[f.group] = byActivity[f.group] || { f, n: 0, min: 0, kcal: 0 };
+      x.n++; x.min += min; x.kcal += k;
+    }
+    for (const x of challengesOn(d)) if (x.done && !x.inside) add(x.day.tasks.filter(y => y.ex).reduce((n, y) => { const [a, b] = exerciseTime(taskItem(y)); return n + (a + b) / 2; }, 0), challengeKcal(x, kg));
+    active.add(d);
+  }
   for (const d of active) weekday[(parseISO(d).getDay() + 6) % 7]++;
 
   // week streak: weeks in a row with at least one session (this week counts once it has one)
   const anyIn = w => Object.entries(db.sessions).some(([d, s]) => d >= w && d <= addDays(w, 6) && isWorkout(d, s, t))
-    || Object.entries(db.activities || {}).some(([d, l]) => d >= w && d <= addDays(w, 6) && d <= t && l?.length);
+    || Object.entries(db.activities || {}).some(([d, l]) => d >= w && d <= addDays(w, 6) && d <= t && l?.length) || [...extra].some(d => d >= w && d <= addDays(w, 6));
   let streak = 0;
   const wk = weekStart(t);
   for (let w = anyIn(wk) ? wk : addDays(wk, -7); anyIn(w); w = addDays(w, -7)) streak++;

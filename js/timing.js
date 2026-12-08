@@ -62,11 +62,12 @@ export function setWorkMin(ex, reps, logged) {
 }
 
 // Whole workout: { lo, hi } in minutes, with the parts that make it up
-export function workoutTime(items, withRoutine = true) {
+// after: minutes of the routine that takes the place of the stretching (yoga, a position, long stretches)
+export function workoutTime(items, withRoutine = true, after = 0) {
   let lo = 0, hi = 0;
   for (const it of items) { const [a, b] = exerciseTime(it); lo += a; hi += b; }
   const warm = withRoutine && items.length ? totalMin(routine(items, 'warmup')) : 0;
-  const stretch = withRoutine && items.length ? totalMin(routine(items, 'stretch')) : 0;
+  const stretch = after ? after : withRoutine && items.length ? totalMin(routine(items, 'stretch')) : 0;
   const r = Math.round;
   return { lo: r(lo + warm + stretch), hi: r(hi + warm + stretch), exercises: [r(lo), r(hi)], warm, stretch };
 }

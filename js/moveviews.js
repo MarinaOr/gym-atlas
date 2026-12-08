@@ -2,13 +2,15 @@
 // (#/challenges, #/challenge/<id>). app.js passes its helpers in H and shows the routines (#/flow/<id>).
 import { EX, MUSCLES } from './data.js';
 import { MOVE } from './mobility.js';
-import { KINDS, AREA_NAME, POSE_LEVEL, areaOf, listOf, FLOWS, FLOW, flowMoves, flowMin, flowDone, stretchMinutes, FLEX_SOURCES } from './flows.js';
+import { KINDS, AREA_NAME, POSE_LEVEL, areaOf, listOf, FLOWS, FLOW, flowMoves, flowMin, flowDone, stretchMinutes, FLEX_SOURCES, LENGTHS, sessionId, levelFor, timesDone } from './flows.js';
+import { studioOf } from './goals.js';
+import { refreshLinks, tickWorkout, challengesOn } from './agenda.js';
 import { CHALLENGES, CHALLENGE, taskText, unitText, statusOf, resultsOf } from './challenges.js';
 import { db, save, today, addDays, fmtDate } from './store.js';
 import { startRest, stopRest, restNow, restFor, restText } from './rest.js';
 
-export const TAG = { warmup: 'Warm-up', stretch: 'Stretch', core: 'Core', mobility: 'Mobility', flex: 'Flexibility', pose: 'Position' };
-const SECTIONS = [['', 'Exercises'], ['mobility', 'Mobility'], ['flex', 'Flexibility'], ['pose', 'Positions']];
+export const TAG = { warmup: 'Warm-up', stretch: 'Stretch', core: 'Core', mobility: 'Mobility', flex: 'Flexibility', pose: 'Position', pilates: 'Pilates', yoga: 'Yoga' };
+const SECTIONS = [['', 'Exercises'], ['mobility', 'Mobility'], ['flex', 'Flexibility'], ['pose', 'Positions'], ['studio', 'Yoga & Pilates']];
 export const sectionBar = on => `<div class="seg sec-bar">${SECTIONS.map(([k, l]) => `<button class="${k === on ? 'on' : ''}" ${k === on ? 'aria-current="page"' : ''} data-act="sec-go" data-v="${k}">${l}</button>`).join('')}</div>`;
 
 export default function moveViews(H) {
@@ -28,7 +30,28 @@ export default function moveViews(H) {
     return `<section class="sec"><div class="sec-h"><h2>Stretching, last 7 days</h2></div><div class="st-min">${Object.entries(M).map(([a, v]) => `<div><span>${AREA_NAME[a]}</span><div class="progress" role="img" aria-label="${Math.round(v)} of ${GOAL} minutes"><span class="${v >= GOAL ? 'full' : ''}" style="width:${Math.min(100, v / GOAL * 100)}%"></span></div><b>${v && v < 1 ? '<1' : Math.round(v)}<small> / ${GOAL} min</small></b></div>`).join('')}</div>
       <p class="note">Most of the gain comes from about 10 minutes a week. Only areas you want to improve need that much. Stretching after workouts counts too.</p></section>`;
   }
+  // Yoga and Pilates: sessions in three lengths and levels, practice for each position, and all the moves
+  let POSE = null;
+  const levelSeg = g => `<div class="seg" role="group" aria-label="Level">${['Easy', 'Medium', 'Hard'].map((l, i) => `<button data-act="studio-lv" data-g="${g}" data-v="${i + 1}" class="${levelFor(g) === i + 1 ? 'on' : ''}" aria-pressed="${levelFor(g) === i + 1}">${l}</button>`).join('')}</div>`;
+  const lenCards = (g, mins) => `<div class="len-row">${mins.map(m => { const f = FLOW[sessionId(g, m, levelFor(g))]; return `<a class="len ${flowDone(f.id).all ? 'done' : ''}" href="#/flow/${f.id}"><span class="fig-box">${thumb(MOVE[f.pose && m === 10 ? f.pose : f.moves[Math.floor(f.moves.length * 0.6)]])}</span><b>${m} min</b><small>${f.moves.length} moves</small></a>`; }).join('')}</div>`;
+  const oftenText = g => { const n = timesDone(g); return n ? `Done ${n} time${n === 1 ? '' : 's'}. ` : ''; };
+  function studioView() {
+    setTop('Exercises');
+    const S = studioOf(db.profile), poses = listOf('pose');
+    POSE = POSE || S.chosen[0] || 'po-front-split';
+    const by = (kind, names) => Object.entries(names).map(([k, name]) => { const ms = listOf(kind).filter(m => !k || String(m.level) === k); return ms.length ? `<div class="group-title"><h2>${name}</h2><span>${ms.length}</span></div><div class="grid">${ms.map(moveCard).join('')}</div>` : ''; }).join('');
+    view.innerHTML = `${sectionBar('studio')}
+      <p class="sec-intro">Guided sessions with a timer. The level starts from your experience and goes up as you do more of them.</p>
+      <section class="sec"><div class="sec-h"><h2>🤸‍♀️ Pilates</h2>${levelSeg('pilates')}</div><p class="note">${oftenText('pilates')}Core, control and glutes. Good for a firm waist.</p>${lenCards('pilates', LENGTHS)}</section>
+      <section class="sec"><div class="sec-h"><h2>🧘‍♀️ Yoga</h2>${levelSeg('yoga')}</div><p class="note">${oftenText('yoga')}Mobility, balance and stretching. Ends with a position of your level.</p>${lenCards('yoga', LENGTHS)}</section>
+      <section class="sec"><div class="sec-h"><h2>🎯 Learn a position</h2>${levelSeg('learn.' + POSE)}</div>
+        <div class="pose-strip" data-row="pose">${poses.map(m => `<button class="pose-pick ${m.id === POSE ? 'on' : ''}" aria-pressed="${m.id === POSE}" data-act="studio-pose" data-v="${m.id}"><span class="fig-box">${thumb(m)}</span><b>${esc(m.name)}</b></button>`).join('')}</div>
+        <p class="note">${oftenText('learn.' + POSE)}${esc(MOVE[POSE].name)}: preparation first, then the position. The 10 minutes fit right after a workout.</p>${lenCards('learn.' + POSE, [10, ...LENGTHS])}</section>
+      <a class="plan flow" href="#/week"><span class="ch-emo">🗓️</span><div class="t"><b>Put it in my week</b><span>Plan my week finds the right days between your workouts</span></div>${small(ICON.next, 18)}</a>
+      ${by('pilates', { 1: 'Pilates, easy', 2: 'Pilates, medium', 3: 'Pilates, hard' })}${by('yoga', { '': 'Yoga poses' })}`;
+  }
   function movesView(kind) {
+    if (kind === 'studio' || kind === 'pilates' || kind === 'yoga') { studioView(); return; }
     const K = KINDS[kind];
     if (!K) { location.hash = '#/ex'; return; }
     setTop('Exercises');
@@ -61,7 +84,7 @@ export default function moveViews(H) {
     if (!m) { location.hash = '#/moves/mobility'; return; }
     if (m.kind === 'core') { H.navReplace(exHref(m.use)); return; }
     const K = KINDS[m.kind] || KINDS[m.kind === 'stretch' ? 'flex' : 'mobility'], a = areaOf(m);
-    const ch = CHALLENGES.find(c => c.pic === id), inFlows = FLOWS.filter(f => f.moves.includes(id));
+    const ch = CHALLENGES.find(c => c.pic === id), inFlows = FLOWS.filter(f => f.moves.includes(id)), mine = m.kind === 'pilates' || m.kind === 'yoga' ? [15, 30].map(x => FLOW[sessionId(m.kind, x, Math.max(levelFor(m.kind), m.level || 1))]).filter(f => f.moves.includes(id)) : [];
     setTop(m.name, { back: true });
     view.innerHTML = `${H.heroHTML(m)}
       <div class="ex-head"><h1>${esc(m.name)}</h1><div><span class="tag lvl">${TAG[m.kind]}</span><span class="tag">${m.dose}</span>${a ? `<span class="tag">${AREA_NAME[a]}</span>` : ''}${m.level ? `<span class="tag">${['', 'Easy', 'Medium', 'Hard'][m.level]}</span>` : ''}</div></div>
@@ -74,7 +97,7 @@ export default function moveViews(H) {
         ${ch ? `<a class="btn block" style="margin-top:8px" href="#/challenge/${ch.id}">${ch.emoji} ${esc(ch.name)}</a>` : ''}</section>` : ''}
       <section class="sec"><h2>${m.kind === 'pose' ? 'Muscles that work' : m.kind === 'flex' || m.kind === 'stretch' ? 'Muscles you stretch' : 'Muscles involved'}</h2>${H.musclePic(m.pri, m.sec_m)}
         <div class="legend list"><div class="small muted">Main</div>${H.legendRows(m.pri, 'is-pri')}${m.sec_m.length ? `<div class="small muted" style="margin-top:6px">Also</div>${H.legendRows(m.sec_m, 'is-sec')}` : ''}</div></section>
-      ${inFlows.length ? `<div class="group-title"><h2>In these routines</h2></div>${inFlows.map(flowCard).join('')}` : ''}
+      ${inFlows.length || mine.length ? `<div class="group-title"><h2>In these routines</h2></div>${[...mine, ...inFlows].map(flowCard).join('')}` : ''}
       <div class="follow-bar" id="follow-bar" hidden></div>
       <div class="cta two"><button class="btn primary" data-act="move-go" data-id="${id}">${ICON.play} Timer ${fmtClock(m.sec)}</button><button class="btn" data-act="move-add" data-id="${id}">${ICON.plus} Add to a workout</button></div>`;
     document.body.classList.add('has-cta');
@@ -161,12 +184,14 @@ export default function moveViews(H) {
       main = `<section class="hero-card empty-card"><span class="eyebrow">${S.doneToday ? 'Done for today' : 'Rest day'}</span><h2>${S.doneToday ? 'See you ' + rel(S.due) : 'Recover today'}</h2>
         <p class="muted small">Next ${rel(S.due)}, day ${S.i + 1}: ${esc(dayText(c, S.P[S.i]))}. ${S.due > addDays(today(), 1) ? 'Rest days are part of the plan.' : ''}</p>${c.group === 'Strength' ? '' : '<button class="btn block" data-act="ch-early">Do it now anyway</button>'}</section>`;
     } else {
-      const D = S.P[S.i];
+      const D = S.P[S.i], inside = challengesOn(today()).find(x => x.c === c)?.inside;
       main = `<section class="sec ch-today"><div class="sec-h"><h2>Day ${S.i + 1}${D.k === 'test' ? ': test' : ''}</h2><span class="small muted">${D.k === 'test' ? 'Warm up first' : `${S.work - S.done} to go`}</span></div>
         ${S.late ? `<div class="fit-note">${small(ICON.info, 18)}<span>Good to see you back. Do one set less today if it feels hard.</span></div>` : ''}
+        ${inside ? `<div class="fit-note ok">${small(ICON.dumbbell, 18)}<span>This day is in your workout. Tick the sets <a class="in-link" href="#/day/${today()}">there</a> or here, they count in both.</span></div>` : ''}
         ${D.k === 'test' ? `${testHTML(c)}<button class="btn primary block lg" data-act="ch-test">${small(ICON.check, 16)} Save the result</button>` : D.tasks.map((t, k) => taskHTML(c, st, S, t, k)).join('')}</section>`;
     }
     view.innerHTML = `${head}${main}
+      ${st.done ? '' : `<div class="btn-row two-btns" style="margin:10px 0"><a class="btn" href="#/week">${small(ICON.spark)} Fit it into my week</a><a class="btn" href="#/arrange">${small(ICON.cal)} Move its days</a></div>`}
       <section class="sec"><div class="sec-h"><h2>Progress</h2><span class="small muted">${S.done} of ${S.work} days${st.done ? '' : ` · ready about ${fmtDate(S.end, { day: 'numeric', month: 'short' })}`}</span></div>${grid(c, st, S)}</section>
       ${resultsHTML(c, st)}${about}${bar}`;
   }
@@ -180,6 +205,7 @@ export default function moveViews(H) {
     if (st.part?.i !== S.i) st.part = { i: S.i, done: {} };
     const t = S.P[S.i].tasks[k], was = st.part.done[k] || 0;
     st.part.done[k] = n; save();
+    tickWorkout(id, t, n);                              // the same sets in today's workout
     if (S.P[S.i].tasks.every((x, j) => (st.part.done[j] || 0) >= (x.sets || 1))) { finishDay(id, S.i); return; }
     if (t.sets && n > was) startRest(today(), k, { ex: t.ex, reps: t.unit === 's' ? `${t.n} s` : String(t.n) }, id);
     else if (restNow()?.ch === id) stopRest();
@@ -188,11 +214,11 @@ export default function moveViews(H) {
   function finishDay(id, i, v) {
     const c = CHALLENGE[id], st = db.challenges[id];
     if (restNow()?.ch === id) stopRest();
-    st.log[i] = v == null ? { date: today() } : { date: today(), v };
+    st.log[i] = v == null ? { date: today(), ...(st.part?.i === i ? { w: st.part } : {}) } : { date: today(), v };
     delete st.part; delete st.early;
     const S = statusOf(c, st, today());
     if (S.i === null) st.done = today();
-    save(); redraw(id);
+    save(); refreshLinks(); redraw(id);
     const R = c.test ? resultsOf(c, st) : [], gain = R.length > 1 ? `${result(c, R[0][1])} → ${result(c, R[R.length - 1][1])}` : '';
     if (st.done) party('🏅', 'Challenge complete!', `${esc(c.name)}: ${S.work} days done${gain ? ` · ${gain}` : ''}`);
     else party(v == null ? c.emoji : '⭐', v == null ? `Day ${i + 1} done!` : 'Test done!', `${v == null ? `${S.done} of ${S.work} days` : gain + '. Your next targets fit this result'} · next ${rel(S.due)}`);
@@ -263,6 +289,8 @@ export default function moveViews(H) {
     return v;
   };
   const acts = {
+    'studio-lv'(b) { const s = db.profile.studio || {}; db.profile.studio = { ...s, level: { ...s.level, [b.dataset.g]: Number(b.dataset.v) } }; save(); keepScroll(studioView); },
+    'studio-pose'(b) { const x = $('.pose-strip').scrollLeft; POSE = b.dataset.v; keepScroll(studioView); $('.pose-strip').scrollLeft = x; },
     'sec-go'(b) { H.navReplace(b.dataset.v ? `#/moves/${b.dataset.v}` : '#/ex'); },
     'ch-start'() {
       const id = here(), c = CHALLENGE[id], v = c.test ? value(c) : null;
@@ -270,7 +298,7 @@ export default function moveViews(H) {
       stopWatch();
       db.challenges[id] = { start: today(), log: {}, past: db.challenges[id]?.past || [], ...(c.test ? { base: v } : {}) };
       save(); challengeView(id); window.scrollTo(0, 0);
-      toast('Started. You find it on Today');
+      toast('Started. It can go into your workouts too', ['Plan my week', '#/week']);
     },
     'ch-again'() { const id = here(), st = db.challenges[id], R = resultsOf(CHALLENGE[id], st); db.challenges[id] = { past: [...(st.past || []), { start: st.start, done: st.done, res: R.map(x => x[1]) }] }; save(); challengeView(id); window.scrollTo(0, 0); },
     'ch-early'() { const id = here(), st = db.challenges[id]; st.early = statusOf(CHALLENGE[id], st, today()).i; save(); redraw(id); },
@@ -293,24 +321,16 @@ export default function moveViews(H) {
         const a = e.target.closest('[data-m]')?.dataset.m;
         if (!a) return;
         close();
-        if (a === 'undo') { delete st.log[last]; delete st.done; delete st.part; st.early = last; save(); redraw(id); }
+        if (a === 'undo') { delete st.log[last]; delete st.done; delete st.part; st.early = last; save(); refreshLinks(); redraw(id); }
         if (a === 'skip') finishDay(id, S.i);
-        if (a === 'stop' && confirm(`Stop "${c.name}" and delete its progress?`)) { if (restNow()?.ch === id) stopRest(); if (st.past?.length) db.challenges[id] = { past: st.past }; else delete db.challenges[id]; save(); challengeView(id); window.scrollTo(0, 0); }
+        if (a === 'stop' && confirm(`Stop "${c.name}" and delete its progress?`)) { if (restNow()?.ch === id) stopRest(); if (st.past?.length) db.challenges[id] = { past: st.past }; else delete db.challenges[id]; save(); refreshLinks(); challengeView(id); window.scrollTo(0, 0); }
       }));
     },
   };
-  // Today: what the challenges ask for
-  const todayHTML = () => {
-    const on = active();
-    return on.length ? `<section class="sec ch-sec"><div class="sec-h"><h2>Challenges</h2><a class="link-btn" href="#/challenges">All ${small(ICON.next, 14)}</a></div>${on.map(c => {
-      const st = db.challenges[c.id], S = statusOf(c, st, today()), go = open(st, S);
-      return `<a class="ch-row ${S.doneToday && !go ? 'done' : ''}" href="#/challenge/${c.id}"><span class="ch-emo">${c.emoji}</span><span class="t"><b>${esc(c.name)}</b><span>${go ? `Day ${S.i + 1}: ${esc(dayText(c, S.P[S.i]))}` : `${S.doneToday ? 'Done for today' : 'Rest day'} · next ${rel(S.due)}`}</span></span>${S.doneToday && !go ? `<span class="badge ok">${small(ICON.check, 13)}</span>` : small(ICON.next, 18)}</a>`;
-    }).join('')}</section>` : '';
-  };
-  // A day: the routines that were finished
-  const dayHTML = date => {
-    const l = Object.entries(db.flows[date] || {}).filter(([id, f]) => f.all && FLOW[id]);
-    return l.length ? `<section class="sec"><h2>Mobility and flexibility</h2>${l.map(([id]) => `<a class="ch-row done" href="#/flow/${id}"><span class="ch-emo">🧘‍♀️</span><span class="t"><b>${esc(FLOW[id].name)}</b><span>${flowMin(FLOW[id])} min</span></span><span class="badge ok">${small(ICON.check, 13)}</span></a>`).join('')}</section>` : '';
-  };
-  return { movesView, moveView, challengesView, challengeView, findMoves, flowFinished, nextOf, todayHTML, dayHTML, stopWatch, setCount, acts, taskName };
+  // Challenges that rest today: when they go on
+  const resting = skip => active().filter(c => !skip.includes(c.id)).map(c => {
+    const S = statusOf(c, db.challenges[c.id], today());
+    return `<a class="ch-row rest" href="#/challenge/${c.id}"><span class="ch-emo">${c.emoji}</span><span class="t"><b>${esc(c.name)}</b><span>${open(db.challenges[c.id], S) ? `Day ${S.i + 1}: ${esc(dayText(c, S.P[S.i]))}` : `Rest day · next ${rel(S.due)}`}</span></span>${small(ICON.next, 18)}</a>`;
+  }).join('');
+  return { movesView, moveView, challengesView, challengeView, findMoves, flowFinished, nextOf, resting, dayText, stopWatch, setCount, acts, taskName };
 }

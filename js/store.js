@@ -14,6 +14,8 @@ const DEFAULT = () => ({
   barKg: {},           // kind of bar -> its weight, where the user checked it
   flows: {},           // date -> { routine: { move: true, all: true } } guided routines done (flows.js)
   challenges: {},      // challenge -> start, first result, days done (challenges.js)
+  likes: {},           // exercise -> 1 favourite, -1 disliked (never suggested)
+  agenda: {},          // date -> [routine, ...] yoga, pilates, position and stretching sessions planned for that day (flows.js)
   mineInfo: {},        // exercise -> { from, last }: the level before the latest change, and the last day it was logged by then
 });
 
@@ -178,6 +180,10 @@ export function setLevel(id, level) {
   save();
 }
 
+// ---------- favourites and dislikes ----------
+export const likeOf = id => db.likes?.[id] || 0;
+export function setLike(id, v) { if (v) db.likes[id] = v; else delete db.likes[id]; save(); }
+
 // ---------- sessions ----------
 export function getSession(date) { return db.sessions[date]; }
 export function ensureSession(date, name) {
@@ -190,7 +196,7 @@ export function newItem(exId, sets = 3, reps, focus = '') {
 }
 export function applyTemplate(date, t, replace) {
   const s = ensureSession(date, t.name);
-  if (replace || !s.items.length) { s.items = []; s.name = t.name; s.done = false; }
+  if (replace || !s.items.length) { s.items = []; delete s.chs; s.name = t.name; s.done = false; }
   for (const it of t.items) if (EX[it.ex]) s.items.push(newItem(it.ex, it.sets, it.reps, it.focus || ''));
   s.tpl = t.id;
   save();

@@ -6,6 +6,10 @@ import { EX } from './data.js';
 import { db, today, latestBody, unit, addDays } from './store.js';
 import { exerciseTime, setWorkMin, SEC_PER_REP, SETUP, restFor } from './timing.js';
 import { kind, groupCredit } from './plancheck.js';
+import { FLOW, flowMin, flowMet, flowSets, flowStretch, isAfter } from './flows.js';
+import { CHALLENGE, planOf, taskItem } from './challenges.js';
+import { flowsOn, challengesOn, ownSession } from './agenda.js';
+import { taskSets } from './weekmix.js';
 
 // met: [easy, moderate, hard]. strength: the part of the time that is strength work by default.
 // areas: what that strength work trains by default. rate: sets credited per strength minute (see activityEffect).
@@ -56,7 +60,10 @@ export function activityEffect(a) {
   }
   return { cardio, sets, strong: strengthMin >= 20, strengthMin };
 }
-export function dayEffect(date) {
+// What a day has besides its workout: logged activities, yoga, Pilates and practice (done, or planned from today on) and
+// challenge days outside the workout. plan: { flows: [id], ch: [{ id, i, in }] } of a suggested week, in place of the planned
+// challenge days. stretch: minutes per area; poses: positions practised; after: long stretches come after the workout.
+export function dayEffect(date, plan = null) {
   const list = activitiesOn(date), out = { any: list.length > 0, cardio: 0, sets: {}, strong: false, names: list.map(activityName) };
   for (const a of list) {
     const e = activityEffect(a);
@@ -64,6 +71,25 @@ export function dayEffect(date) {
     out.strong = out.strong || e.strong;
     for (const [g, v] of Object.entries(e.sets)) out.sets[g] = (out.sets[g] || 0) + v;
   }
+  const more = s => { for (const [g, v] of Object.entries(s)) out.sets[g] = (out.sets[g] || 0) + v; };
+  const flows = new Map(flowsOn(date).filter(x => x.done || date >= today()).map(x => [x.f.id, x.f])), poses = new Set();
+  for (const id of plan?.flows || []) flows.set(id, FLOW[id]);
+  const chs = [...challengesOn(date).filter(x => !plan || x.done), ...(plan?.ch || []).map(x => ({ c: CHALLENGE[x.id], day: planOf(CHALLENGE[x.id], db.challenges[x.id])[x.i], inside: x.in }))];
+  for (const x of chs) {
+    if (!x.inside) more(taskSets(x.day.tasks.filter(t => t.ex)));
+    for (const t of x.day.tasks) if (t.flow) flows.set(t.flow, FLOW[t.flow]);
+    if (x.c.pic.startsWith('po-')) poses.add(x.c.pic);
+  }
+  out.stretch = {};
+  for (const f of flows.values()) {
+    more(flowSets(f)); flowStretch(f, out.stretch);
+    if (f.pose) poses.add(f.pose);
+    if (ownSession(f)) { out.any = true; out.names.push(f.kind === 'pilates' ? 'Pilates' : f.kind === 'yoga' ? 'Yoga' : 'Practice'); if (!flowsOn(date).some(x => x.f === f && x.done)) out.open = true; }
+  }
+  out.poses = [...poses];
+  out.after = [...flows.values()].some(f => isAfter(f) || f.kind === 'flex' || f.kind === 'pose');
+  const s = db.sessions[date];
+  if (s && (s.done || date < today())) flowStretch({ moves: Object.entries(s.routine?.stretch || {}).filter(([, on]) => on).map(([id]) => id) }, out.stretch);
   return out;
 }
 
@@ -116,7 +142,7 @@ export const planKcal = (items, kg = bodyKg()) => items.reduce((s, it) => s + ex
 export function countedItems(date) {
   const s = db.sessions[date];
   if (!s?.items?.length) return [];
-  const plan = it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps });
+  const plan = it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps, ...(it.ch ? { ch: it.ch } : {}) });
   if (date >= today() && !s.done) return s.items.map(plan);
   if (!s.items.some(it => it.sets.some(x => x.done))) return s.done ? s.items.map(plan) : [];
   return s.items.map(it => {
@@ -134,13 +160,24 @@ export function doneKcal(s, kg = bodyKg()) {
   if (!ticked) return s.done ? planKcal(s.items, kg) : 0;
   return s.items.reduce((sum, it) => sum + exerciseKcal(it, kg, true), 0);
 }
+// Routines and sessions that were finished, and the exercises of a challenge done outside the workout
+export const flowKcal = (f, kg = bodyKg()) => flowMet(f) * kg * (flowMin(f) / 60);
+export const challengeKcal = (x, kg = bodyKg()) => (x.inside ? 0 : planKcal(x.day.tasks.filter(t => t.ex).map(t => taskItem(t)), kg));
+export function extrasKcal(date, kg = bodyKg()) {
+  let done = 0, planned = 0;
+  const C = challengesOn(date), inCh = new Set(C.flatMap(x => x.day.tasks.filter(t => t.flow).map(t => t.flow)));
+  for (const x of flowsOn(date)) { const k = flowKcal(x.f, kg); if (x.done) done += k; else if (date >= today()) planned += k; inCh.delete(x.f.id); }
+  for (const x of C) { const k = challengeKcal(x, kg); if (x.done) done += k; else planned += k; if (!x.done) for (const t of x.day.tasks) if (t.flow && inCh.has(t.flow)) planned += flowKcal(FLOW[t.flow], kg); }
+  return { done, planned };
+}
 // One day: burned so far, and what the plan would still add (today and later)
 export function dayKcal(date) {
   const s = db.sessions[date], t = today(), kg = bodyKg();
   const acts = activitiesOn(date).reduce((n, a) => n + activityKcal(a, kg), 0);
   const done = doneKcal(s, kg);
   const left = s?.items?.length && date >= t && !s.done ? Math.max(0, planKcal(s.items, kg) - done) : 0;
-  return { done: done + (date <= t ? acts : 0), planned: left + (date > t ? acts : 0), workout: done, activities: acts };
+  const x = extrasKcal(date, kg);
+  return { done: done + x.done + (date <= t ? acts : 0), planned: left + x.planned + (date > t ? acts : 0), workout: done, activities: acts, extras: x.done };
 }
 export function weekKcal(start) {
   const days = [0, 1, 2, 3, 4, 5, 6].map(n => ({ date: addDays(start, n), ...dayKcal(addDays(start, n)) }));

@@ -1,7 +1,9 @@
 // Guided routines for days with or without a workout: mobility, flexibility and the way to each cool position.
 // Days they were done are kept in db.flows: date -> { routine: { move: true, all: true } }.
 import { MOVES, MOVE, totalMin } from './mobility.js';
-import { db, save, today, addDays } from './store.js';
+import { EX, MUSCLES } from './data.js';
+import { SESSIONS, LENGTHS, sessionId, poseDay } from './sessions.js';
+import { db, save, today, addDays, profileLevel } from './store.js';
 
 export const KINDS = {
   mobility: { name: 'Mobility', tag: 'Mobility', one: 'drill', note: 'Move slowly through the biggest range you control. No pain, no forcing.',
@@ -10,6 +12,8 @@ export const KINDS = {
     intro: 'Longer stretches that make you more flexible over the weeks. Do them warm: after training, a walk or 5 minutes of mobility.' },
   pose: { name: 'Positions', tag: 'Position', one: 'position', note: 'Only when you are warm. Leave the position while you still control it, not when you fall out of it.',
     intro: 'Splits, bridge, crow, handstand and more. Each one shows the steps that get you there.' },
+  pilates: { name: 'Pilates', tag: 'Pilates', one: 'exercise', note: 'Slow and exact. Breathe out on the hard part and keep your belly button pulled in.', intro: '' },
+  yoga: { name: 'Yoga', tag: 'Yoga', one: 'pose', note: 'Breathe through your nose, slowly. Go only as far as your breath stays calm.', intro: '' },
 };
 export const AREA_NAME = { hips: 'Hips', legs: 'Legs', spine: 'Back and spine', shoulders: 'Shoulders and chest', ankles: 'Ankles', wrists: 'Wrists' };
 export const POSE_LEVEL = { 1: 'Start here', 2: 'Next step', 3: 'Big goals' };
@@ -19,9 +23,12 @@ export const areaOf = m => m.area || AREA_OF[m.id] || null;
 export const listOf = kind => MOVES.filter(m => m.kind === kind || (areaOf(m) && ((kind === 'flex' && m.kind === 'stretch') || (kind === 'mobility' && m.kind === 'warmup'))));
 // one side after the other, so the timer says when to switch (not for moves that change sides with every rep)
 const EVERY_REP = new Set(['mo-90-90', 'mo-cossack', 'wu-dead-bug', 'co-dead-bug', 'co-bird-dog']);
-export const twoSided = m => /each (side|leg|way|arm)/i.test(m.dose) && !EVERY_REP.has(m.id);
+export const twoSided = m => /each (side|leg|way|arm)/i.test(m.dose) && !EVERY_REP.has(m.id) && !m.every;
 
 export const FLOWS = [
+  { id: 'after-legs', kind: 'flex', name: 'After leg day', sub: 'Long stretches for hips and legs while they are warm', moves: ['fl-down-dog', 'fl-lizard', 'fl-half-split', 'fl-pigeon', 'fl-frog'] },
+  { id: 'after-upper', kind: 'flex', name: 'After upper body', sub: 'Shoulders, chest and back while they are warm', moves: ['fl-wrist', 'fl-puppy', 'mo-thread-needle', 'st-chest', 'fl-table', 'st-cobra', 'fl-twist', 'st-childs-pose'] },
+  { id: 'after-full', kind: 'flex', name: 'After a full-body workout', sub: 'The big areas: legs, hips, back and shoulders', moves: ['fl-down-dog', 'fl-half-split', 'fl-pigeon', 'fl-puppy', 'fl-twist'] },
   { id: 'morning', kind: 'mobility', name: 'Morning mobility', sub: 'Wakes up your spine, hips and shoulders', moves: ['wu-cat-cow', 'mo-open-book', 'mo-90-90', 'mo-lunge-turn', 'mo-squat-hold', 'mo-roll-down'] },
   { id: 'desk', kind: 'mobility', name: 'After a day of sitting', sub: 'Front of the hips, upper back, chest and neck', moves: ['mo-lunge-turn', 'st-hip-flexor', 'mo-wall-slide', 'mo-open-book', 'st-chest', 'st-neck'] },
   { id: 'deep-squat', kind: 'mobility', name: 'Deeper squat', sub: 'Ankles and hips. Good before leg day', moves: ['mo-ankle-wall', 'mo-90-90', 'mo-cossack', 'mo-squat-hold'] },
@@ -39,11 +46,40 @@ export const FLOWS = [
 ];
 // The way to a position: what prepares it, then the position itself
 const CORE = { 'x:plank': 'co-plank', 'x:hollow-hold': 'co-hollow', 'x:side-plank': 'co-side-plank', 'x:dead-bug': 'co-dead-bug' };
-export const FLOW = Object.fromEntries(FLOWS.map(f => [f.id, f]));
+export const FLOW = { ...Object.fromEntries(FLOWS.map(f => [f.id, f])), ...SESSIONS };
 for (const p of MOVES.filter(m => m.kind === 'pose')) FLOW['to-' + p.id] = { id: 'to-' + p.id, kind: 'pose', name: `${p.name}: step by step`, sub: 'Preparation, then the position', pose: p.id, moves: [...new Set(p.way.map(w => CORE[w] || w))].filter(w => MOVE[w]).concat(p.id) };
 for (const m of MOVES) FLOW['one-' + m.id] = { id: 'one-' + m.id, kind: m.kind, name: m.name, sub: m.dose, one: m.id, moves: [m.id] };
 export const flowMoves = f => f.moves.map(id => MOVE[id]).filter(Boolean);
-export const flowMin = f => totalMin(flowMoves(f));
+export const flowMin = f => f.min || totalMin(flowMoves(f));
+export { LENGTHS, sessionId, poseDay };
+
+// What a routine adds to the week. Guided sets are easier than the sets of a workout, so each counts for half a set
+// (this app's own cautious estimate). MET: Pilates 2.8 (02105), yoga 2.7 (02185), stretching and mobility 2.3 (02175).
+export function flowSets(f) {
+  const out = {};
+  for (const m of flowMoves(f)) for (const g of m.trains || (m.kind === 'core' ? [...new Set(EX[m.use].pri.map(x => MUSCLES[x].group))] : [])) out[g] = (out[g] || 0) + 0.5;
+  delete out.back;                                   // the lower back is not what the back targets measure
+  return out;
+}
+export const flowMet = f => ({ pilates: 2.8, yoga: 2.7 })[f.kind] || 2.3;
+// Minutes of holding stretches per area, per side for two-sided ones
+export function flowStretch(f, out = {}) {
+  for (const m of flowMoves(f)) { const a = areaOf(m); if (a && (m.kind === 'flex' || m.kind === 'stretch' || (m.kind === 'yoga' && m.id !== 'yo-rest'))) out[a] = (out[a] || 0) + m.sec / 60 / (twoSided(m) ? 2 : 1); else if (m.id === 'po-front-split' || m.id === 'po-middle-split') for (const x of ['legs', 'hips']) out[x] = (out[x] || 0) + m.sec / 120; }
+  return out;
+}
+// ---------- planned sessions ----------
+export const agendaOf = date => (db.agenda?.[date] || []).filter(id => FLOW[id]);
+export function setAgenda(date, ids) { if (ids.length) db.agenda[date] = [...new Set(ids)]; else delete db.agenda[date]; }
+export const isSession = f => !!f.group;              // yoga, Pilates or position practice
+export const isAfter = f => f.id.startsWith('after-') || (f.pose && f.min === 10);      // meant for right after a workout
+// How often a kind of session was finished, and the level that goes with it: your experience, plus one after 8 sessions
+export const timesDone = group => Object.values(db.flows).reduce((n, d) => n + Object.entries(d).filter(([id, f]) => f.all && FLOW[id] && (FLOW[id].group === group || (group.startsWith('learn.') && id === 'to-' + group.slice(6)))).length, 0);
+export function levelFor(group) {
+  const own = db.profile.studio?.level?.[group];
+  if (own) return own;
+  const n = timesDone(group);
+  return group.startsWith('learn.') ? (n < 6 ? 1 : n < 18 ? 2 : 3) : Math.min(3, 1 + Math.min(1, profileLevel()) + Math.floor(n / 8));
+}
 
 export const flowDone = (id, date = today()) => db.flows[date]?.[id] || {};
 export function setFlowDone(id, move, on, date = today()) {
@@ -60,10 +96,10 @@ export function setFlowDone(id, move, on, date = today()) {
 // stretching of workouts. Only holds count, not drills.
 export function stretchMinutes(to = today()) {
   const out = { hips: 0, legs: 0, spine: 0, shoulders: 0 };
-  const take = id => { const m = MOVE[id], a = m && areaOf(m); if (a in out && (m.kind === 'flex' || m.kind === 'stretch')) out[a] += m.sec / 60 / (twoSided(m) ? 2 : 1); };
+  const take = id => { const m = MOVE[id], a = m && areaOf(m); if (a in out && (m.kind === 'flex' || m.kind === 'stretch' || (m.kind === 'yoga' && m.id !== 'yo-rest'))) out[a] += m.sec / 60 / (twoSided(m) ? 2 : 1); };
   for (let i = 0; i < 7; i++) {
     const d = addDays(to, -i);
-    for (const f of Object.values(db.flows[d] || {})) Object.keys(f).forEach(take);
+    for (const f of Object.values(db.flows[d] || {})) new Set(Object.keys(f)).forEach(take);
     for (const [id, on] of Object.entries(db.sessions[d]?.routine?.stretch || {})) if (on) take(id);
   }
   return out;
