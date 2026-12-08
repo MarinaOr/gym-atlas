@@ -2,7 +2,7 @@
 // Days they were done are kept in db.flows: date -> { routine: { move: true, all: true } }.
 import { MOVES, MOVE, totalMin } from './mobility.js';
 import { EX, MUSCLES } from './data.js';
-import { SESSIONS, LENGTHS, sessionId, poseDay } from './sessions.js';
+import { SESSIONS, LENGTHS, sessionId, poseDay, MAKE_KINDS, PARTS } from './sessions.js';
 import { db, save, today, addDays, profileLevel } from './store.js';
 
 export const KINDS = {
@@ -49,6 +49,24 @@ const CORE = { 'x:plank': 'co-plank', 'x:hollow-hold': 'co-hollow', 'x:side-plan
 export const FLOW = { ...Object.fromEntries(FLOWS.map(f => [f.id, f])), ...SESSIONS };
 for (const p of MOVES.filter(m => m.kind === 'pose')) FLOW['to-' + p.id] = { id: 'to-' + p.id, kind: 'pose', name: `${p.name}: step by step`, sub: 'Preparation, then the position', pose: p.id, moves: [...new Set(p.way.map(w => CORE[w] || w))].filter(w => MOVE[w]).concat(p.id) };
 for (const m of MOVES) FLOW['one-' + m.id] = { id: 'one-' + m.id, kind: m.kind, name: m.name, sub: m.dose, one: m.id, moves: [m.id] };
+// The sessions the user made. A deleted one that was done stays known, for the days in the log (gone).
+export function loadOwn() {
+  for (const id of Object.keys(FLOW)) if (id.startsWith('my-')) delete FLOW[id];
+  for (const s of db.mySessions || []) {
+    const moves = s.moves.filter(id => MOVE[id]);
+    if (moves.length && MAKE_KINDS[s.make]) FLOW[s.id] = { id: s.id, own: true, gone: s.gone, name: s.name, make: s.make, focus: s.focus, level: s.level, moves, group: s.make, kind: { stretch: 'flex', mix: 'yoga' }[s.make] || s.make,
+      sub: [MAKE_KINDS[s.make][0], s.focus.map(p => PARTS[p]).join(', '), ['', 'Easy', 'Medium', 'Hard'][s.level]].filter(Boolean).join(' · ') };
+  }
+}
+loadOwn();
+export const ownFlows = () => (db.mySessions || []).filter(s => !s.gone && FLOW[s.id]).map(s => FLOW[s.id]);
+export function saveOwn(s) { const L = db.mySessions ||= [], i = L.findIndex(x => x.id === s.id); if (i < 0) L.unshift(s); else L[i] = s; loadOwn(); save(); }
+export function dropOwn(id) {
+  for (const d of Object.keys(db.agenda)) if (d >= today() && !db.flows[d]?.[id]?.all) setAgenda(d, db.agenda[d].filter(x => x !== id));
+  const used = Object.values(db.flows).some(d => d[id]) || Object.values(db.agenda).some(l => l.includes(id));
+  db.mySessions = used ? db.mySessions.map(s => (s.id === id ? { ...s, gone: true } : s)) : db.mySessions.filter(s => s.id !== id);
+  loadOwn(); save();
+}
 export const flowMoves = f => f.moves.map(id => MOVE[id]).filter(Boolean);
 export const flowMin = f => f.min || totalMin(flowMoves(f));
 export { LENGTHS, sessionId, poseDay };

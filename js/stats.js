@@ -121,7 +121,7 @@ export function stats(period = '4w') {
       add(min, k);
       if (!ownSession(f)) continue;
       activities++; if (bk) bk.activities++;
-      const x = byActivity[f.group] = byActivity[f.group] || { f, n: 0, min: 0, kcal: 0 };
+      const key = f.own ? f.id : f.group, x = byActivity[key] = byActivity[key] || { f, n: 0, min: 0, kcal: 0 };
       x.n++; x.min += min; x.kcal += k;
     }
     for (const x of challengesOn(d)) if (x.done && !x.inside) add(x.day.tasks.filter(y => y.ex).reduce((n, y) => { const [a, b] = exerciseTime(taskItem(y)); return n + (a + b) / 2; }, 0), challengeKcal(x, kg));

@@ -918,9 +918,6 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .goal-grid .opt:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
 /* ---------- mobility, flexibility, positions ---------- */
-.sec-bar { display: grid; grid-template-columns: 1.1fr 1fr 1.1fr 1fr; width: 100%; margin-bottom: 12px; }
-.sec-bar button { padding: 8px 2px; font-size: 13px; min-height: 40px; }
-.sec-bar button.on { color: var(--accent); }
 .sec-intro { margin: 2px 2px 12px; color: var(--muted); font-size: 14px; }
 .in-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .plan.flow > svg { color: var(--dim); flex: none; }
@@ -997,9 +994,6 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .hd-opts .btn.on { border-color: var(--accent); color: var(--accent); }
 
 /* ---------- yoga, Pilates, practice and challenges in the week ---------- */
-.sec-bar { grid-template-columns: repeat(6, 1fr); row-gap: 3px; grid-auto-flow: row; }
-.sec-bar button { grid-column: span 2; }
-.sec-bar button:nth-child(n + 4) { grid-column: span 3; }
 .toast button { color: color-mix(in srgb, var(--accent) 60%, #fff); font-weight: 700; padding: 4px 6px; margin: -4px 0; }
 :root[data-theme="light"] .toast button { color: #ffb3b6; }
 .lnk2 { display: inline-flex; gap: 14px; }
@@ -1091,3 +1085,11 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .ms-f label { font-weight: 600; } .ms-f input { width: 100%; padding: 10px 12px; border-radius: 11px; background: var(--bg); border: 1px solid var(--line); outline: none; text-align: center; font-weight: 700; } .ms-f input:focus { border-color: var(--accent); }
 .ms-tip { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; align-items: center; font-size: 13px; color: var(--muted); } .ms-tip:empty { display: none; } .ms-tip span:last-child:not(.ms-use + span) { grid-column: 1 / -1; }
 .ms-why { margin-top: 14px; font-size: 13px; color: var(--muted); } .ms-why summary { min-height: 40px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; } .ms-why p { margin: 0 0 8px; }
+/* two choices with an icon: Strength or Positions, Strength or Yoga & Pilates */
+.big-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.big-seg button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-weight: 700; font-size: 15.5px; color: var(--muted); }
+.big-seg button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.plans-how { grid-template-columns: 1fr 1fr; margin-bottom: 14px; } .plans-how button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; font-size: 14.5px; } .plans-how button.on { color: var(--accent); }
+.plan-actions + .big-seg { margin-top: 16px; margin-bottom: 8px; }
+.plans-list > .feature:first-child { background: var(--card); border-color: var(--line); } .plans-list > :first-child { margin-top: 0; }
+.mk-kinds { grid-template-columns: repeat(4, 1fr); } .ppic .r3d { width: 100%; height: 100%; object-fit: cover; }

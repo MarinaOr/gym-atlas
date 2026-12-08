@@ -3,7 +3,7 @@
 // app.js passes its helpers in H. The data side is in agenda.js.
 import { EX } from './data.js';
 import { MOVE } from './mobility.js';
-import { FLOW, flowMin, levelFor, sessionId, agendaOf, setAgenda, isAfter, isSession, listOf } from './flows.js';
+import { FLOW, flowMin, levelFor, sessionId, agendaOf, setAgenda, isAfter, isSession, listOf, ownFlows } from './flows.js';
 import { STUDIO_HOW, STUDIO_KINDS, studioOf, goalsOf } from './goals.js';
 import { flowsOn, challengesOn, ownSession, hasItems, started, blocked, moveWorkout, pushChain, pushLater, moveFlow, moveChallenge, snapshot, link, unlink } from './agenda.js';
 import { db, save, today, addDays, parseISO, fmtDate, likeOf, setLike } from './store.js';
@@ -11,7 +11,7 @@ import { db, save, today, addDays, parseISO, fmtDate, likeOf, setLike } from './
 const WORD = ['', 'Easy', 'Medium', 'Hard'];
 export const flowEmoji = f => (f.kind === 'pilates' ? '🤸‍♀️' : f.group?.startsWith('learn.') || f.kind === 'pose' ? '🎯' : f.kind === 'mobility' ? '🌅' : '🧘‍♀️');
 // "Yoga", "Pilates", "Front split practice": short names for badges and the calendar
-export const flowShort = f => (f.kind === 'pilates' && f.group ? 'Pilates' : f.kind === 'yoga' && f.group ? 'Yoga' : f.pose ? `${MOVE[f.pose].name} practice` : f.name);
+export const flowShort = f => (f.own ? f.name : f.kind === 'pilates' && f.group ? 'Pilates' : f.kind === 'yoga' && f.group ? 'Yoga' : f.pose ? `${MOVE[f.pose].name} practice` : f.name);
 
 export default function weekViews(H) {
   const { $, view, esc, small, ICON, thumb, setTop, sheet, sheetHead, toast, keepScroll, redraw, scoreOf } = H;
@@ -75,15 +75,16 @@ export default function weekViews(H) {
   // ---------- choose a session ----------
   function sessionSheet(title, onPick, after = false) {
     const S = studioOf(db.profile), poses = [...new Set([...S.poses, ...listOf('pose').map(m => m.id)])];
+    const own = ownFlows();
     let group = S.kinds[0] === 'pilates' ? 'pilates' : 'yoga', pose = S.poses[0] || 'po-front-split';
     sheet(`${sheetHead(title)}<div class="sheet-body" data-s="body"></div>`, (el, close) => {
       const body = el.querySelector('[data-s="body"]');
       const draw = () => {
-        const g = group === 'learn' ? `learn.${pose}` : group, lv = levelFor(g), mins = group === 'learn' ? [10, 15, 30, 45] : [15, 30, 45];
-        body.innerHTML = `<div class="seg wide">${[['pilates', 'Pilates'], ['yoga', 'Yoga'], ['learn', 'Positions'], ['short', 'Stretching']].map(([k, l]) => `<button data-g="${k}" class="${group === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        const named = group === 'short' || group === 'own', g = group === 'learn' ? `learn.${pose}` : group, lv = levelFor(g), mins = group === 'learn' ? [10, 15, 30, 45] : [15, 30, 45];
+        body.innerHTML = `<div class="seg wide">${[['pilates', 'Pilates'], ['yoga', 'Yoga'], ['learn', 'Positions'], ['short', 'Stretching'], ...(own.length ? [['own', 'Mine']] : [])].map(([k, l]) => `<button data-g="${k}" class="${group === k ? 'on' : ''}">${l}</button>`).join('')}</div>
           ${group === 'learn' ? `<div class="chips wrap" style="margin:12px 0 4px">${poses.map(id => `<button class="chip ${pose === id ? 'on' : ''}" data-p="${id}">${esc(MOVE[id].name)}</button>`).join('')}</div>` : ''}
-          <div style="margin-top:12px">${(group === 'short' ? ['after-legs', 'after-upper', 'after-full', 'morning', 'hips', 'relax'] : mins.map(m => sessionId(g, m, lv))).map(id => FLOW[id]).filter(Boolean).map(f => `<button class="opt" data-id="${f.id}"><span class="ch-emo">${flowEmoji(f)}</span><div><b>${group === 'short' ? esc(f.name) : `${flowMin(f)} min`}</b><span>${group === 'short' ? `${flowMin(f)} min · ${esc(f.sub)}` : `${WORD[f.level]} · ${f.moves.length} moves${isAfter(f) ? ' · good right after a workout' : ''}`}</span></div></button>`).join('')}</div>
-          <p class="note">Change the level under Exercises, Yoga & Pilates.</p>`;
+          <div style="margin-top:12px">${(group === 'own' ? own.map(f => f.id) : group === 'short' ? ['after-legs', 'after-upper', 'after-full', 'morning', 'hips', 'relax'] : mins.map(m => sessionId(g, m, lv))).map(id => FLOW[id]).filter(Boolean).map(f => `<button class="opt" data-id="${f.id}"><span class="ch-emo">${flowEmoji(f)}</span><div><b>${named ? esc(f.name) : `${flowMin(f)} min`}</b><span>${named ? `${flowMin(f)} min · ${esc(f.sub)}` : `${WORD[f.level]} · ${f.moves.length} moves${isAfter(f) ? ' · good right after a workout' : ''}`}</span></div></button>`).join('')}</div>
+          ${named ? '' : '<p class="note">Change the level in Plans, Yoga & Pilates, Ready-made.</p>'}`;
       };
       if (after) group = 'short';
       el.addEventListener('click', e => {

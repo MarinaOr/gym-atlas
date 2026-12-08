@@ -1,17 +1,18 @@
-// Screens for mobility, flexibility and positions (#/moves/<kind>, #/move/<id>) and for the challenges
+// Screens for the positions (#/moves/<type>, #/move/<id>), yoga and Pilates in Plans, creating a session (#/make) and the challenges
 // (#/challenges, #/challenge/<id>). app.js passes its helpers in H and shows the routines (#/flow/<id>).
 import { EX, MUSCLES } from './data.js';
 import { MOVE } from './mobility.js';
-import { KINDS, AREA_NAME, POSE_LEVEL, areaOf, listOf, FLOWS, FLOW, flowMoves, flowMin, flowDone, stretchMinutes, FLEX_SOURCES, LENGTHS, sessionId, levelFor, timesDone } from './flows.js';
+import { KINDS, AREA_NAME, POSE_LEVEL, areaOf, listOf, FLOWS, FLOW, flowMoves, flowMin, flowDone, stretchMinutes, FLEX_SOURCES, LENGTHS, sessionId, levelFor, timesDone, ownFlows, saveOwn, dropOwn, agendaOf, setAgenda } from './flows.js';
+import { PARTS, partsOf, MAKE_KINDS, MAKE_MIN, compose, otherMove } from './sessions.js';
 import { studioOf } from './goals.js';
 import { refreshLinks, tickWorkout, challengesOn } from './agenda.js';
 import { CHALLENGES, CHALLENGE, taskText, unitText, statusOf, resultsOf } from './challenges.js';
-import { db, save, today, addDays, fmtDate } from './store.js';
+import { db, save, today, addDays, fmtDate, uid } from './store.js';
 import { startRest, stopRest, restNow, restFor, restText } from './rest.js';
 
-export const TAG = { warmup: 'Warm-up', stretch: 'Stretch', core: 'Core', mobility: 'Mobility', flex: 'Flexibility', pose: 'Position', pilates: 'Pilates', yoga: 'Yoga' };
-const SECTIONS = [['', 'Exercises'], ['mobility', 'Mobility'], ['flex', 'Flexibility'], ['pose', 'Positions'], ['studio', 'Yoga & Pilates']];
-export const sectionBar = on => `<div class="seg sec-bar">${SECTIONS.map(([k, l]) => `<button class="${k === on ? 'on' : ''}" ${k === on ? 'aria-current="page"' : ''} data-act="sec-go" data-v="${k}">${l}</button>`).join('')}</div>`;
+export const TAG = { warmup: 'Warm-up', stretch: 'Stretch', core: 'Core', mobility: 'Mobility', flex: 'Stretch', pose: 'Position', pilates: 'Pilates', yoga: 'Yoga' };
+// [filter, name, picture] in the list of positions
+const TYPES = [['all', 'All', 'po-dancer'], ['flex', 'Stretches', 'fl-pigeon'], ['mobility', 'Mobility', 'mo-lunge-turn'], ['yoga', 'Yoga', 'yo-warrior-2'], ['pilates', 'Pilates', 'pi-teaser'], ['pose', 'Splits & skills', 'po-front-split']];
 
 export default function moveViews(H) {
   const { $, view, esc, small, ICON, thumb, setTop, sheet, sheetHead, toast, exHref, fmtClock, beep, party, keepScroll } = H;
@@ -30,49 +31,99 @@ export default function moveViews(H) {
     return `<section class="sec"><div class="sec-h"><h2>Stretching, last 7 days</h2></div><div class="st-min">${Object.entries(M).map(([a, v]) => `<div><span>${AREA_NAME[a]}</span><div class="progress" role="img" aria-label="${Math.round(v)} of ${GOAL} minutes"><span class="${v >= GOAL ? 'full' : ''}" style="width:${Math.min(100, v / GOAL * 100)}%"></span></div><b>${v && v < 1 ? '<1' : Math.round(v)}<small> / ${GOAL} min</small></b></div>`).join('')}</div>
       <p class="note">Most of the gain comes from about 10 minutes a week. Only areas you want to improve need that much. Stretching after workouts counts too.</p></section>`;
   }
-  // Yoga and Pilates: sessions in three lengths and levels, practice for each position, and all the moves
+  // Exercises: strength or positions
+  const sectionBar = on => H.bigSeg('sec-go', [['', ICON.dumbbell, 'Strength'], ['pos', ICON.pose, 'Positions']], on);
+
+  // ---------- yoga and Pilates in Plans ----------
+  // Ready-made: sessions in three lengths and levels, practice for each position, stretching and mobility routines
   let POSE = null;
   const levelSeg = g => `<div class="seg" role="group" aria-label="Level">${['Easy', 'Medium', 'Hard'].map((l, i) => `<button data-act="studio-lv" data-g="${g}" data-v="${i + 1}" class="${levelFor(g) === i + 1 ? 'on' : ''}" aria-pressed="${levelFor(g) === i + 1}">${l}</button>`).join('')}</div>`;
   const lenCards = (g, mins) => `<div class="len-row">${mins.map(m => { const f = FLOW[sessionId(g, m, levelFor(g))]; return `<a class="len ${flowDone(f.id).all ? 'done' : ''}" href="#/flow/${f.id}"><span class="fig-box">${thumb(MOVE[f.pose && m === 10 ? f.pose : f.moves[Math.floor(f.moves.length * 0.6)]])}</span><b>${m} min</b><small>${f.moves.length} moves</small></a>`; }).join('')}</div>`;
   const oftenText = g => { const n = timesDone(g); return n ? `Done ${n} time${n === 1 ? '' : 's'}. ` : ''; };
-  function studioView() {
-    setTop('Exercises');
+  const routines = kind => FLOWS.filter(f => f.kind === kind).map(flowCard).join('');
+  function readyHTML() {
     const S = studioOf(db.profile), poses = listOf('pose');
     POSE = POSE || S.chosen[0] || 'po-front-split';
-    const by = (kind, names) => Object.entries(names).map(([k, name]) => { const ms = listOf(kind).filter(m => !k || String(m.level) === k); return ms.length ? `<div class="group-title"><h2>${name}</h2><span>${ms.length}</span></div><div class="grid">${ms.map(moveCard).join('')}</div>` : ''; }).join('');
-    view.innerHTML = `${sectionBar('studio')}
-      <p class="sec-intro">Guided sessions with a timer. The level starts from your experience and goes up as you do more of them.</p>
+    return `<p class="sec-intro">Guided sessions with a timer. The level starts from your experience and goes up as you do more of them.</p>
       <section class="sec"><div class="sec-h"><h2>🤸‍♀️ Pilates</h2>${levelSeg('pilates')}</div><p class="note">${oftenText('pilates')}Core, control and glutes. Good for a firm waist.</p>${lenCards('pilates', LENGTHS)}</section>
       <section class="sec"><div class="sec-h"><h2>🧘‍♀️ Yoga</h2>${levelSeg('yoga')}</div><p class="note">${oftenText('yoga')}Mobility, balance and stretching. Ends with a position of your level.</p>${lenCards('yoga', LENGTHS)}</section>
       <section class="sec"><div class="sec-h"><h2>🎯 Learn a position</h2>${levelSeg('learn.' + POSE)}</div>
         <div class="pose-strip" data-row="pose">${poses.map(m => `<button class="pose-pick ${m.id === POSE ? 'on' : ''}" aria-pressed="${m.id === POSE}" data-act="studio-pose" data-v="${m.id}"><span class="fig-box">${thumb(m)}</span><b>${esc(m.name)}</b></button>`).join('')}</div>
         <p class="note">${oftenText('learn.' + POSE)}${esc(MOVE[POSE].name)}: preparation first, then the position. The 10 minutes fit right after a workout.</p>${lenCards('learn.' + POSE, [10, ...LENGTHS])}</section>
-      <a class="plan flow" href="#/week"><span class="ch-emo">🗓️</span><div class="t"><b>Put it in my week</b><span>Plan my week finds the right days between your workouts</span></div>${small(ICON.next, 18)}</a>
-      ${by('pilates', { 1: 'Pilates, easy', 2: 'Pilates, medium', 3: 'Pilates, hard' })}${by('yoga', { '': 'Yoga poses' })}`;
+      <div class="group-title"><h2>Stretching</h2></div>${routines('flex')}${weekStretch()}
+      <div class="group-title"><h2>Mobility</h2></div>${routines('mobility')}
+      <div class="group-title"><h2>Balance, bridge and hands</h2></div>${routines('pose')}
+      <section class="sec"><h2>What research says about stretching</h2><ul class="cues">${FLEX_SOURCES.map(s => `<li>${s.text} <a class="fi-src" href="${s.url}" target="_blank" rel="noopener">${s.cite}</a></li>`).join('')}</ul></section>`;
   }
+  function mineHTML() {
+    const L = ownFlows();
+    return `<button class="feature" data-act="mk-open"><span class="ic">${ICON.spark}</span><div><b>Create a session for me</b><span>Yoga, Pilates or stretching: choose the part of the body, time and level</span></div>${small(ICON.next, 20)}</button>
+      <div class="group-title"><h2>My sessions</h2><span>${L.length}</span></div>
+      ${L.length ? L.map(flowCard).join('') : '<div class="sec small muted" style="margin-top:0">Sessions you create appear here.</div>'}`;
+  }
+
+  // ---------- create a session (#/make) ----------
+  const MK = { id: '', kind: 'pilates', focus: [], min: 20, level: 0, seed: 1, moves: null, name: '' };
+  const mkLevel = () => MK.level || levelFor(MK.kind === 'pilates' ? 'pilates' : 'yoga');
+  const mkNew = () => { MK.moves = null; keepScroll(makeView); };
+  const mkName = () => `${MK.kind === 'mix' ? 'Yoga & Pilates' : MAKE_KINDS[MK.kind][0]}${MK.focus.length ? ': ' + MK.focus.map(p => PARTS[p].toLowerCase()).join(', ') : ''}`;
+  function mkStore() {
+    const id = MK.id || 'my-' + uid();
+    saveOwn({ id, name: MK.name.trim() || mkName(), make: MK.kind, focus: [...MK.focus], level: mkLevel(), moves: [...MK.moves] });
+    Object.assign(MK, { id: '', moves: null, name: '', seed: MK.seed + 1 });
+    return id;
+  }
+  const pickTile = (act, v, label, on, m) => `<button class="pchoice ${on ? 'on' : ''}" aria-pressed="${on}" data-act="${act}" data-v="${v}"><span class="ppic">${thumb(m)}</span><span class="plabel">${label}</span></button>`;
+  const seg = (act, list, on) => `<div class="seg wide">${list.map(([v, l]) => `<button data-act="${act}" data-v="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${l}</button>`).join('')}</div>`;
+  function makeView() {
+    setTop(MK.id ? 'Change your session' : 'Create a session', { back: '#/plans' });
+    const level = mkLevel();
+    MK.moves ||= compose({ ...MK, level }, areaOf);
+    const ms = MK.moves.map(id => MOVE[id]), f = { moves: MK.moves };
+    view.innerHTML = `<section class="sec" style="margin-top:0"><h2>1 · What would you like to do?</h2>
+        <div class="pgrid mk-kinds">${Object.entries(MAKE_KINDS).map(([k, [l, , , pic]]) => pickTile('mk-kind', k, l, MK.kind === k, MOVE[pic])).join('')}</div><p class="note">${MAKE_KINDS[MK.kind][1]}.</p></section>
+      <section class="sec"><h2>2 · Extra for</h2><div class="chips wrap"><button class="chip ${MK.focus.length ? '' : 'on'}" data-act="mk-part" data-v="">Whole body</button>${Object.entries(PARTS).map(([k, l]) => `<button class="chip ${MK.focus.includes(k) ? 'on' : ''}" aria-pressed="${MK.focus.includes(k)}" data-act="mk-part" data-v="${k}">${l}</button>`).join('')}</div></section>
+      <section class="sec"><h2>3 · Time and level</h2>${seg('mk-min', MAKE_MIN.map(m => [m, `${m} min`]), MK.min)}<div style="height:8px"></div>${seg('mk-level', [[1, 'Easy'], [2, 'Medium'], [3, 'Hard']], level)}</section>
+      <div class="group-title"><h2>Your session</h2><span>${ms.length} moves · about ${flowMin(f)} min</span></div>
+      ${ms.map((m, i) => `<div class="pi"><a class="fig-box" href="#/move/${m.id}">${thumb(m)}</a><div class="t"><b>${esc(m.name)}</b><span class="small muted">${m.dose} · ${muscles(m.pri)}</span></div>
+        <div class="pi-act"><button class="icon-btn" data-act="mk-swap" data-i="${i}" aria-label="Swap ${esc(m.name)} for another move" title="Swap">${ICON.swap}</button><button class="icon-btn danger" data-act="mk-rm" data-i="${i}" aria-label="Remove ${esc(m.name)}">${ICON.trash}</button></div></div>`).join('')}
+      <button class="btn block" data-act="mk-again">${small(ICON.repeat)} Another version</button>
+      <div class="field" style="margin-top:12px"><label for="mk-name">Name</label><input id="mk-name" maxlength="50" placeholder="${esc(mkName())}" value="${esc(MK.name)}"></div>
+      <div class="btn-row two-btns"><button class="btn primary" data-act="mk-save">${small(ICON.check)} Save</button><button class="btn" data-act="mk-plan">${small(ICON.cal)} Plan on a day</button></div>`;
+    $('#mk-name').addEventListener('input', e => { MK.name = e.target.value; });
+  }
+
+  // ---------- all positions (#/moves/<type>) ----------
+  const PV = { kind: 'all', part: 'all', q: '' };
+  const inKind = k => [...new Map(listOf(k).map(m => [m.id, m])).values()];
+  const group = (name, ms) => (ms.length ? `<div class="group-title"><h2>${name}</h2><span>${ms.length}</span></div><div class="grid">${ms.map(moveCard).join('')}</div>` : '');
+  function posList() {
+    const ok = m => (PV.part === 'all' || partsOf(m, areaOf(m)).has(PV.part)) && hit(m, PV.q), split = (ms, by, names) => Object.entries(names).map(([k, n]) => group(n, ms.filter(m => String(by(m)) === k))).join('');
+    if (PV.kind === 'all') return TYPES.slice(1).map(([k, n]) => group(n, inKind(k).filter(ok))).join('');
+    const ms = inKind(PV.kind).filter(ok);
+    return PV.kind === 'pose' ? split(ms, m => m.level, POSE_LEVEL) : PV.kind === 'pilates' ? split(ms, m => m.level, { 1: 'Easy', 2: 'Medium', 3: 'Hard' }) : PV.kind === 'yoga' ? group('Yoga poses', ms) : split(ms, areaOf, AREA_NAME);
+  }
+  function posDraw() {
+    H.keepSide($('#chips'), () => { $('#chips').innerHTML = `<div class="filter-label">Kind</div><div class="chips prow" data-row="mvk">${TYPES.map(([k, l, pic]) => pickTile('mv-kind', k, l, PV.kind === k, MOVE[pic])).join('')}</div>
+      <div class="filter-label">Part of the body</div><div class="chips" data-row="mvp">${[['all', 'All'], ...Object.entries(PARTS)].map(([k, l]) => `<button class="chip ${PV.part === k ? 'on' : ''}" aria-pressed="${PV.part === k}" data-act="mv-part" data-v="${k}">${l}</button>`).join('')}</div>`; });
+    posFill();
+  }
+  const posFill = () => { $('#list').innerHTML = `${KINDS[PV.kind]?.intro ? `<p class="sec-intro" style="margin-top:12px">${KINDS[PV.kind].intro}</p>` : ''}${posList() || '<div class="empty small">Nothing found. Choose another kind or part of the body.</div>'}`; };
   function movesView(kind) {
-    if (kind === 'studio' || kind === 'pilates' || kind === 'yoga') { studioView(); return; }
-    const K = KINDS[kind];
-    if (!K) { location.hash = '#/ex'; return; }
+    if (kind === 'studio') { H.navReplace('#/plans/yoga/ready'); return; }
+    if (!TYPES.some(x => x[0] === kind)) { H.navReplace('#/moves/all'); return; }
+    if (PV.at !== kind) Object.assign(PV, { at: kind, kind, part: 'all' });
     setTop('Exercises');
-    const list = listOf(kind), by = kind === 'pose' ? m => m.level : areaOf, names = kind === 'pose' ? POSE_LEVEL : AREA_NAME;
-    const groups = Object.entries(names).map(([k, name]) => { const ms = list.filter(m => String(by(m)) === k); return ms.length ? `<div class="group-title"><h2>${name}</h2><span>${ms.length}</span></div><div class="grid">${ms.map(moveCard).join('')}</div>` : ''; }).join('');
-    view.innerHTML = `${sectionBar(kind)}
-      <p class="sec-intro">${K.intro}</p>
-      ${kind === 'flex' ? weekStretch() : ''}
-      ${kind === 'pose' ? groups : ''}
-      <div class="group-title"><h2>Guided routines</h2><span>with a timer</span></div>
-      ${FLOWS.filter(f => f.kind === kind).map(flowCard).join('')}
-      <a class="plan flow" href="#/challenges"><span class="ch-emo">🏆</span><div class="t"><b>Challenges</b><span>${kind === 'mobility' ? '30 days of mobility, dead hang, plank and more' : 'Splits, bridge, crow, handstand: a plan for every day'}</span></div>${small(ICON.next, 18)}</a>
-      ${kind === 'pose' ? '' : groups}
-      ${kind === 'flex' ? `<section class="sec"><h2>What research says</h2><ul class="cues">${FLEX_SOURCES.map(s => `<li>${s.text} <a class="fi-src" href="${s.url}" target="_blank" rel="noopener">${s.cite}</a></li>`).join('')}</ul></section>` : ''}`;
+    view.innerHTML = `${sectionBar('pos')}
+      <div class="toolbar"><input class="search" id="mq" type="search" placeholder="Search positions, stretches or muscles" value="${esc(PV.q)}" autocomplete="off"></div>
+      <div id="chips"></div><div id="list"></div>
+      <a class="plan flow" style="margin-top:14px" href="#/plans/yoga/ready"><span class="ch-emo">🧘‍♀️</span><div class="t"><b>Do them as a session</b><span>Yoga, Pilates, stretching and mobility with a timer, in Plans</span></div>${small(ICON.next, 18)}</a>`;
+    posDraw();
+    $('#mq').addEventListener('input', e => { PV.q = e.target.value; posFill(); });
   }
-  // moves that match a search in the exercise list
-  const findMoves = q => {
-    const ws = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const ms = ws.length ? [...new Set(Object.keys(KINDS).flatMap(listOf))].filter(m => { const hay = `${m.name} ${TAG[m.kind]} ${AREA_NAME[areaOf(m)] || ''} ${[...m.pri, ...m.sec_m].map(x => `${MUSCLES[x].name} ${MUSCLES[x].latin}`).join(' ')}`.toLowerCase(); return ws.every(w => hay.includes(w)); }) : [];
-    return ms.length ? `<div class="group-title"><h2>Mobility and flexibility</h2><span>${ms.length}</span></div><div class="grid">${ms.map(moveCard).join('')}</div>` : '';
-  };
+  // moves that match a search, here and in the strength list
+  const hit = (m, q) => { const hay = `${m.name} ${TAG[m.kind]} ${KINDS[m.kind]?.name || ''} ${AREA_NAME[areaOf(m)] || ''} ${[...m.pri, ...m.sec_m].map(x => `${MUSCLES[x].name} ${MUSCLES[x].latin}`).join(' ')}`.toLowerCase(); return q.trim().toLowerCase().split(/\s+/).every(w => hay.includes(w)); };
+  const findMoves = q => (q.trim() ? group('Positions', [...new Set(Object.keys(KINDS).flatMap(listOf))].filter(m => hit(m, q))) : '');
 
   // ---------- one move ----------
   const wayRow = (w, i) => {
@@ -81,7 +132,7 @@ export default function moveViews(H) {
   };
   function moveView(id) {
     const m = MOVE[id];
-    if (!m) { location.hash = '#/moves/mobility'; return; }
+    if (!m) { location.hash = '#/moves/all'; return; }
     if (m.kind === 'core') { H.navReplace(exHref(m.use)); return; }
     const K = KINDS[m.kind] || KINDS[m.kind === 'stretch' ? 'flex' : 'mobility'], a = areaOf(m);
     const ch = CHALLENGES.find(c => c.pic === id), inFlows = FLOWS.filter(f => f.moves.includes(id)), mine = m.kind === 'pilates' || m.kind === 'yoga' ? [15, 30].map(x => FLOW[sessionId(m.kind, x, Math.max(levelFor(m.kind), m.level || 1))]).filter(f => f.moves.includes(id)) : [];
@@ -289,9 +340,27 @@ export default function moveViews(H) {
     return v;
   };
   const acts = {
-    'studio-lv'(b) { const s = db.profile.studio || {}; db.profile.studio = { ...s, level: { ...s.level, [b.dataset.g]: Number(b.dataset.v) } }; save(); keepScroll(studioView); },
-    'studio-pose'(b) { const x = $('.pose-strip').scrollLeft; POSE = b.dataset.v; keepScroll(studioView); $('.pose-strip').scrollLeft = x; },
-    'sec-go'(b) { H.navReplace(b.dataset.v ? `#/moves/${b.dataset.v}` : '#/ex'); },
+    'studio-lv'(b) { const s = db.profile.studio || {}; db.profile.studio = { ...s, level: { ...s.level, [b.dataset.g]: Number(b.dataset.v) } }; save(); H.plans(); },
+    'studio-pose'(b) { const x = $('.pose-strip').scrollLeft; POSE = b.dataset.v; H.plans(); $('.pose-strip').scrollLeft = x; },
+    'sec-go'(b) { H.navReplace(b.dataset.v === 'pos' ? '#/moves/all' : '#/ex'); },
+    'mv-kind'(b) { PV.kind = b.dataset.v; posDraw(); },
+    'mv-part'(b) { PV.part = b.dataset.v; posDraw(); },
+    'mk-open'() { if (MK.id) Object.assign(MK, { id: '', moves: null, name: '' }); location.hash = '#/make'; },
+    'mk-kind'(b) { MK.kind = b.dataset.v; MK.level = 0; mkNew(); },
+    'mk-part'(b) { const v = b.dataset.v; MK.focus = !v ? [] : Object.keys(PARTS).filter(p => (p === v ? !MK.focus.includes(p) : MK.focus.includes(p))); mkNew(); },
+    'mk-min'(b) { MK.min = Number(b.dataset.v); mkNew(); },
+    'mk-level'(b) { MK.level = Number(b.dataset.v); mkNew(); },
+    'mk-again'() { MK.seed++; mkNew(); },
+    'mk-rm'(b) { if (MK.moves.length < 2) return toast('Keep at least one move'); MK.moves.splice(Number(b.dataset.i), 1); keepScroll(makeView); },
+    'mk-swap'(b) {
+      const i = Number(b.dataset.i), to = otherMove(MK.moves[i], MK.moves, { kind: MK.kind, level: mkLevel() }, areaOf);
+      if (!to) return toast('No other move for this part');
+      MK.moves[i] = to; keepScroll(makeView);
+    },
+    'mk-save'() { const id = mkStore(); toast('Saved in your sessions'); H.navReplace(`#/flow/${id}`); },
+    'mk-plan'() { H.pickDate('Plan it on…', d => { const id = mkStore(); setAgenda(d, [...agendaOf(d), id]); save(); H.navReplace(`#/flow/${id}`); toast(`Planned for ${fmtDate(d)}`, ['Open', `#/day/${d}`]); }); },
+    'own-edit'(b) { const f = FLOW[b.dataset.id]; Object.assign(MK, { id: f.id, kind: f.make, focus: [...f.focus], level: f.level, min: MAKE_MIN.reduce((a, m) => (Math.abs(m - flowMin(f)) < Math.abs(a - flowMin(f)) ? m : a)), moves: [...f.moves], name: f.name }); H.navReplace('#/make'); },
+    'own-rm'(b) { if (confirm(`Delete "${FLOW[b.dataset.id].name}"? Planned days with it are removed too.`)) { dropOwn(b.dataset.id); H.navReplace('#/plans'); toast('Deleted'); } },
     'ch-start'() {
       const id = here(), c = CHALLENGE[id], v = c.test ? value(c) : null;
       if (c.test && v === null) return;
@@ -332,5 +401,5 @@ export default function moveViews(H) {
     const S = statusOf(c, db.challenges[c.id], today());
     return `<a class="ch-row rest" href="#/challenge/${c.id}"><span class="ch-emo">${c.emoji}</span><span class="t"><b>${esc(c.name)}</b><span>${open(db.challenges[c.id], S) ? `Day ${S.i + 1}: ${esc(dayText(c, S.P[S.i]))}` : `Rest day · next ${rel(S.due)}`}</span></span>${small(ICON.next, 18)}</a>`;
   }).join('');
-  return { movesView, moveView, challengesView, challengeView, findMoves, flowFinished, nextOf, resting, dayText, stopWatch, setCount, acts, taskName };
+  return { sectionBar, readyHTML, mineHTML, makeView, movesView, moveView, challengesView, challengeView, findMoves, flowFinished, nextOf, resting, dayText, stopWatch, setCount, acts, taskName };
 }
