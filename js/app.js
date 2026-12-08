@@ -25,6 +25,7 @@ import { initRest, startRest, stopRest, restAdd, restSync, restNow, restInfo, re
 import { BARS, barsFor, usesBar, barFor, barKg, minOf, platesFor, loadText, barPic } from './bars.js';
 import { GOALS, GOAL_IDS, goalsOf, mixText, coreFit, coreFitText, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, MAX_FOCUS, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
 import { buildWeek, shapeFor, orderFor } from './weekplan.js';
+import { goalShape, targetsOn, otherReps, forGoal, aimFor, spare, repsText, effortText } from './aim.js';
 import { focusOf, setFocus, weekSets, areaSets, suggestFocus } from './focus.js';
 import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, activityKcal, activityEffect, dayEffect, flowKcal, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
@@ -452,17 +453,18 @@ function recHTML(ex, last, fid = '') {
   const tip = bodyweightTip(ex, { focus: fid, reps: last?.reps }), tipRow = tip ? `<p class="small ${tip.up ? 'up-sug' : ''}">${tip.text}</p>` : '';
   if (r.bw) return `<div class="rec-big">Bodyweight</div><p class="muted small">Target: ${ex.reps}. ${r.note}</p>${tipRow}${lastRow}`;
   if (r.band) return `<div class="rec-big">${bandRec(ex)}</div><p class="muted small">Target: ${ex.reps}. Pick a band that makes the last 3–4 reps hard.</p>${tipRow}${lastRow}`;
-  const base = startWeight(ex, { focus: fid }), now = last ? suggest(ex, { focus: fid, reps: last.reps }) : null;
-  let h = now?.last != null ? '' : `<div class="rec-row"><div><div class="muted small">Starting weight</div><div class="rec-big">${fmtW(base.kg)} <small>${perLabel(ex)}</small></div></div></div>`;
+  const T = targetsOn(today()), it = { ex: ex.id, focus: fid, reps: last?.reps || goalShape(ex.id, fid, today()).reps, sets: last?.sets || [{}, {}, {}] };
+  const base = startWeight(ex, { focus: fid, reps: it.reps }), now = last ? forGoal(suggest(ex, { focus: fid, reps: last.reps }), it, T) : null, aim = now?.last != null ? aimFor(it, { last, sg: now }) : null;
+  let h = now?.last != null ? '' : `<div class="rec-row"><div><div class="muted small">Starting weight</div><div class="rec-big">${fmtW(base.kg)} <small>${perLabel(ex)}</small></div><div class="small">${it.sets.length} × <b>${esc(it.reps)}</b> reps${T ? ' for your goals' : ''}, with ${spare(it, T)} left at the end</div></div></div>`;
   if (now?.last != null) {
     const best = Math.max(0, ...last.sets.map(s => e1rm(s.w, s.r) || 0));
-    h += `<div class="rec-row"><div><div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(now.kg)} <small>${perLabel(ex)}</small></div><div class="small muted">${cap1(now.why)}.</div></div></div>${lastRow}`;
+    h += `<div class="rec-row"><div><div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(now.kg)} <small>${perLabel(ex)}</small></div>${aim?.reps ? `<div class="small">Aim for <b>${repsText(aim.reps)}</b>${isTimed(it.reps) ? ' s' : ` reps, with ${spare(it, T)} left`}</div>` : ''}${now.why ? `<div class="small muted">${cap1(now.why)}.</div>` : ''}</div></div>${lastRow}`;
     if (best) h += `<div class="rec-row small"><span class="muted">Estimated 1-rep max</span><span>${fmtW(best)}</span></div>`;
   }
   h += barBox(ex, now?.kg || base.kg);
   h += paceHTML(ex, now?.kg || base.kg, last?.reps);
   h += `<button class="btn block" style="margin-top:10px" data-act="set-level" data-id="${ex.id}">Your level: ${myLevel(ex)}. Compare weights</button>${now?.last != null ? '' : `<p class="note">${basisNote()}${base.ids.length ? ` Then it is adjusted to what you lifted in ${orList(base.ids)}.` : ''} <a href="#/me" style="color:var(--accent)">Edit profile</a>. Stop with about 2 reps left; if you could do many more, go up in the next set.</p>`}
-    <button class="link-btn" data-act="load-info">How weights are chosen ${small(ICON.info, 14)}</button>`;
+    <button class="link-btn" data-act="load-info">How weights and reps are chosen ${small(ICON.info, 14)}</button>`;
   return h;
 }
 function chartSVG(pts, fmt = disp) {
@@ -704,7 +706,7 @@ function itemDefaults(date, it) {
   const ex = EX[it.ex];
   const fo = ex.focus ? it.focus || '' : undefined;
   const last = lastPerf(it.ex, date, fo);
-  const sg = suggest(ex, { before: date, focus: it.focus, reps: it.reps });
+  const sg = forGoal(suggest(ex, { before: date, focus: it.focus, reps: it.reps }), it, targetsOn(date));
   const [lo] = parseReps(it.reps);
   if (it.ch) return { ex, last, sg: {}, bw: !!(ex.rec.bw || ex.rec.band), tip: null, w: 0, r: lo };          // the challenge sets the target
   if (ex.rec.cardio) return { ex, last, sg: {}, bw: false, cardio: true, w: last?.sets[0]?.w ?? null, r: last?.sets[0]?.r ?? lo ?? null };
@@ -749,6 +751,8 @@ function itemHTML(date, it, idx) {
     : sg.down ? `<span class="down-sug">↓ Try <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
     : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). ${cap1(sg.why)}.`
     : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>${sg.ids?.length ? `, based on your ${orList(sg.ids)}` : ''}. If the first set is much too easy or hard, change it.` : '';
+  const T = targetsOn(date), aim = n && nDone === n ? null : aimFor(it, { last, sg, tip, bw }), u = timed ? (/\bm\b/.test(it.reps) ? ' m' : ' s') : '';
+  const aimLine = !aim ? '' : `<div class="aim"><small>Aim today</small><b>${aim.kg ? `${fmtW(aim.kg)} × ` : ''}${aim.reps ? repsText(aim.reps) + u : esc(aim.range)}${aim.kg || u || (!aim.reps && /[a-z]/.test(aim.range)) ? '' : ' reps'}</b><span>${timed ? '' : `${spare(it, T)} left`}</span>${aim.reps && !sg.up && !sg.down && it.sets.some((x, i) => !x.done && (x.r ?? defR) !== aim.reps[i]) ? `<button class="btn sm" data-act="use-aim">Fill in</button>` : ''}</div>`;
   const at = it.sets.findIndex(s => !s.done), rest = restFor(it), mySet = MS.line(ex, it.focus, n && nDone === n);
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
@@ -756,9 +760,9 @@ function itemHTML(date, it, idx) {
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${W.mark(ex.id)}${it.ch ? '' : levelBadge(ex.id)}${focusSel}
         <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${rest ? ` · <button class="rest-in" data-act="rest-info">rest ${restText(rest)}</button>` : ''} · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
-        ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
+        ${aimLine}${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
         <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Your level: ${myLevel(ex)}, change">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button>`}
-        ${MS.link(ex, it.focus, !!mySet)}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div></div>
+        ${MS.link(ex, it.focus, !!mySet)}${it.ch || nDone === n || getSession(date)?.done ? '' : `<button class="setup-link" data-act="day-swap" aria-label="Swap ${ex.name} for a similar exercise">${small(ICON.swap, 13)} Swap</button>`}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div></div>
     ${mySet}${barBox(ex, curW[Math.max(0, at)], 'sm')}
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     ${!cardio && n && nDone === n ? `<div class="feel"><span>How many more ${timed ? 'could you do' : 'reps could you do'}?</span><div class="seg">${[['hard', timed ? 'None' : '0–1'], ['ok', timed ? 'A little' : '2–3'], ['easy', timed ? 'A lot' : '4 or more']].map(([v, l]) => `<button data-act="feel" data-v="${v}" class="${it.feel === v ? 'on' : ''}" aria-pressed="${it.feel === v}">${l}</button>`).join('')}</div></div>` : ''}
@@ -782,6 +786,15 @@ function backHTML(date, s) {
     <p>${long ? 'The weights are lighter today, to be safe and to avoid bad soreness. Do fewer sets for the first week or two and stop with 3 reps left. What you lost comes back faster than it took to build.'
       : 'You keep your strength for about 3 weeks, so the weights stay the same. Nothing goes up today; stop with 2–3 reps left.'}</p>
     <div class="back-btns">${less ? '<button class="btn sm" data-act="fewer-sets">Max. 2 sets per exercise</button>' : ''}<button class="link-btn" data-act="load-info">Why?</button></div></div></div>`;
+}
+// What your goals ask of this workout, and the reps when the plan has other ones
+function goalHTML(date, s) {
+  const T = targetsOn(date);
+  if (!T || date < today() || s.done || s.items.every(it => isCardio(it.ex))) return '';
+  const L = s.ownReps ? [] : otherReps(s.items, date);
+  return `<details class="goal-card" ${L.length ? 'open' : ''}><summary>${small(ICON.target || ICON.spark, 17)}<b>For your goal${T.goals.length > 1 ? 's' : ''}: ${esc(T.label)}</b></summary><p>${effortText(T)}</p>
+    ${L.length ? `<p><b>${L.length} exercise${L.length > 1 ? 's have' : ' has'} other reps than your goals:</b> ${L.slice(0, 4).map(({ it, reps }) => `${esc(EX[it.ex].name)} ${esc(it.reps)} → ${esc(reps)}`).join(', ')}${L.length > 4 ? ' and more' : ''}. The weights change with them.</p><div class="back-btns"><button class="btn sm" data-act="goal-reps">Use the reps for my goals</button><button class="btn sm ghost" data-act="own-reps">Keep these</button></div>` : ''}
+    <button class="link-btn" data-act="load-info">How weights and reps are chosen ${small(ICON.info, 14)}</button></details>`;
 }
 // Minutes of the practice or long stretches after the workout, in place of its own stretching
 const afterMin = date => W.afterRows(date).reduce((n, x) => n + flowMin(x.f), 0);
@@ -809,7 +822,7 @@ function dayView(date) {
     ${s.done ? `<div class="done-banner"><span>${small(ICON.okc, 18)} Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
     <input class="name-in" id="day-name" value="${esc(s.name)}" aria-label="Workout name">
     <div id="day-sum">${daySummary(date)}</div>
-    ${backHTML(date, s)}
+    ${backHTML(date, s)}${goalHTML(date, s)}
     ${db.profile.tipDay ? '' : `<div class="tip-card"><span class="ic">${ICON.bulb}</span><p>Weights and reps are filled in with the suggestion or last time's numbers. Change them if needed and tap ${small(ICON.check, 13)} when a set is done. Tap + to edit set by set.</p><button class="icon-btn" data-act="tip-ok" aria-label="Got it, hide this tip">${ICON.x}</button></div>`}
     ${W.testsHTML(date)}${routineHTML(date, s, 'warmup')}
     <div id="items" data-sort="day">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
@@ -1002,7 +1015,7 @@ function nextSet(R) {
     const i = (from + k) % s.items.length, it = s.items[i], j = it.sets.findIndex(x => !x.done);
     if (j < 0 || !EX[it.ex]) continue;
     const d = itemDefaults(R.date, it), set = { w: it.sets[j].w ?? d.w, r: it.sets[j].r ?? d.r };
-    return { i, j, change: i !== from, pic: thumb(withFocus(EX[it.ex], it.focus)), label: EX[it.ex].name, sub: `Set ${j + 1} of ${it.sets.length}${set.r != null ? ' · ' + setFmt(EX[it.ex])(set) : ''}` };
+    return { i, j, change: i !== from, swap: i !== from && !it.ch, pic: thumb(withFocus(EX[it.ex], it.focus)), label: EX[it.ex].name, sub: `Set ${j + 1} of ${it.sets.length}${set.r != null ? ' · ' + setFmt(EX[it.ex])(set) : ''}` };
   }
   return null;
 }
@@ -1397,7 +1410,8 @@ function runWeekAction(a) {
     toast(`Moved to ${fmtDate(a.to)}`);
   } else if (a.type === 'add') {
     const s = ensureSession(a.date, 'Workout');
-    s.items.push(newItem(a.ex, a.sets || 3, a.reps, a.focus || ''));
+    const g = goalShape(a.ex, a.focus, a.date);
+    s.items.push(newItem(a.ex, a.sets || g.sets, a.reps || g.reps, a.focus || ''));
     s.done = false;
     toast(`Added ${EX[a.ex].name} to ${fmtDate(a.date)}`);
   }
@@ -1994,7 +2008,7 @@ function profileView() {
       <a class="btn primary block" href="#/week" style="margin-top:6px">${small(ICON.spark)} Plan my week</a>
     </section>
     <section class="sec"><h2>About you</h2>
-      <p class="note" style="margin-top:-4px">Used to estimate starting weights. After your first workout, suggestions come from your own log. <button class="link-btn" data-act="load-info">How weights are chosen</button></p>
+      <p class="note" style="margin-top:-4px">Used to estimate starting weights. After your first workout, suggestions come from your own log. <button class="link-btn" data-act="load-info">How weights and reps are chosen</button></p>
       <div class="two">
         <div class="field"><label for="bw">Bodyweight (${p.unit})${latestBody() ? ' · from scale' : ''}</label><input id="bw" data-p="bw" type="number" inputmode="decimal" value="${disp(p.bw)}"></div>
         <div class="field"><label for="sex">Sex</label><select id="sex" data-p="sex">
@@ -2136,21 +2150,53 @@ function pickExercises(title, onDone, existing = []) {
     draw();
   });
 }
-function swapSheet(it, exclude, onPick) {
+// Swap an exercise of a workout in the calendar, also halfway: the sets you did stay in the log and the rest go to the new one
+function swapItem(date, i) {
+  const s = getSession(date), it = s?.items[i];
+  if (!it || it.ch) return;
+  const left = it.sets.filter(x => !x.done).length, did = it.sets.length - left;
+  const later = Object.keys(db.sessions).filter(d => d > date && d >= today() && !db.sessions[d].done && db.sessions[d].items.some(x => x.ex === it.ex && !x.ch && !x.sets.some(y => y.done))).sort();
+  // the minutes of cardio stay, and so do the reps when you chose to keep your own
+  const make = (o, x, d, n) => {
+    const keep = o.ex === x.ex || isCardio(o.ex) || (db.sessions[d].ownReps && !isTimed(x.reps) && !isTimed(EX[o.ex].reps));
+    return newItem(o.ex, n, keep ? x.reps : goalShape(o.ex, o.focus, d).reps, o.focus);
+  };
+  swapSheet(it, s.items.map(x => x.ex), (o, all) => {
+    const days = [date, ...(all ? later : [])], was = days.map(d => [d, JSON.stringify(db.sessions[d].items)]);
+    const shut = () => { for (const k of [...OPEN_SETS]) if (k.startsWith(date + '|')) OPEN_SETS.delete(k); };
+    const show = () => { save(); restSync(); if (location.hash.startsWith('#/day/') && days.includes(curDate)) keepScroll(() => dayView(curDate)); };
+    const repl = make(o, it, date, left);
+    if (did) { it.sets = it.sets.filter(x => x.done); s.items.splice(i + 1, 0, repl); } else s.items[i] = repl;
+    let n = 0;
+    for (const d of days.slice(1)) {
+      const L = db.sessions[d].items, k = L.findIndex(x => x.ex === it.ex && !x.ch && !x.sets.some(y => y.done));
+      if (o.ex !== it.ex && L.some(x => x.ex === o.ex)) continue;
+      L[k] = make(o, L[k], d, L[k].sets.length); n++;
+    }
+    shut(); show();
+    toast(`Swapped for ${EX[o.ex].name}${n ? `, also in ${n} later workout${n > 1 ? 's' : ''}` : ''}`, ['Undo', () => { for (const [d, x] of was) if (db.sessions[d]) db.sessions[d].items = JSON.parse(x); shut(); show(); }]);
+  }, {
+    note: did ? `You did ${did} of ${it.sets.length} sets. ${did > 1 ? 'They stay' : 'It stays'} in your log, and the ${left > 1 ? `other ${left} sets go` : 'last set goes'} to the new exercise.` : '',
+    later: later.length,
+    aim: o => { if (isCardio(o.ex)) return ''; const x = make(o, it, date, left), d = itemDefaults(date, x), a = aimFor(x, d); return a ? `${a.kg ? `${fmtW(a.kg)} × ` : ''}${a.reps ? repsText(a.reps) + (isTimed(x.reps) ? ' s' : '') : esc(a.range)}${a.kg || isTimed(x.reps) || (!a.reps && /[a-z]/.test(a.range)) ? '' : ' reps'}` : ''; },
+  });
+}
+function swapSheet(it, exclude, onPick, { note = '', later = 0, aim = null } = {}) {
   const row = (o, cls = '') => {
     const e = EX[o.ex], d = withFocus(e, o.focus);
     return `<div class="pick ${cls}" ${cls ? '' : `data-ex="${o.ex}" data-fo="${o.focus}"`}><div class="fig-box">${thumb(d)}</div>
-      <div class="t"><b>${e.name}${o.focus ? ` · <span class="ftag">${esc(focusLabel(e, o.focus))}</span>` : ''}${W.mark(o.ex)}${levelBadge(o.ex)}</b><span>${musclesOf(d.pri)} · ${e.eq.map(q => EQUIP[q]).join(', ')}</span></div></div>`;
+      <div class="t"><b>${e.name}${o.focus ? ` · <span class="ftag">${esc(focusLabel(e, o.focus))}</span>` : ''}${W.mark(o.ex)}${levelBadge(o.ex)}</b><span>${musclesOf(d.pri)} · ${e.eq.map(q => EQUIP[q]).join(', ')}</span>${aim && !cls && aim(o) ? `<span class="sw-aim">Aim: <b>${aim(o)}</b></span>` : ''}</div></div>`;
   };
   sheet(`${sheetHead('Swap exercise')}<div class="sheet-body">
-      <div class="small muted">Replacing</div>${row(it, 'cur')}
+      <div class="small muted">Replacing</div>${row(it, 'cur')}${note ? `<p class="note">${note}</p>` : ''}
+      ${later ? `<label class="sw-row"><span>Also in ${later > 1 ? `the ${later} later workouts that have it` : 'the later workout that has it'}</span><input type="checkbox" data-later></label>` : ''}
       ${likeOf(it.ex) < 0 ? '' : `<button class="btn block sm" data-no>${small(ICON.ban, 15)} Never suggest this one again</button>`}
       <div class="small muted" style="margin-top:12px">Works the same muscles</div>
       ${alternatives(it, exclude, userLevel()).map(o => row(o)).join('')}</div>`, (el, close) => {
     el.addEventListener('click', e => {
       const p = e.target.closest('[data-ex]'), no = e.target.closest('[data-no]');
       if (no) { W.like(it.ex, -1); no.remove(); }
-      if (p) { close(); onPick({ ex: p.dataset.ex, focus: p.dataset.fo || '' }); }
+      if (p) { const all = !!el.querySelector('[data-later]')?.checked; close(); onPick({ ex: p.dataset.ex, focus: p.dataset.fo || '' }, all); }
     });
   });
 }
@@ -2250,7 +2296,8 @@ const ACT = {
     const id = b.dataset.id, f = b.dataset.focus || '';
     pickDate(`Add ${EX[id].name} to…`, d => {
       const s = ensureSession(d, 'Workout');
-      s.items.push(newItem(id, 3, undefined, f));
+      const g = goalShape(id, f, d);
+      s.items.push(newItem(id, g.sets, g.reps, f));
       s.done = false;
       save();
       toast(`Added to ${fmtDate(d)}`, ['Open', `#/day/${d}`]);
@@ -2268,7 +2315,7 @@ const ACT = {
     const already = (getSession(curDate)?.items || []).map(i => i.ex);
     pickExercises('Add exercises', ids => {
       const s = ensureSession(curDate, 'Custom workout');
-      for (const id of ids) s.items.push(newItem(id, 3));
+      for (const id of ids) { const g = goalShape(id, '', curDate); s.items.push(newItem(id, g.sets, g.reps)); }
       s.done = false;
       save(); dayView(curDate);
     }, already);
@@ -2370,7 +2417,12 @@ const ACT = {
     toast('Max. 2 sets per exercise today');
   },
   'load-info'() {
-    sheet(`${sheetHead('How weights are chosen')}<div class="sheet-body load-info">
+    sheet(`${sheetHead('How weights and reps are chosen')}<div class="sheet-body load-info">
+      <h3>From your goals</h3><ul>
+        <li><b>Grow:</b> 6–10 reps in the big lifts, 10–15 in the small ones. Stop with 1–2 reps left, because muscle grows more close to the limit.</li>
+        <li><b>Define and lose weight:</b> 8–12 and 12–15 reps, with about 2 left. Keep the weights up while you lose fat. You can still get stronger.</li>
+        <li><b>Keep:</b> the same weight and reps are enough, so the app doesn't ask for more.</li></ul>
+      <h3>Aim today</h3><p>One more rep than last time in your weakest sets. When you reach the top, the weight goes up and the reps start low again. After a hard day you repeat the same.</p>
       <h3>The first time</h3><p>An estimate from your body weight or lean mass, sex, age (if you add it), experience and the target reps. If you have logged similar exercises, it moves towards what you really lift. It is only a start: the first sessions correct it in bigger steps.</p>
       <h3>When it goes up</h3><ul>
         <li><b>Big lifts</b> (squat, leg press, hip thrust, deadlift) go up soonest and in the biggest steps.</li>
@@ -2383,6 +2435,20 @@ const ACT = {
       <h3>Studies behind it</h3><ul class="src">${LOAD_SOURCES.map(([t, d, u]) => `<li><b>${t}.</b> ${d} <a href="${u}" target="_blank" rel="noopener">Open</a></li>`).join('')}</ul>
       <p class="note">The studies give the direction and the range. The exact numbers per exercise are this app's own, tested on simulated training logs. This is not medical advice: after an injury, illness or pregnancy, ask your doctor or physiotherapist first.</p></div>`);
   },
+  'use-aim'(b) {
+    const idx = curItem(b), it = getSession(curDate).items[idx], a = aimFor(it, itemDefaults(curDate, it));
+    it.sets.forEach((x, i) => { if (!x.done && a?.reps) { if (a.kg) x.w = a.kg; x.r = a.reps[i]; x.auto = true; } });
+    save(); refreshItem(idx);
+  },
+  'day-swap'(b) { swapItem(curDate, curItem(b)); },
+  'rest-swap'() { const R = restNow(), n = R && !R.ch && nextSet(R); if (n) swapItem(R.date, n.i); },
+  'goal-reps'() {
+    const L = otherReps(getSession(curDate).items, curDate);
+    for (const { it, reps } of L) { it.reps = reps; for (const x of it.sets) { x.w = null; x.r = null; delete x.auto; } }
+    save(); keepScroll(() => dayView(curDate));
+    toast(`Reps for your goals in ${L.length} exercise${L.length > 1 ? 's' : ''}`);
+  },
+  'own-reps'() { getSession(curDate).ownReps = true; save(); keepScroll(() => dayView(curDate)); },
   'use-sug'(b) {
     const idx = curItem(b), it = getSession(curDate).items[idx], kg = Number(b.dataset.kg);
     const ex = EX[it.ex], { w, r } = itemDefaults(curDate, it), [lo] = parseReps(it.reps), reps = lo ? (isTimed(it.reps) ? lo : repsWith(ex, w || kg, r || lo, kg, lo)) : null;
@@ -2517,7 +2583,7 @@ const ACT = {
     const t = getTemplate(curPlanId);
     const items = tplItems(t);
     pickExercises(`Add to “${esc(t.name)}”`, ids => {
-      const copy = { id: 'u-' + uid(), name: `${t.name} (mine)`, desc: t.desc, items: [...items.map(x => ({ ...x })), ...ids.map(ex => ({ ex, focus: '', ...defaultsFor(ex) }))] };
+      const copy = { id: 'u-' + uid(), name: `${t.name} (mine)`, desc: t.desc, items: [...items.map(x => ({ ...x })), ...ids.map(ex => ({ ex, focus: '', ...goalShape(ex, '', today()) }))] };
       db.templates.unshift(copy); save();
       location.hash = `#/plan/${copy.id}`;
       toast(`Added ${ids.length} exercise${ids.length > 1 ? 's' : ''}. Saved as your own plan “${esc(copy.name)}”`);
@@ -2525,7 +2591,7 @@ const ACT = {
   },
   'gen-add'() {
     pickExercises('Add to your plan', ids => {
-      GEN.items.push(...ids.map(ex => ({ ex, focus: '', ...defaultsFor(ex) })));
+      GEN.items.push(...ids.map(ex => ({ ex, focus: '', ...goalShape(ex, '', today()) })));
       keepScroll(() => { $('#gen-out').innerHTML = genOut(); });
     }, GEN.items.map(i => i.ex));
   },
@@ -2543,7 +2609,7 @@ const ACT = {
     if (ctx === 'wk') {
       const d = wkDay(b.closest('[data-wkd]').dataset.wkd), it = d.items[i];
       return swapSheet(it, d.items.map(x => x.ex), o => {
-        d.items[i] = { ...it, ex: o.ex, focus: o.focus, reps: o.ex === it.ex ? it.reps : defaultsFor(o.ex).reps };
+        d.items[i] = { ...it, ex: o.ex, focus: o.focus, reps: o.ex === it.ex ? it.reps : shapeFor(o, wkTargets()).reps };
         WK.edited = true; wkRedraw();
       });
     }
@@ -2551,7 +2617,7 @@ const ACT = {
     const items = ctx === 'gen' ? GEN.items : ctx === 'tpl' ? tplItems(tpl) : tpl.items;
     const it = items[i];
     swapSheet(it, items.map(x => x.ex), o => {
-      const repl = { ...it, ex: o.ex, focus: o.focus, reps: o.ex === it.ex ? it.reps : defaultsFor(o.ex).reps };
+      const repl = { ...it, ex: o.ex, focus: o.focus, reps: o.ex === it.ex ? it.reps : goalShape(o.ex, o.focus, today()).reps };
       if (ctx === 'gen') { GEN.items[i] = repl; keepScroll(() => { $('#gen-out').innerHTML = genOut(); }); }
       else if (ctx === 'plan') { tpl.items[i] = repl; save(); keepScroll(() => planView(tpl.id)); }
       else {
@@ -2622,7 +2688,7 @@ const ACT = {
   'wk-add'(b) {
     const d = wkDay(b.closest('[data-wkd]').dataset.wkd);
     pickExercises(`Add to ${esc(d.name)}`, ids => {
-      d.items.push(...ids.map(ex => ({ ex, focus: '', ...defaultsFor(ex) })));
+      d.items.push(...ids.map(ex => (isCardio(ex) ? { ex, focus: '', ...defaultsFor(ex) } : shapeFor({ ex, focus: '' }, wkTargets()))));
       WK.edited = true; wkRedraw();
     }, d.items.map(i => i.ex));
   },
@@ -2748,7 +2814,7 @@ const ACT = {
 };
 function addToPlan(id, ids) {
   const t = getTemplate(id);
-  for (const ex of ids) t.items.push({ ex, focus: '', ...defaultsFor(ex), sets: 3 });
+  for (const ex of ids) t.items.push({ ex, focus: '', ...goalShape(ex, '', today()) });
   save(); planView(id);
 }
 
@@ -2984,7 +3050,7 @@ const NAV = (() => {
 const navSave = () => { try { sessionStorage.setItem('gymatlas.nav', JSON.stringify({ stack: NAV.stack })); } catch { /* private mode */ } };
 window.history.replaceState({ d: NAV.depth }, '', NAV.stack[NAV.depth]);
 navSave();
-initRest({ next: nextSet, beep, icons: { x: ICON.x, check: small(ICON.check, 15) } });
+initRest({ next: nextSet, beep, icons: { x: ICON.x, swap: ICON.swap, check: small(ICON.check, 15) } });
 // Show another screen in place of this one, without adding a back step.
 function navReplace(hash) {
   NAV.stack[NAV.depth] = hash;

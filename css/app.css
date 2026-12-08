@@ -432,6 +432,8 @@ h3.sub { font-size: 14px; margin: 4px 0 8px; }
 .up-sug { color: var(--ok); }
 .up-sug b { color: var(--ok); }
 .use-sug { margin: 5px 0 0; display: flex; }
+.aim { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; margin-top: 6px; padding: 6px 9px; border-radius: 10px; background: var(--accent-soft); } .aim small { width: 100%; font-size: 11px; font-weight: 700; color: var(--muted); } .aim b { font-size: 15.5px; font-variant-numeric: tabular-nums; } .aim span { font-size: 12.5px; color: var(--muted); } .aim .btn { margin-left: auto; padding: 4px 9px; background: var(--card); }
+.goal-card { border: 1px solid var(--line); background: var(--card); border-radius: var(--r); padding: 10px 12px; margin-bottom: 12px; font-size: 13.5px; } .goal-card summary { display: flex; align-items: center; gap: 8px; cursor: pointer; } .goal-card summary svg { color: var(--accent); flex: none; } .goal-card p { margin: 8px 0 0; color: var(--muted); } .goal-card p b { color: var(--text); } .goal-card .back-btns { margin-top: 8px; }
 .setup-link { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; }
 .tag-btn { border: 0; cursor: pointer; }
 .opt.on { outline: 2px solid var(--accent); }
@@ -1108,3 +1110,5 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 /* focus of the week */
 .wk-sug { display: flex; gap: 10px; align-items: flex-start; background: var(--accent-soft); border-radius: 12px; padding: 11px 12px; margin-top: 8px; } .wk-sug .ic { flex: none; } #wk-focus .prow { margin-bottom: 2px; padding-bottom: 2px; } .wk-sug .ic svg { display: block; width: 19px; height: 19px; color: var(--accent); margin-top: 1px; } .wk-sug > div { display: grid; gap: 3px; font-size: 13.5px; } .wk-sug b { font-size: 14.5px; } .wk-sug span { color: var(--muted); } .wk-sug .btn { justify-self: start; margin-top: 6px; background: var(--card); }
 .wk-diff { border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; margin-top: 8px; display: grid; gap: 5px; font-size: 13.5px; } .wk-diff > div { display: flex; justify-content: space-between; gap: 10px; } .wk-diff .h { color: var(--muted); font-size: 12.5px; } .wk-diff i { font-style: normal; color: var(--dim); font-weight: 400; } .wk-diff b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pick .t .sw-aim { display: block; margin-top: 1px; } .pick .t .sw-aim b { display: inline; font-size: 12.5px; color: var(--text); }
+.rb-next .icon-btn { width: 36px; flex: none; margin: 0 -4px; } .rest-bar.change .rb-next a span { white-space: normal; }

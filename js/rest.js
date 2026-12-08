@@ -86,6 +86,7 @@ function draw() {
       <button class="icon-btn" data-act="rest-stop" aria-label="Stop the countdown">${H.icons.x}</button></div>
     <div class="rb-line" aria-hidden="true"><i class="r" style="width:${pc(a)}"></i><i class="y" style="width:${pc(m - a)}"></i><i class="g" style="width:${pc(z - m)}"></i><em></em></div>
     <div class="rb-next">${n.change && n.pic ? `<span class="fig-box rb-pic">${n.pic}</span>` : ''}<a href="${n.href || `#/day/${R.date}`}"><small>Next</small><b>${n.label}</b><span>${n.sub}</span></a>
+      ${n.swap ? `<button class="icon-btn" data-act="rest-swap" aria-label="Swap for a similar exercise" title="Swap">${H.icons.swap}</button>` : ''}
       <button class="btn sm ${p === 'green' || p === 'over' ? 'go' : ''}" data-act="rest-set">${H.icons.check} Set done</button></div>`;
   paint();
 }

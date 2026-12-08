@@ -135,7 +135,7 @@ export function lastPerf(exId, before, focus) {
       if (it.ex !== exId) continue;
       const sets = it.sets.filter(x => performed(x, db.sessions[d]));
       if (!sets.length) continue;
-      const hit = { date: d, sets, reps: it.reps, focus: it.focus || '' };
+      const hit = { date: d, sets, reps: it.reps, focus: it.focus || '', feel: it.feel || '' };
       if (focus === undefined || hit.focus === (focus || '')) return hit;
       any = any || hit;
     }

@@ -14,6 +14,8 @@ import { activitiesOn, activityEffect } from './energy.js';
 export const LOAD_SOURCES = [
   ['When and how much to add', 'ACSM position stand 2009: add 2–10%, less for small muscles and more for big ones, after 1–2 extra reps in two sessions in a row.', 'https://pubmed.ncbi.nlm.nih.gov/19204579/'],
   ['Extra reps count too', 'Plotkin 2022 and Chaves 2024: adding reps or adding weight gave similar muscle and strength.', 'https://pubmed.ncbi.nlm.nih.gov/36199287/'],
+  ['How close to the limit', 'Robinson 2024, meta-regressions: muscle grows more when a set ends closer to the last possible rep; for strength it makes little difference.', 'https://pubmed.ncbi.nlm.nih.gov/38970765/'],
+  ['While losing fat', 'Murphy and Koehler 2022: people who ate less gained as much strength from training, but less muscle.', 'https://pubmed.ncbi.nlm.nih.gov/34623696/'],
   ['Progress slows down', 'Steele 2023, 14,690 people: about 30–50% stronger in the first year, then mostly flat after 1–2 years.', 'https://pubmed.ncbi.nlm.nih.gov/35591809/'],
   ['Starting weights', 'Piper 2021 and 2022: 10-rep strength of 1,095 men and 371 women aged 18–25, by body weight.', 'https://journal.iusca.org/index.php/Journal/article/view/138'],
   ['Reps and weight', 'Nuzzo 2024, 269 studies: how many reps people can do at each share of their maximum; more on the leg press.', 'https://pubmed.ncbi.nlm.nih.gov/37792272/'],
@@ -233,7 +235,8 @@ function fromLog(ex, { before, focus, reps, level }) {
   if (!x) { const s = startWeight(ex, { reps, level, before, focus }); return { kg: s.kg, last: null, fill: s.kg, ids: s.ids, why: 'starting estimate' }; }
   const top = x.top, P = plan(ex, top, reps || x.reps), { lo, hi, timed } = P, min = minOf(ex);
   const res = o => ({ kg: top, last: top, fill: o.kg ?? top, date: x.date, up: false, down: false, plan: P, ...o });
-  const up = (kg, why) => (off >= 14 ? res({ why: `${span(off)} since last time, so repeat this weight first` }) : res({ kg, up: true, fill: top, why }));
+  // free: a correction (too light, or on the way back), so it also counts for an area on Keep (aim.js)
+  const up = (kg, why, free = false) => (off >= 14 ? res({ why: `${span(off)} since last time, so repeat this weight first` }) : res({ kg, up: true, free, fill: top, why }));
   const off = days(x.date, ref);
 
   // Never done with this grip: the weight of the other one, adjusted
@@ -276,7 +279,7 @@ function fromLog(ex, { before, focus, reps, level }) {
 
   // 3. Still below the weight from before a break: go back up in bigger steps
   const peak = comeback(S, ref);
-  if (peak > top + 0.01 && lo && !blocked && hit(x, timed ? lo : lo + 1)) return up(Math.min(peak, timed ? P.next : Math.max(top + stepOf(ex, top), roundTo(ex, Math.min(top * 1.1, convert(ex, top, x.reps1 + 1, lo + 1))))), `you are on the way back to ${kgText(peak)}, and that goes faster than the first time`);
+  if (peak > top + 0.01 && lo && !blocked && hit(x, timed ? lo : lo + 1)) return up(Math.min(peak, timed ? P.next : Math.max(top + stepOf(ex, top), roundTo(ex, Math.min(top * 1.1, convert(ex, top, x.reps1 + 1, lo + 1))))), `you are on the way back to ${kgText(peak)}, and that goes faster than the first time`, true);
 
   // 4. Too heavy
   if (!timed && lo && missed(x)) {
@@ -295,7 +298,7 @@ function fromLog(ex, { before, focus, reps, level }) {
     if (!timed && x.feel !== 'hard' && !blocked && lowest >= (fresh ? Math.max(hi + 1, P.need) : full + 3)) {
       const fit = convert(ex, top, lowest + (fresh ? 2 : 0), lo + 2), cap = fresh ? 1.25 : 1.1;
       const kg = Math.max(top + stepOf(ex, top), roundTo(ex, Math.min(fit, top * cap)));
-      return up(kg, `you did ${Math.min(...x.r)} reps or more${x.feel === 'easy' ? ' and it felt easy' : ''}, so this is too light for you`);
+      return up(kg, `you did ${Math.min(...x.r)} reps or more${x.feel === 'easy' ? ' and it felt easy' : ''}, so this is too light for you`, true);
     }
     const n = row(goal), tail = P.need > 25 ? `. It is a very big step (+${pct(P.rel)}): try it for the first set only, or ask for a small add-on plate` : P.big ? `. It is a big step (+${pct(P.rel)}), so fewer reps at first is fine` : '';
     if (P.quick && !blocked && hit(x, full)) return up(P.next, `you did ${enough(full)}${tail}`);
