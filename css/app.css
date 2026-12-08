@@ -1090,6 +1090,6 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .big-seg button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; border-radius: 14px; background: var(--card); border: 1px solid var(--line); font-weight: 700; font-size: 15.5px; color: var(--muted); }
 .big-seg button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .plans-how { grid-template-columns: 1fr 1fr; margin-bottom: 14px; } .plans-how button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; font-size: 14.5px; } .plans-how button.on { color: var(--accent); }
-.plan-actions + .big-seg { margin-top: 16px; margin-bottom: 8px; }
-.plans-list > .feature:first-child { background: var(--card); border-color: var(--line); } .plans-list > :first-child { margin-top: 0; }
+.plan-actions + .big-seg { margin-top: 18px; margin-bottom: 8px; } .big-seg + .plan-actions { margin-bottom: 14px; } .big-seg + .plan-actions .feature > div { align-content: start; }
+.big-seg + .plan-actions .feature:first-child { background: var(--card); border-color: var(--line); } .plans-list > :first-child { margin-top: 0; }
 .mk-kinds { grid-template-columns: repeat(4, 1fr); } .ppic .r3d { width: 100%; height: 100%; object-fit: cover; }

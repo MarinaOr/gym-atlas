@@ -7,7 +7,7 @@ import { play3D, supported, musclePicture } from './viewer3d.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
 import { routine, totalMin, MOVE } from './mobility.js';
-import { KINDS, FLOW, flowMoves, flowMin, flowDone, setFlowDone, loadOwn, twoSided, agendaOf, setAgenda, isSession, isAfter, sessionId, LENGTHS } from './flows.js';
+import { KINDS, FLOW, flowMoves, flowMin, flowDone, setFlowDone, loadOwn, ownFlows, twoSided, agendaOf, setAgenda, isSession, isAfter, sessionId, LENGTHS } from './flows.js';
 import moveViews, { TAG } from './moveviews.js';
 import weekViews, { flowEmoji, flowShort } from './weekviews.js';
 import { flowsOn, challengesOn, ownSession, refreshLinks, syncWorkout, unlink } from './agenda.js';
@@ -1668,23 +1668,24 @@ function planCard(t) {
 // Two kinds of plans, and for each either your own or the ready-made ones. The choice is remembered.
 // #/plans/yoga/ready opens one directly.
 function plansView(kind, how) {
-  const P = { kind: 'gym', gym: 'mine', yoga: 'mine', ...db.profile.plans };
+  // at first: your own when there are any, else the ready-made ones
+  const P = { kind: 'gym', gym: db.templates.length ? 'mine' : 'ready', yoga: ownFlows().length ? 'mine' : 'ready', ...db.profile.plans };
   if (kind === 'gym' || kind === 'yoga') {
     db.profile.plans = { ...P, kind, ...(how === 'mine' || how === 'ready' ? { [kind]: how } : {}) }; save();
     navReplace('#/plans'); return;
   }
   setTop('Plans');
   const mine = db.templates, gym = P.kind !== 'yoga', own = P[P.kind] !== 'ready';
-  const gymMine = () => `<a class="feature" href="#/gen"><span class="ic">${ICON.spark}</span><div><b>Create a workout for me</b><span>Choose the muscles, how many exercises and the equipment</span></div>${small(ICON.next, 20)}</a>
-    <button class="feature" data-act="new-plan"><span class="ic">${ICON.plus}</span><div><b>Build it myself</b><span>Start empty and add exercises</span></div>${small(ICON.next, 20)}</button>
-    <div class="group-title"><h2>My workouts</h2><span>${mine.length}</span></div>
-    ${mine.length ? mine.map(planCard).join('') : '<div class="sec small muted" style="margin-top:0">Workouts you create or customize appear here.</div>'}`;
+  const make = (act, ic, name, sub) => `<button class="feature sm" data-act="${act}"><span class="ic">${ic}</span><div><b>${name}</b><span>${sub}</span></div></button>`;
+  const list = gym ? (own ? mine : allTemplates().filter(t => t.builtin)).map(planCard).join('') || '<div class="sec small muted">Nothing here yet. Use the two buttons above: what you create, build or customize appears here.</div>' : own ? X.mineHTML() : X.readyHTML();
   view.innerHTML = `<div class="plan-actions">
       <a class="feature sm" href="#/week"><span class="ic">${ICON.cal}</span><div><b>Plan my week</b><span>Strength, yoga and Pilates on the right days</span></div></a>
       <a class="feature sm" href="#/challenges"><span class="ic">${ICON.target}</span><div><b>Challenges</b><span>Plank, pull-up, waist, splits and more</span></div></a></div>
     ${bigSeg('plans-kind', [['gym', ICON.dumbbell, 'Strength'], ['yoga', ICON.pose, 'Yoga & Pilates']], gym ? 'gym' : 'yoga')}
-    <div class="seg wide plans-how">${[['mine', ICON.user, 'Made for me'], ['ready', ICON.list, 'Ready-made']].map(([v, ic, l]) => `<button data-act="plans-how" data-v="${v}" class="${(v === 'mine') === own ? 'on' : ''}" aria-pressed="${(v === 'mine') === own}">${small(ic, 16)} ${l}</button>`).join('')}</div>
-    <div class="plans-list">${gym ? (own ? gymMine() : allTemplates().filter(t => t.builtin).map(planCard).join('')) : own ? X.mineHTML() : X.readyHTML()}</div>`;
+    <div class="plan-actions">${gym ? make('gen-open', ICON.spark, 'Create a workout for me', 'Choose muscles, size and equipment') + make('new-plan', ICON.plus, 'Build it myself', 'Pick the exercises one by one')
+      : make('mk-open', ICON.spark, 'Create a workout for me', 'Choose body parts, time and level') + make('mk-build', ICON.plus, 'Build it myself', 'Pick the moves one by one')}</div>
+    <div class="seg wide plans-how">${[['ready', ICON.list, 'Ready-made'], ['mine', ICON.user, 'Made for me']].map(([v, ic, l]) => `<button data-act="plans-how" data-v="${v}" class="${(v === 'mine') === own ? 'on' : ''}" aria-pressed="${(v === 'mine') === own}">${small(ic, 16)} ${l}</button>`).join('')}</div>
+    <div class="plans-list">${list}</div>`;
 }
 function planItemRow(it, i, ctx) {
   const ex = EX[it.ex];
@@ -2347,6 +2348,7 @@ const ACT = {
     save(); refreshItem(idx);
     toast(`All sets set to ${fmtW(kg)}${reps ? ` × ${reps}` : ''}`);
   },
+  'gen-open'() { location.hash = '#/gen'; },
   'plans-kind'(b) { db.profile.plans = { ...db.profile.plans, kind: b.dataset.v }; save(); keepScroll(plansView); },
   'plans-how'(b) { const k = db.profile.plans?.kind || 'gym'; db.profile.plans = { ...db.profile.plans, [k]: b.dataset.v }; save(); keepScroll(plansView); },
   'setup-info'(b) { MS.open(EX[b.dataset.id], b.dataset.focus); },
@@ -2452,7 +2454,7 @@ const ACT = {
   },
   'new-plan'() {
     const t = { id: 'u-' + uid(), name: 'My workout', desc: '', items: [] };
-    db.templates.unshift(t); save();
+    db.templates.unshift(t); db.profile.plans = { ...db.profile.plans, gym: 'mine' }; save();
     location.hash = `#/plan/${t.id}`;
     setTimeout(() => pickExercises('Add exercises to your workout', ids => addToPlan(t.id, ids)), 50);
   },
@@ -2654,7 +2656,7 @@ const ACT = {
   'gen-rm'(b) { GEN.items.splice(Number(b.closest('.pi').dataset.i), 1); keepScroll(() => { $('#gen-out').innerHTML = genOut(); }); },
   'gen-save'() {
     const t = { id: 'u-' + uid(), name: (GEN.name || genName()).trim(), desc: GEN.groups.map(g => GROUPS.find(x => x.id === g).name).join(', '), items: GEN.items.map(i => ({ ...i })) };
-    db.templates.unshift(t); save();
+    db.templates.unshift(t); db.profile.plans = { ...db.profile.plans, gym: 'mine' }; save();
     GEN.items = null; GEN.name = '';
     location.hash = `#/plan/${t.id}`;
     toast('Saved in your workouts');
@@ -2707,6 +2709,8 @@ function reorder(ctx, from, to) {
   if (ctx.startsWith('wk|')) {
     moveIn(wkDay(ctx.slice(3)).items, from, to);
     WK.edited = true; wkRedraw();
+  } else if (ctx === 'mk') {
+    X.moveOrder(from, to);
   } else if (ctx === 'gen') {
     moveIn(GEN.items, from, to);
     keepScroll(() => { $('#gen-out').innerHTML = genOut(); });

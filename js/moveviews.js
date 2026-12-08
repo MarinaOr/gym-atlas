@@ -57,41 +57,71 @@ export default function moveViews(H) {
   }
   function mineHTML() {
     const L = ownFlows();
-    return `<button class="feature" data-act="mk-open"><span class="ic">${ICON.spark}</span><div><b>Create a session for me</b><span>Yoga, Pilates or stretching: choose the part of the body, time and level</span></div>${small(ICON.next, 20)}</button>
-      <div class="group-title"><h2>My sessions</h2><span>${L.length}</span></div>
-      ${L.length ? L.map(flowCard).join('') : '<div class="sec small muted" style="margin-top:0">Sessions you create appear here.</div>'}`;
+    return `${L.length ? L.map(flowCard).join('') : '<div class="sec small muted">Nothing here yet. Use the two buttons above: what you create or build appears here.</div>'}`;
   }
 
   // ---------- create a session (#/make) ----------
-  const MK = { id: '', kind: 'pilates', focus: [], min: 20, level: 0, seed: 1, moves: null, name: '' };
+  const MK = { id: '', build: false, kind: 'pilates', focus: [], min: 20, level: 0, seed: 1, moves: null, name: '' };
   const mkLevel = () => MK.level || levelFor(MK.kind === 'pilates' ? 'pilates' : 'yoga');
   const mkNew = () => { MK.moves = null; keepScroll(makeView); };
-  const mkName = () => `${MK.kind === 'mix' ? 'Yoga & Pilates' : MAKE_KINDS[MK.kind][0]}${MK.focus.length ? ': ' + MK.focus.map(p => PARTS[p].toLowerCase()).join(', ') : ''}`;
+  // a session you build yourself: its kind and level follow from the moves
+  const builtKind = ids => { const n = re => ids.filter(id => re.test(id)).length / ids.length; return n(/^(pi|co)-/) > 0.6 ? 'pilates' : n(/^(st|fl|mo|wu)-/) > 0.7 ? 'stretch' : n(/^(pi|co)-/) < 0.2 ? 'yoga' : 'mix'; };
+  const mkReset = build => Object.assign(MK, { id: '', build, moves: build ? [] : null, name: '' });
+  const mkName = () => MK.build ? 'My session' : `${MK.kind === 'mix' ? 'Yoga & Pilates' : MAKE_KINDS[MK.kind][0]}${MK.focus.length ? ': ' + MK.focus.map(p => PARTS[p].toLowerCase()).join(', ') : ''}`;
   function mkStore() {
     const id = MK.id || 'my-' + uid();
-    saveOwn({ id, name: MK.name.trim() || mkName(), make: MK.kind, focus: [...MK.focus], level: mkLevel(), moves: [...MK.moves] });
-    Object.assign(MK, { id: '', moves: null, name: '', seed: MK.seed + 1 });
+    const name = MK.name.trim() || mkName(), moves = [...MK.moves];
+    saveOwn(MK.build ? { id, name, built: true, make: builtKind(moves), focus: [], level: Math.max(...moves.map(m => MOVE[m].level || 1)), moves } : { id, name, make: MK.kind, focus: [...MK.focus], level: mkLevel(), moves });
+    db.profile.plans = { ...db.profile.plans, kind: 'yoga', yoga: 'mine' }; save();
+    MK.seed++; mkReset(MK.build);
     return id;
   }
   const pickTile = (act, v, label, on, m) => `<button class="pchoice ${on ? 'on' : ''}" aria-pressed="${on}" data-act="${act}" data-v="${v}"><span class="ppic">${thumb(m)}</span><span class="plabel">${label}</span></button>`;
   const seg = (act, list, on) => `<div class="seg wide">${list.map(([v, l]) => `<button data-act="${act}" data-v="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${l}</button>`).join('')}</div>`;
   function makeView() {
-    setTop(MK.id ? 'Change your session' : 'Create a session', { back: '#/plans' });
+    setTop(MK.id ? 'Change your session' : MK.build ? 'Build a session' : 'Create a session', { back: '#/plans' });
     const level = mkLevel();
     MK.moves ||= compose({ ...MK, level }, areaOf);
     const ms = MK.moves.map(id => MOVE[id]), f = { moves: MK.moves };
-    view.innerHTML = `<section class="sec" style="margin-top:0"><h2>1 · What would you like to do?</h2>
+    const steps = () => `<section class="sec" style="margin-top:0"><h2>1 · What would you like to do?</h2>
         <div class="pgrid mk-kinds">${Object.entries(MAKE_KINDS).map(([k, [l, , , pic]]) => pickTile('mk-kind', k, l, MK.kind === k, MOVE[pic])).join('')}</div><p class="note">${MAKE_KINDS[MK.kind][1]}.</p></section>
       <section class="sec"><h2>2 · Extra for</h2><div class="chips wrap"><button class="chip ${MK.focus.length ? '' : 'on'}" data-act="mk-part" data-v="">Whole body</button>${Object.entries(PARTS).map(([k, l]) => `<button class="chip ${MK.focus.includes(k) ? 'on' : ''}" aria-pressed="${MK.focus.includes(k)}" data-act="mk-part" data-v="${k}">${l}</button>`).join('')}</div></section>
-      <section class="sec"><h2>3 · Time and level</h2>${seg('mk-min', MAKE_MIN.map(m => [m, `${m} min`]), MK.min)}<div style="height:8px"></div>${seg('mk-level', [[1, 'Easy'], [2, 'Medium'], [3, 'Hard']], level)}</section>
-      <div class="group-title"><h2>Your session</h2><span>${ms.length} moves · about ${flowMin(f)} min</span></div>
-      ${ms.map((m, i) => `<div class="pi"><a class="fig-box" href="#/move/${m.id}">${thumb(m)}</a><div class="t"><b>${esc(m.name)}</b><span class="small muted">${m.dose} · ${muscles(m.pri)}</span></div>
-        <div class="pi-act"><button class="icon-btn" data-act="mk-swap" data-i="${i}" aria-label="Swap ${esc(m.name)} for another move" title="Swap">${ICON.swap}</button><button class="icon-btn danger" data-act="mk-rm" data-i="${i}" aria-label="Remove ${esc(m.name)}">${ICON.trash}</button></div></div>`).join('')}
-      <button class="btn block" data-act="mk-again">${small(ICON.repeat)} Another version</button>
-      <div class="field" style="margin-top:12px"><label for="mk-name">Name</label><input id="mk-name" maxlength="50" placeholder="${esc(mkName())}" value="${esc(MK.name)}"></div>
-      <div class="btn-row two-btns"><button class="btn primary" data-act="mk-save">${small(ICON.check)} Save</button><button class="btn" data-act="mk-plan">${small(ICON.cal)} Plan on a day</button></div>`;
-    $('#mk-name').addEventListener('input', e => { MK.name = e.target.value; });
+      <section class="sec"><h2>3 · Time and level</h2>${seg('mk-min', MAKE_MIN.map(m => [m, `${m} min`]), MK.min)}<div style="height:8px"></div>${seg('mk-level', [[1, 'Easy'], [2, 'Medium'], [3, 'Hard']], level)}</section>`;
+    view.innerHTML = `${MK.build ? '<p class="sec-intro">Add the moves you like and drag them into your order. Start easy, put the hard ones in the middle and end with a calm one.</p>' : steps()}
+      <div class="group-title"><h2>Your session</h2><span>${ms.length ? `${ms.length} move${ms.length > 1 ? 's' : ''} · about ${flowMin(f)} min` : ''}</span></div>
+      <div data-sort="mk">${ms.map((m, i) => `<div class="pi" data-i="${i}"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="#/move/${m.id}">${thumb(m)}</a><div class="t"><b>${esc(m.name)}</b><span class="small muted">${m.dose} · ${muscles(m.pri)}</span></div>
+        <div class="pi-act"><button class="icon-btn" data-act="mk-swap" data-i="${i}" aria-label="Swap ${esc(m.name)} for another move" title="Swap">${ICON.swap}</button><button class="icon-btn danger" data-act="mk-rm" data-i="${i}" aria-label="Remove ${esc(m.name)}">${ICON.trash}</button></div></div>`).join('') || '<div class="empty small">No moves yet.</div>'}</div>
+      ${MK.build ? `<button class="btn ${ms.length ? '' : 'primary'} block" data-act="mk-add">${small(ICON.plus)} Add moves</button>` : `<div class="btn-row two-btns" style="margin-top:0"><button class="btn" data-act="mk-add">${small(ICON.plus)} Add moves</button><button class="btn" data-act="mk-again">${small(ICON.repeat)} Another version</button></div>`}
+      ${ms.length ? `<div class="field" style="margin-top:12px"><label for="mk-name">Name</label><input id="mk-name" maxlength="50" placeholder="${esc(mkName())}" value="${esc(MK.name)}"></div>
+      <div class="btn-row two-btns"><button class="btn primary" data-act="mk-save">${small(ICON.check)} Save</button><button class="btn" data-act="mk-plan">${small(ICON.cal)} Plan on a day</button></div>` : ''}`;
+    $('#mk-name')?.addEventListener('input', e => { MK.name = e.target.value; });
   }
+
+  // choose moves from the positions, several at once
+  function pickMoves() {
+    const st = { k: 'all', q: '' }, sel = [], kinds = [...TYPES, ['core', 'Core holds', 'co-plank']];
+    sheet(`${sheetHead('Add moves')}<div class="sheet-body"><input class="search" data-s="q" type="search" placeholder="Search" autocomplete="off"><div class="chips prow" data-s="chips" style="margin:8px -14px 4px"></div><div data-s="list"></div></div>
+      <div class="sheet-foot"><button class="btn primary block" data-s="done" disabled>Add moves</button></div>`, (el, close) => {
+      const s = k => el.querySelector(`[data-s="${k}"]`);
+      const draw = () => {
+        const x = s('chips').scrollLeft, all = [...new Set((st.k === 'all' ? kinds.slice(1).map(y => y[0]) : [st.k]).flatMap(listOf))].filter(m => hit(m, st.q));
+        s('chips').innerHTML = kinds.map(([k, l, pic]) => pickTile('', k, l, st.k === k, MOVE[pic])).join(''); s('chips').scrollLeft = x;
+        s('list').innerHTML = all.map(m => { const has = MK.moves.includes(m.id); return `<div class="pick ${sel.includes(m.id) ? 'on' : ''} ${has ? 'in' : ''}" data-id="${m.id}"><div class="fig-box">${thumb(m)}</div><div class="t"><b>${esc(m.name)}</b><span>${has ? '<em>Already in the session</em> · ' : ''}${TAG[m.kind]} · ${m.dose} · ${muscles(m.pri)}</span></div><span class="box"></span></div>`; }).join('') || '<div class="empty small">No match</div>';
+        s('done').disabled = !sel.length;
+        s('done').textContent = sel.length ? `Add ${sel.length} move${sel.length > 1 ? 's' : ''}` : 'Add moves';
+      };
+      s('q').addEventListener('input', e => { st.q = e.target.value; draw(); });
+      el.addEventListener('click', e => {
+        const c = e.target.closest('.pchoice'), p = e.target.closest('.pick:not(.in)');
+        if (c) { st.k = c.dataset.v; draw(); s('list').parentElement.scrollTop = 0; }
+        if (p) { const i = sel.indexOf(p.dataset.id); if (i < 0) sel.push(p.dataset.id); else sel.splice(i, 1); draw(); }
+        if (e.target.closest('[data-s="done"]') && sel.length) { close(); const end = MK.moves.length && (!MK.build || MK.moves.at(-1) === 'yo-rest') ? 1 : 0; // the calm last move stays last
+           MK.moves.splice(MK.moves.length - end, 0, ...sel); keepScroll(makeView); }
+      });
+      draw();
+    });
+  }
+  const moveOrder = (from, to) => { MK.moves.splice(to, 0, ...MK.moves.splice(from, 1)); keepScroll(makeView); };
 
   // ---------- all positions (#/moves/<type>) ----------
   const PV = { kind: 'all', part: 'all', q: '' };
@@ -345,21 +375,23 @@ export default function moveViews(H) {
     'sec-go'(b) { H.navReplace(b.dataset.v === 'pos' ? '#/moves/all' : '#/ex'); },
     'mv-kind'(b) { PV.kind = b.dataset.v; posDraw(); },
     'mv-part'(b) { PV.part = b.dataset.v; posDraw(); },
-    'mk-open'() { if (MK.id) Object.assign(MK, { id: '', moves: null, name: '' }); location.hash = '#/make'; },
+    'mk-open'() { if (MK.id || MK.build) mkReset(false); location.hash = '#/make'; },
+    'mk-build'() { if (MK.id || !MK.build) mkReset(true); location.hash = '#/make'; if (!MK.moves.length) setTimeout(pickMoves, 60); },
+    'mk-add'() { pickMoves(); },
     'mk-kind'(b) { MK.kind = b.dataset.v; MK.level = 0; mkNew(); },
     'mk-part'(b) { const v = b.dataset.v; MK.focus = !v ? [] : Object.keys(PARTS).filter(p => (p === v ? !MK.focus.includes(p) : MK.focus.includes(p))); mkNew(); },
     'mk-min'(b) { MK.min = Number(b.dataset.v); mkNew(); },
     'mk-level'(b) { MK.level = Number(b.dataset.v); mkNew(); },
     'mk-again'() { MK.seed++; mkNew(); },
-    'mk-rm'(b) { if (MK.moves.length < 2) return toast('Keep at least one move'); MK.moves.splice(Number(b.dataset.i), 1); keepScroll(makeView); },
+    'mk-rm'(b) { if (MK.moves.length < 2 && !MK.build) return toast('Keep at least one move'); MK.moves.splice(Number(b.dataset.i), 1); keepScroll(makeView); },
     'mk-swap'(b) {
-      const i = Number(b.dataset.i), to = otherMove(MK.moves[i], MK.moves, { kind: MK.kind, level: mkLevel() }, areaOf);
+      const i = Number(b.dataset.i), to = otherMove(MK.moves[i], MK.moves, MK.build ? { kind: 'mix', level: 3 } : { kind: MK.kind, level: mkLevel() }, areaOf);
       if (!to) return toast('No other move for this part');
       MK.moves[i] = to; keepScroll(makeView);
     },
     'mk-save'() { const id = mkStore(); toast('Saved in your sessions'); H.navReplace(`#/flow/${id}`); },
     'mk-plan'() { H.pickDate('Plan it on…', d => { const id = mkStore(); setAgenda(d, [...agendaOf(d), id]); save(); H.navReplace(`#/flow/${id}`); toast(`Planned for ${fmtDate(d)}`, ['Open', `#/day/${d}`]); }); },
-    'own-edit'(b) { const f = FLOW[b.dataset.id]; Object.assign(MK, { id: f.id, kind: f.make, focus: [...f.focus], level: f.level, min: MAKE_MIN.reduce((a, m) => (Math.abs(m - flowMin(f)) < Math.abs(a - flowMin(f)) ? m : a)), moves: [...f.moves], name: f.name }); H.navReplace('#/make'); },
+    'own-edit'(b) { const f = FLOW[b.dataset.id]; Object.assign(MK, { id: f.id, build: !!f.built, kind: f.make, focus: [...f.focus], level: f.level, min: MAKE_MIN.reduce((a, m) => (Math.abs(m - flowMin(f)) < Math.abs(a - flowMin(f)) ? m : a)), moves: [...f.moves], name: f.name }); H.navReplace('#/make'); },
     'own-rm'(b) { if (confirm(`Delete "${FLOW[b.dataset.id].name}"? Planned days with it are removed too.`)) { dropOwn(b.dataset.id); H.navReplace('#/plans'); toast('Deleted'); } },
     'ch-start'() {
       const id = here(), c = CHALLENGE[id], v = c.test ? value(c) : null;
@@ -401,5 +433,5 @@ export default function moveViews(H) {
     const S = statusOf(c, db.challenges[c.id], today());
     return `<a class="ch-row rest" href="#/challenge/${c.id}"><span class="ch-emo">${c.emoji}</span><span class="t"><b>${esc(c.name)}</b><span>${open(db.challenges[c.id], S) ? `Day ${S.i + 1}: ${esc(dayText(c, S.P[S.i]))}` : `Rest day · next ${rel(S.due)}`}</span></span>${small(ICON.next, 18)}</a>`;
   }).join('');
-  return { sectionBar, readyHTML, mineHTML, makeView, movesView, moveView, challengesView, challengeView, findMoves, flowFinished, nextOf, resting, dayText, stopWatch, setCount, acts, taskName };
+  return { moveOrder, sectionBar, readyHTML, mineHTML, makeView, movesView, moveView, challengesView, challengeView, findMoves, flowFinished, nextOf, resting, dayText, stopWatch, setCount, acts, taskName };
 }

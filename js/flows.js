@@ -54,8 +54,8 @@ export function loadOwn() {
   for (const id of Object.keys(FLOW)) if (id.startsWith('my-')) delete FLOW[id];
   for (const s of db.mySessions || []) {
     const moves = s.moves.filter(id => MOVE[id]);
-    if (moves.length && MAKE_KINDS[s.make]) FLOW[s.id] = { id: s.id, own: true, gone: s.gone, name: s.name, make: s.make, focus: s.focus, level: s.level, moves, group: s.make, kind: { stretch: 'flex', mix: 'yoga' }[s.make] || s.make,
-      sub: [MAKE_KINDS[s.make][0], s.focus.map(p => PARTS[p]).join(', '), ['', 'Easy', 'Medium', 'Hard'][s.level]].filter(Boolean).join(' · ') };
+    if (moves.length && MAKE_KINDS[s.make]) FLOW[s.id] = { id: s.id, own: true, gone: s.gone, name: s.name, make: s.make, focus: s.focus, built: s.built, level: s.level, moves, group: s.make, kind: { stretch: 'flex', mix: 'yoga' }[s.make] || s.make,
+      sub: [s.built && s.make === 'mix' ? 'Yoga and Pilates' : MAKE_KINDS[s.make][0], s.focus.map(p => PARTS[p]).join(', '), ['', 'Easy', 'Medium', 'Hard'][s.level]].filter(Boolean).join(' · ') };
   }
 }
 loadOwn();
