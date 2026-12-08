@@ -16,6 +16,7 @@ import { mixWeek } from './weekmix.js';
 import { prefFor, varied } from './likes.js';
 import { evaluate, evaluateWeek } from './plancheck.js';
 import './setup.js';
+import setupViews, { parseHeight, showLen, readLen, okLeg, fmtHeight } from './mysetup.js';
 import { RENDERS, FORM_PICS } from './renders.js';
 import './form.js';
 import { stats, PERIODS } from './stats.js';
@@ -626,7 +627,7 @@ function exerciseView(id, fid = '') {
       ${d.sec.length ? `<div class="small muted" style="margin-top:6px">Also works</div>${legendRows(d.sec, 'is-sec')}` : ''}</div></section>
     <section class="sec"><h2>Recommended weight</h2><div id="rec-box">${recHTML(ex, last, fid)}</div></section>
     <section class="sec"><h2>${small(ICON.flame, 17)} Energy</h2>${energyHTML(ex, fid, last)}</section>
-    ${ex.setup && focusWord(ex) !== 'Variation' ? `<section class="sec"><h2>${small(ICON.sliders, 17)} How to set up the machine</h2><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul></section>` : ''}
+    ${MS.section(ex, fid, focusWord(ex) !== 'Variation')}
     <section class="sec"><h2>How to do it</h2><ol class="steps">${d.steps.map(s => `<li>${s}</li>`).join('')}</ol></section>
     <section class="sec"><h2>Right and wrong</h2>${dodont}<h3 class="sub">What to avoid</h3><ul class="avoid">${d.avoid.map(s => `<li>${s}</li>`).join('')}</ul></section>
     <section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>
@@ -743,7 +744,7 @@ function itemHTML(date, it, idx) {
     : sg.down ? `<span class="down-sug">↓ Try <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
     : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). ${cap1(sg.why)}.`
     : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>${sg.ids?.length ? `, based on your ${orList(sg.ids)}` : ''}. If the first set is much too easy or hard, change it.` : '';
-  const at = it.sets.findIndex(s => !s.done), rest = restFor(it);
+  const at = it.sets.findIndex(s => !s.done), rest = restFor(it), mySet = MS.line(ex, it.focus, n && nDone === n);
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
   return `<div class="item ${n && nDone === n ? 'complete' : ''}" data-idx="${idx}">
@@ -752,8 +753,8 @@ function itemHTML(date, it, idx) {
         <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${rest ? ` · <button class="rest-in" data-act="rest-info">rest ${restText(rest)}</button>` : ''} · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
         ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
         <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Your level: ${myLevel(ex)}, change">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button>`}
-        ${ex.setup ? `<button class="setup-link" data-act="setup-info" data-id="${ex.id}">${small(ICON.sliders, 13)} Machine setup</button>` : ''}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div></div>
-    ${barBox(ex, curW[Math.max(0, at)], 'sm')}
+        ${MS.link(ex, it.focus, !!mySet)}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div></div>
+    ${mySet}${barBox(ex, curW[Math.max(0, at)], 'sm')}
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     ${!cardio && n && nDone === n ? `<div class="feel"><span>How many more ${timed ? 'could you do' : 'reps could you do'}?</span><div class="seg">${[['hard', timed ? 'None' : '0–1'], ['ok', timed ? 'A little' : '2–3'], ['easy', timed ? 'A lot' : '4 or more']].map(([v, l]) => `<button data-act="feel" data-v="${v}" class="${it.feel === v ? 'on' : ''}" aria-pressed="${it.feel === v}">${l}</button>`).join('')}</div></div>` : ''}
     ${at >= 0 && !cardio && date === today() ? `<button class="btn block next-set" data-act="next-set">${small(ICON.check, 15)} Set ${at + 1} of ${n} done${rest && at + 1 < n && db.profile.rest !== false ? ', start the rest' : ''}</button>` : ''}
@@ -1946,6 +1947,11 @@ function profileView() {
           <option value="f" ${p.sex === 'f' ? 'selected' : ''}>Female</option><option value="m" ${p.sex === 'm' ? 'selected' : ''}>Male</option>
           <option value="x" ${p.sex === 'x' ? 'selected' : ''}>Prefer not to say</option></select></div>
       </div>
+      <div class="two">
+        <div class="field"><label for="height">Height (${p.unit === 'lb' ? 'ft, in' : 'cm'})</label><input id="height" data-p="height" ${p.unit === 'lb' ? 'placeholder="5′5″"' : 'type="number" inputmode="decimal" placeholder="e.g. 168"'} value="${p.height ? (p.unit === 'lb' ? fmtHeight(p.height) : showLen(p.height)) : ''}"></div>
+        <div class="field"><label for="inleg">Inside leg (${p.unit === 'lb' ? 'in' : 'cm'}), optional</label><input id="inleg" data-p="inleg" type="number" inputmode="decimal" step="any" value="${showLen(p.inleg)}"></div>
+      </div>
+      <p class="note" style="margin-top:-6px">Used to suggest how to set up machines, cables and benches. Inside leg: without shoes, from the floor to your crotch.</p>
       <div class="field"><label for="born">Year of birth (optional)</label><input id="born" data-p="born" type="number" inputmode="numeric" min="1920" max="2016" placeholder="e.g. 1990" value="${esc(p.born || '')}">
         <span class="note">Makes starting weights a little lighter after 35, and more careful after a break from 65.</span></div>
       <div class="field"><label for="level">Your experience level</label><select id="level" data-p="level">
@@ -2331,10 +2337,7 @@ const ACT = {
     save(); refreshItem(idx);
     toast(`All sets set to ${fmtW(kg)}${reps ? ` × ${reps}` : ''}`);
   },
-  'setup-info'(b) {
-    const ex = EX[b.dataset.id];
-    sheet(`${sheetHead('Machine setup: ' + esc(ex.name))}<div class="sheet-body"><ul class="cues">${ex.setup.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn block" style="margin-top:12px" href="${exHref(ex.id)}" data-s="close">Open exercise</a></div>`);
-  },
+  'setup-info'(b) { MS.open(EX[b.dataset.id], b.dataset.focus); },
   'copy-day'() {
     const src = getSession(curDate);
     pickDate(`Copy “${esc(src.name)}” to…`, d => {
@@ -2841,6 +2844,15 @@ view.addEventListener('change', e => {
   } else if (t.dataset.p) {
     const p = db.profile;
     if (t.dataset.p === 'bw') p.bw = toKg(t.value) || p.bw;
+    else if (t.dataset.p === 'height') {
+      const h = t.value.trim() ? parseHeight(t.value) : '';
+      if (h === null) { t.value = t.defaultValue; return toast('That height does not look right'); }
+      p.height = h; keepScroll(profileView);
+    } else if (t.dataset.p === 'inleg') {
+      const l = t.value.trim() ? readLen(t.value) : '';
+      if (l !== '' && !(l && okLeg(l, p.height))) { t.value = t.defaultValue; return toast(p.height ? 'That does not fit your height. Measure from the floor to your crotch' : 'Fill in your height first'); }
+      p.inleg = l;
+    }
     else if (t.dataset.p === 'useBody') p.useBody = t.checked;
     else p[t.dataset.p] = t.value;
     p.set = true; save();
@@ -2857,7 +2869,7 @@ view.addEventListener('change', e => {
       const data = JSON.parse(txt);
       if (!data.sessions || !data.profile) throw new Error('bad');
       if (!confirm('Replace all data on this phone with the backup?')) return;
-      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, bars: data.bars || {}, barKg: data.barKg || {}, mine: data.mine || {}, mineInfo: data.mineInfo || {}, flows: data.flows || {}, challenges: data.challenges || {}, likes: data.likes || {}, agenda: data.agenda || {} });
+      replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, bars: data.bars || {}, barKg: data.barKg || {}, mine: data.mine || {}, mineInfo: data.mineInfo || {}, flows: data.flows || {}, challenges: data.challenges || {}, likes: data.likes || {}, mySetup: data.mySetup || {}, agenda: data.agenda || {} });
       toast('Backup restored'); profileView();
     }).catch(() => toast('That file is not a Gym Atlas backup'));
   }
@@ -2876,6 +2888,7 @@ const X = moveViews({
   $, view, esc, small, ICON, thumb, setTop, sheet, sheetHead, toast, exHref, fmtClock, beep, party, keepScroll, navReplace, heroHTML, howHTML, musclePic, legendRows, drawMuscles,
   startHero(m) { anim = heroAnim($('#anim'), m, heroOpts()); },
 });
+const MS = setupViews({ esc, small, ICON, sheet, sheetHead, toast, redraw: () => keepScroll(route) });
 const W = weekViews({
   $, view, esc, small, ICON, thumb, setTop, sheet, sheetHead, toast, keepScroll, navReplace, pickDate, weekStart, dayText: X.dayText, resting: X.resting, curDate: () => curDate,
   redraw() { refreshLinks(); if (location.hash.startsWith('#/me')) keepScroll(profileView); else keepScroll(route); },

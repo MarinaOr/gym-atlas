@@ -17,6 +17,7 @@ An installable Android web app (PWA) for the gym:
 - **Yoga, Pilates and position practice in the week**: choose how much (off, about 10 minutes after the workouts, plus one or two sessions of their own), which kinds, how long and which positions. Long stretches come after the weights, sessions go on days without weights, and one full rest day stays.
 - **Challenges in the workouts**: Plan my week puts the exercises of your challenges inside the workouts, where they take the place of similar ones. One tick counts in both. Challenge days move to fit the training and rest days, and a test comes first, while you are fresh. Everything shows before you accept, and any part can be moved or removed.
 - **Move days**: drag a workout, session or challenge day to another day, or tap and choose. Two workouts change places, or everything moves one day later. With Undo. The exercises of a challenge follow the workout, and its days stay in order.
+- **Your machine setup**: from your height (and, if you like, your inside leg) the app suggests where to start: seat and pad low, middle or high, and the height of pulleys, racks, benches and boxes. Save your own settings per exercise ("seat 4, backrest 2") with a note, and see them in every workout. Body proportions come from ANSUR II (Gordon 2014).
 - **Favourites and "Not for me"**: favourites come first in every suggestion, disliked exercises are never suggested. From week to week the main lifts stay (about two months) and smaller exercises change one at a time after 3 to 5 weeks, so there is something new while you keep what works. Can be switched off in Plan my week.
 - **Define waist** (goal): cardio and a small calorie deficit for the fat, at least 6 sets a week of core exercises that hold the belly in and the trunk steady (stomach vacuum, planks, side planks, dead bugs, bird dog, hollow hold, Pallof press) instead of heavy side bends, and a preset that grows glutes, shoulders and back. Ab exercises alone don't burn belly fat, and the app says so.
 - **Rest countdown**: tick a set and the rest starts, in a bar on every screen: red while it is too soon, yellow when a lighter set is fine, green when you have recovered (1, 2 and 3 minutes for big lifts; less for small ones, more for very heavy sets), with sound and vibration. From the bar you can tick the next set.
@@ -131,6 +132,7 @@ Sets are counted the way the volume studies count them: fully for the main muscl
 | `js/challenges.js` | Challenges: their days, tests and progress |
 | `js/moveviews.js` | Screens for the moves and the challenges |
 | `js/setup.js` | Machine setup tips |
+| `js/mysetup.js` | Setup suggestions from your height, and your own saved settings |
 | `js/stats.js` | Stats dashboard numbers |
 | `js/timing.js`, `js/rest.js` | Workout time estimate and rest times, the rest countdown |
 | `js/bars.js` | Bars, their weight and the plates for each side |
