@@ -1962,9 +1962,8 @@ function profileView() {
       <div class="field"><label>Units</label><div class="seg"><button data-act="unit" data-v="kg" class="${p.unit === 'kg' ? 'on' : ''}">kg</button><button data-act="unit" data-v="lb" class="${p.unit === 'lb' ? 'on' : ''}">lb</button></div></div>
     </section>
     ${bodySection()}
-    <section class="sec"><h2>In the gym</h2>
-      <button class="opt" data-act="rest-info"><span class="ic">${ICON.clock}</span><div><b>Rest countdown: ${p.rest === false ? 'off' : 'on'}</b><span>Times, colours and sound</span></div></button>
-      <button class="opt" style="margin:0" data-act="bar-info" data-id="back-squat" data-kg="40"><span class="ic">${ICON.dumbbell}</span><div><b>Bars in your gym</b><span>What they weigh, and the plates for each side</span></div></button></section>
+    <section class="sec"><h2>During the workout</h2>
+      <button class="opt" style="margin:0" data-act="rest-info"><span class="ic">${ICON.clock}</span><div><b>Rest countdown: ${p.rest === false ? 'off' : 'on'}</b><span>Times, colours and sound</span></div></button></section>
     <section class="sec"><h2>Appearance</h2>
       <div class="seg theme-seg" role="radiogroup" aria-label="Theme">${[['system', ICON.monitor, 'System'], ['light', ICON.sun, 'Light'], ['dark', ICON.moon, 'Dark']].map(([v, ic, l]) => `<button role="radio" aria-checked="${(p.theme || 'system') === v}" class="${(p.theme || 'system') === v ? 'on' : ''}" data-act="theme" data-v="${v}">${small(ic, 16)} ${l}</button>`).join('')}</div>
       <p class="note">System follows your phone's light or dark mode. Exercise pictures keep their dark background in both.</p></section>
