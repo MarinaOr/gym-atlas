@@ -1,6 +1,7 @@
 // Plan generator, exercise alternatives (swap) and plan resizing.
 import { EXERCISES, EX, MUSCLES, GROUPS, withFocus } from './data.js';
 import { LEVELS, myLevel, profileLevel, likeOf } from './store.js';
+import { sameMove } from './moves.js';
 
 // The experience an exercise asks for (0 beginner, 1 intermediate, 2 advanced). Where users set their own level in an
 // exercise, it moves with it, so that it is above the profile level exactly when the exercise is too hard for them.
@@ -91,7 +92,8 @@ export function generate({ groups, n, equip = null, seed = Date.now(), exclude =
     .map(({ o }) => ({ ex: o.ex, focus: o.focus, ...defaultsFor(o.ex) }));
 }
 
-// Exercises that can replace an item: same main muscles first, then same muscle group.
+// Exercises that can replace an item: the same movement first (a squat for a squat), then the same main muscles,
+// then the same muscle group. same: true for the same movement.
 export function alternatives(item, exclude = [], maxLevel = 2) {
   const cur = withFocus(EX[item.ex], item.focus);
   const gs = groupsOf(cur.pri);
@@ -103,11 +105,11 @@ export function alternatives(item, exclude = [], maxLevel = 2) {
     if (!gHit) continue;
     const s = o.pri.filter(m => cur.pri.includes(m)).length * 3 + gHit * 2 +
       o.sec.filter(m => cur.sec.includes(m)).length * 0.5 - Math.abs(o.pri.length - cur.pri.length) * 0.3 -
-      (levelOf(o.ex) > maxLevel ? 20 : 0) + likeOf(o.ex) * 1.5;
+      (levelOf(o.ex) > maxLevel ? 20 : 0) + likeOf(o.ex) * 1.5 + (sameMove(o.ex, item.ex) ? 8 : 0);
     const key = o.ex === item.ex ? o.ex + '@' + o.focus : o.ex;
-    if (!best.has(key) || best.get(key).s < s) best.set(key, { ...o, s });
+    if (!best.has(key) || best.get(key).s < s) best.set(key, { ...o, s, same: sameMove(o.ex, item.ex) || o.ex === item.ex });
   }
-  return [...best.values()].sort((a, b) => b.s - a.s).slice(0, 16);
+  return [...best.values()].sort((a, b) => b.s - a.s).slice(0, 20);
 }
 
 // A plan with n exercises: shorter keeps the first ones, longer adds exercises for the same muscle groups.

@@ -1111,6 +1111,10 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .wk-sug { display: flex; gap: 10px; align-items: flex-start; background: var(--accent-soft); border-radius: 12px; padding: 11px 12px; margin-top: 8px; } .wk-sug .ic { flex: none; } #wk-focus .prow { margin-bottom: 2px; padding-bottom: 2px; } .wk-sug .ic svg { display: block; width: 19px; height: 19px; color: var(--accent); margin-top: 1px; } .wk-sug > div { display: grid; gap: 3px; font-size: 13.5px; } .wk-sug b { font-size: 14.5px; } .wk-sug span { color: var(--muted); } .wk-sug .btn { justify-self: start; margin-top: 6px; background: var(--card); }
 .wk-diff { border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; margin-top: 8px; display: grid; gap: 5px; font-size: 13.5px; } .wk-diff > div { display: flex; justify-content: space-between; gap: 10px; } .wk-diff .h { color: var(--muted); font-size: 12.5px; } .wk-diff i { font-style: normal; color: var(--dim); font-weight: 400; } .wk-diff b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .pick .t .sw-aim { display: block; margin-top: 1px; } .pick .t .sw-aim b { display: inline; font-size: 12.5px; color: var(--text); }
+.sw-eq { margin: 14px -14px 4px; padding: 0 14px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.sw-eq::-webkit-scrollbar { display: none; }
+.sw-h { margin: 14px 0 6px; font-weight: 650; }
+.sw-list .pick[hidden] { display: none; }
 .rb-next .icon-btn { width: 36px; flex: none; margin: 0 -4px; } .rest-bar.change .rb-next a span { white-space: normal; }
 .wk-min { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); padding-right: 6px; } .wk-min input { width: 62px; text-align: center; }
 .arr-i.a { border-left-color: var(--rest-c); } .arr-sw { align-self: center; flex: none; width: 38px; margin-right: -6px; color: var(--muted); }
