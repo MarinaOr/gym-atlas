@@ -94,7 +94,8 @@ export function stats(period = '4w') {
       for (const m of ex.sec) { const g = MUSCLES[m].group; groupSets[g] = (groupSets[g] || 0) + it.sets.length / 6; }
       const u = exUse[it.ex] = exUse[it.ex] || { id: it.ex, sessions: 0, sets: 0, points: [] };
       u.sessions++; u.sets += it.sets.length;
-      const top = Math.max(0, ...it.sets.map(x => Number(x.w) || 0));
+      const ws = it.sets.map(x => Number(x.w) || 0).filter(w => w > 0);
+      const top = !ws.length ? 0 : EX[it.ex].rec.assist ? Math.min(...ws) : Math.max(...ws);      // assisted: the least help
       const best = Math.max(0, ...it.sets.map(x => e1rm(x.w, x.r) || 0));
       u.points.push({ date: d, top, best });
     }
@@ -150,7 +151,8 @@ export function stats(period = '4w') {
   const progress = Object.values(exUse).filter(u => u.points.length >= 2 && u.points.some(p => p.top > 0)).map(u => {
     const pts = u.points.filter(p => p.top > 0);
     const a = pts[0], z = pts[pts.length - 1];
-    return { id: u.id, first: a.top, last: z.top, change: a.top ? (z.top - a.top) / a.top : 0, best: Math.max(...pts.map(p => p.best)), points: pts };
+    const less = EX[u.id].rec.assist ? -1 : 1;       // assisted machines: less help is progress
+    return { id: u.id, first: a.top, last: z.top, change: a.top ? less * (z.top - a.top) / a.top : 0, best: Math.max(...pts.map(p => p.best)), points: pts };
   }).sort((a, b) => b.change - a.change);
 
   // personal records in the period: a top weight above every earlier one for that exercise (over all history)
@@ -160,10 +162,12 @@ export function stats(period = '4w') {
     const ds = doneSetsOf(s);
     for (const it of s.items) {
       if (!EX[it.ex] || EX[it.ex].rec.cardio) continue;
-      const top = Math.max(0, ...ds(it).map(x => Number(x.w) || 0));
-      if (!top) continue;
-      if (bestSoFar[it.ex] != null && top > bestSoFar[it.ex] && d >= from) prs.push({ date: d, id: it.ex, kg: top, prev: bestSoFar[it.ex] });
-      bestSoFar[it.ex] = Math.max(bestSoFar[it.ex] || 0, top);
+      const ws = ds(it).map(x => Number(x.w) || 0).filter(w => w > 0), help = EX[it.ex].rec.assist;
+      if (!ws.length) continue;
+      // assisted machines: a record is less help than ever before
+      const top = help ? Math.min(...ws) : Math.max(...ws), better = (a, b) => (help ? a < b : a > b);
+      if (bestSoFar[it.ex] != null && better(top, bestSoFar[it.ex]) && d >= from) prs.push({ date: d, id: it.ex, kg: top, prev: bestSoFar[it.ex] });
+      bestSoFar[it.ex] = bestSoFar[it.ex] == null || better(top, bestSoFar[it.ex]) ? top : bestSoFar[it.ex];
     }
   }
 
