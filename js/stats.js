@@ -30,7 +30,7 @@ const isWorkout = (d, s, t) => d <= t && s?.items?.length && s.items.some(it => 
 
 // Days with a finished routine or session, or a finished challenge day
 const extraDays = t => new Set([...Object.entries(db.flows || {}).filter(([, l]) => Object.entries(l).some(([id, f]) => f.all && FLOW[id] && !FLOW[id].one)).map(([d]) => d),
-  ...Object.values(db.challenges || {}).flatMap(st => Object.values(st.log || {}).map(x => x.date))].filter(d => d && d <= t));
+  ...Object.values(db.challenges || {}).flatMap(st => [...Object.values(st.log || {}).filter(x => !x.skip).map(x => x.date), ...Object.values(st.tries || {}).flat()])].filter(d => d && d <= t));
 
 const did = a => !a.plan;      // not an activity that is only planned
 // First day with a workout or an activity, or null
