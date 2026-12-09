@@ -150,3 +150,7 @@ Sets are counted the way the volume studies count them: fully for the main muscl
 | `img/pick/` | Pictures of muscle groups, muscles and equipment on the buttons where you choose them |
 | `tools/` | Dev server, icon generator |
 | `tools/stills.html`, `tools/choices.html`, `tools/marks.js`, `tools/list-renders.mjs`, `tools/blender/` | Still pictures and the body export (see "3D figure") |
+
+## Copyright
+
+© 2026 Marina Orenga. All rights reserved. The code, design, pictures and exercise data may not be copied, changed, published or reused without written permission; see [LICENSE](LICENSE). Third-party parts keep their own licenses: the MakeHuman base mesh (CC0) and tesseract.js (Apache 2.0, loaded from a CDN).

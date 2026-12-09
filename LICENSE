@@ -1,0 +1,16 @@
+Copyright (c) 2026 Marina Orenga. All rights reserved.
+
+Gym Atlas, including its source code, design, text, illustrations, 3D pictures,
+icons and exercise data, is the property of Marina Orenga.
+
+No permission is granted to copy, modify, publish, distribute, sublicense or
+sell any part of it, or to use it to make another app or website, without
+prior written permission from the copyright holder. Viewing the code on GitHub
+and using the published app for your own training is allowed.
+
+Third-party material keeps its own license and is not covered by this notice:
+- The MakeHuman base mesh inside img/body.bin (CC0 1.0, public domain).
+- tesseract.js, loaded from a CDN for screenshot import (Apache License 2.0).
+
+THE APP IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND. It gives general
+training information, not medical advice.
