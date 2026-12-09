@@ -30,9 +30,19 @@ uniform mat4 uVP, uLight, uModel; uniform bool uSkin, uDepth; uniform int uMat; 
 out vec3 vPos, vNor, vRest, vRestN, vTan; out vec4 vTint, vSh;
 ${CLOTHES}
 vec4 row(int i, int r) { return texelFetch(uBones, ivec2(r, i), 0); }
+// A young face: the skin under the eyes, in the eye sockets and from the nose to the mouth lies smooth and full, so it
+// catches the light instead of shadows that look like bags or tired eyes
+vec3 youngFace(vec3 p, vec3 n) {
+  vec2 e = vec2(abs(p.x) - ${f3(MARKS.eye[0])}, p.z - ${f3(MARKS.eye[2])}), u = (e - vec2(0.0, -0.0105)) / vec2(0.017, 0.005), o = (e - vec2(0.002, 0.0105)) / vec2(0.016, 0.0035);
+  float fz = ${f3(MARKS.nostril[2])} - p.z, fold = exp(-pow((abs(p.x) - 0.019 - fz * 0.3) / 0.007, 2.0)) * smoothstep(-0.004, 0.004, fz) * (1.0 - smoothstep(0.05, 0.065, fz));   // nose to mouth and down to the chin
+  float w = 0.9 * exp(-dot(u, u)) * smoothstep(-0.004, -0.007, e.y) + 0.6 * exp(-dot(o, o)) * smoothstep(0.005, 0.0075, e.y) + 0.7 * fold;
+  vec3 s = normalize(p - vec3(0.0, ${f3(MARKS.eye[1] + 0.07)}, ${f3(MARKS.eye[2] - 0.012)}));
+  return normalize(mix(n, s, min(0.9, w)));
+}
 vec3 spin(vec3 v, vec3 u, float a) { float c = cos(a); return v * c + cross(u, v) * sin(a) + u * dot(u, v) * (1.0 - c); }
 void main() {
   vec4 p = vec4(aPos, 1); vec3 n = aNor, tg = aTan;
+  if (uSkin && aTint.x < 0.1 && aPos.z > 1.47 && aPos.y < -0.08) n = youngFace(aPos, n);
   if (uSkin) {
     vec3 sp = vec3(0), sn = vec3(0), st = vec3(0);
     if (aTint.x < 0.1) p.xyz += n * 0.0015 * max(topCloth(aPos, n, aTint.w), shorts(aPos, aTint.w));      // clothes have a little thickness
@@ -70,29 +80,31 @@ vec3 capColor(vec3 p) {
   float h = noise(vec3(e.x * 260.0, e.z * 260.0, e.y * 260.0 + al * 14.0));
   vec3 c = mix(vec3(0.052, 0.029, 0.0165), vec3(0.085, 0.048, 0.025), s) * (0.5 + 0.3 * f + 0.45 * g + 0.55 * h);
   float part = exp(-pow(p.x / 0.0016, 2.0)) * smoothstep(0.0, -0.03, p.y) * step(EYE.z, p.z);
-  return mix(c, vec3(0.30, 0.16, 0.10), part * 0.7);
+  return mix(c, vec3(0.24, 0.13, 0.08), part * 0.4);                 // a soft parting
 }
 vec3 eyeColor(vec3 p) {
   vec3 c = vec3(sign(p.x) * EYE.x, EYE.yz), d = normalize(p - c); float a = length(d.xz) / max(0.2, -d.y);
   vec3 iris = mix(vec3(0.185, 0.235, 0.255), vec3(0.085, 0.12, 0.14), smoothstep(0.14, 0.42, a)) * (0.75 + 0.5 * noise(vec3(atan(d.z, d.x) * 9.0, a * 4.0, 1.0)));
   iris = mix(iris, vec3(0.28, 0.2, 0.09), 0.35 * (1.0 - smoothstep(0.14, 0.26, a)));
-  vec3 e = mix(iris, vec3(0.54, 0.50, 0.48), smoothstep(0.40, 0.44, a));
+  vec3 e = mix(iris * 1.15, vec3(0.74, 0.70, 0.67), smoothstep(0.40, 0.44, a));
   e = mix(e, vec3(0.02, 0.03, 0.035), smoothstep(0.34, 0.40, a) * (1.0 - smoothstep(0.42, 0.46, a)) * 0.8);
   return mix(vec3(0.004), e, smoothstep(0.15, 0.18, a)) * mix(0.5, 1.0, smoothstep(0.5, 0.12, d.z));        // the lid shades the top
 }
 vec4 skinColor(vec3 p, vec3 n, float extra) {
-  vec3 c = vec3(0.565, 0.292, 0.185) * (0.96 + 0.08 * noise(p * 60.0)); float r = 0.5;
+  vec3 c = vec3(0.565, 0.292, 0.185) * (0.975 + 0.05 * noise(p * 60.0)); float r = 0.5;
   float x = abs(p.x);
   if (p.z > ${f3(M0[2] - 0.09)} && p.y < -0.02) {
     vec2 e = vec2(x - EYE.x, p.z - EYE.z), m = vec2(x, p.z - MOUTH.z);
-    c = mix(c, vec3(0.64, 0.20, 0.155), 0.55 * exp(-dot(e - vec2(0.008, -0.033), e - vec2(0.008, -0.033)) / 0.0005));          // cheeks
+    c = mix(c, vec3(0.68, 0.24, 0.20), 0.45 * exp(-dot(e - vec2(0.010, -0.029), e - vec2(0.010, -0.029)) / 0.00045));          // cheeks: a soft rosy blush
     c = mix(c, vec3(0.60, 0.22, 0.15), 0.3 * exp(-(x * x + pow(p.z - EYE.z + 0.034, 2.0)) / 0.00022));                        // nose
-    c *= 1.0 - 0.1 * exp(-pow(length(e * vec2(0.75, 1.25) - vec2(0.0, 0.005)) / 0.015, 4.0));                                // around the eyes
+    float under = exp(-dot((e - vec2(-0.001, -0.0115)) * vec2(0.75, 1.9), (e - vec2(-0.001, -0.0115)) * vec2(0.75, 1.9)) / 0.00009);   // under the eyes: no shadows or bags
+    vec2 f = vec2(x - 0.021, p.z - MOUTH.z - 0.022); float fold = exp(-pow((f.x + f.y * 0.45) / 0.005, 2.0)) * exp(-pow(f.y / 0.017, 2.0));   // from the nose to the corner of the mouth
+    c = mix(c, vec3(0.80, 0.52, 0.39), min(1.0, under * 0.55 + fold * 0.3)); r = mix(r, 0.38, under * 0.5);
     // make-up: warm shadow on the lid, deeper at the outer corner, a light on the brow bone, the cheekbones and the nose
     float lid = smoothstep(0.000, 0.004, e.y) * (1.0 - smoothstep(0.0075, 0.0135, e.y - 0.1 * e.x)) * (1.0 - smoothstep(0.013, 0.021, abs(e.x - 0.0015)));
-    c = mix(c, mix(vec3(0.36, 0.155, 0.105), vec3(0.20, 0.080, 0.056), smoothstep(-0.002, 0.016, e.x)), lid * 0.5);
+    c = mix(c, mix(vec3(0.62, 0.30, 0.22), vec3(0.42, 0.19, 0.14), smoothstep(-0.002, 0.016, e.x)), lid * 0.35);
     float bone = exp(-dot((e - vec2(0.017, -0.021)) * vec2(0.8, 1.6), (e - vec2(0.017, -0.021)) * vec2(0.8, 1.6)) / 0.00009) + 0.6 * exp(-pow(x / 0.0035, 2.0)) * smoothstep(0.034, 0.026, abs(p.z - EYE.z + 0.012));
-    c = mix(c, vec3(0.74, 0.46, 0.34), bone * 0.3); r = mix(r, 0.36, min(1.0, bone) * 0.6);
+    c = mix(c, vec3(0.78, 0.50, 0.38), bone * 0.35); r = mix(r, 0.32, min(1.0, bone) * 0.7);
     // brows: an arch with fine hairs, thinner toward the temple
     float u = (x - EYE.x * 0.47) / (EYE.x * 1.4), arch = 0.0143 + 0.0042 * sin(clamp(u, 0.0, 1.0) * 2.55) - 0.0025 * u * u, th = mix(0.0031, 0.001, smoothstep(0.3, 1.0, u)) * smoothstep(-0.2, 0.15, u);
     float b = (1.0 - smoothstep(th * 0.55, th * 1.25, abs(e.y - arch))) * smoothstep(-0.08, 0.34, u) * (1.0 - smoothstep(0.85, 1.03, u));
@@ -100,7 +112,7 @@ vec4 skinColor(vec3 p, vec3 n, float extra) {
   }
   if (x < 0.02) { vec3 q = vec3(x, p.yz) - NOSTRIL; q = vec3(q.x * 0.92 - q.y * 0.38, q.x * 0.38 + q.y * 0.92, q.z); float hole = (1.0 - smoothstep(0.55, 1.15, length(q / vec3(0.0034, 0.0066, 0.0052)))) ; c = mix(c, vec3(0.07, 0.022, 0.016), hole * 0.92); r = mix(r, 1.0, hole); }
   float paint = smoothstep(1.35, 2.4, extra), lip = paint * step(${f3(M0[2] - 0.05)}, p.z);
-  c = mix(c, vec3(0.43, 0.125, 0.115), lip * 0.86); r = mix(r, 0.48, lip);
+  c = mix(c, vec3(0.58, 0.17, 0.17), lip * 0.86); r = mix(r, 0.36, lip);
   float inside = lip * max(smoothstep(-0.5, -0.1, n.y), smoothstep(0.42, 0.75, n.z)); c = mix(c, vec3(0.12, 0.03, 0.028), inside * 0.9); r = mix(r, 0.9, inside);     // the line between the lips
   c = mix(c, vec3(0.62, 0.34, 0.26), paint - lip);                                                                        // nails
   if (extra < 0.0) { float h = smoothstep(0.1, 0.75, -extra + 0.16 * (noise(p * 420.0) - 0.5)); c = mix(c, capColor(p) * vec3(1.15, 0.95, 0.8), h); r = mix(r, 1.5, h); }              // soft hairline
@@ -234,6 +246,7 @@ function setup(body) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW);
     return { vao, n: index.length };
   };
+  hugHead(body);
   // body: smooth normals, two triangles per quad
   const { nv, nf, pos, quads } = body, nor = new Float32Array(nv * 3), tri = new Uint16Array(nf * 6);
   const V = i => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]];
@@ -415,6 +428,21 @@ export async function portrait(canvas, { yaw = 0, pitch = 0, h = 0.26, dz = 0 } 
   const sc = withHair(pose3D(STANCE, 0), makeHair(OVER), 0, true), W = canvas.width, H = canvas.height, e = sc.point('head', [0, MARKS.eye[1], MARKS.eye[2]]);
   sc.cut = true;
   canvas.getContext('2d').drawImage(GL.draw(sc, { c: [0, e[1], e[2] + dz], h, yaw, pitch }, { n: 0, soft: 1 }, W, H), 0, 0, W, H, 0, 0, W, H);
+}
+
+// The hair over the head stood 12–14 mm off the skull, which made the top of her head look tall. It lies close
+// now, like hair combed back into a ponytail: about 4 mm, a little more where it stood far off.
+function hugHead(body) {
+  const { nv, np, pos, masks } = body, P = i => [pos[i * 3], pos[i * 3 + 1], pos[i * 3 + 2]], skin = [];
+  for (let i = 0; i < nv; i++) if (pos[i * 3 + 2] > 1.42 && masks[i * np] < 30) skin.push(P(i));
+  for (let i = 0; i < nv; i++) {
+    if (Math.round(masks[i * np] / 60) !== 3) continue;
+    const p = P(i);
+    let q = null, d = 9;
+    for (const s of skin) { const e = len(sub(p, s)); if (e < d) { d = e; q = s; } }
+    if (!q || d < 0.0035) continue;
+    pos.set(add(q, sub(p, q), (0.0035 + 0.12 * (d - 0.0035)) / d), i * 3);
+  }
 }
 
 // ---------- player ----------
