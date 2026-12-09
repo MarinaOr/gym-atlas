@@ -25,7 +25,7 @@ import { initRest, startRest, stopRest, restAdd, restSync, restNow, restInfo, re
 import { BARS, barsFor, usesBar, barFor, barKg, minOf, platesFor, loadText, barPic } from './bars.js';
 import { GOALS, GOAL_IDS, goalsOf, mixText, coreFit, coreFitText, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, cardioMax, MAX_FOCUS, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
 import { buildWeek, pickCardioDays, shapeFor, orderFor } from './weekplan.js';
-import { goalShape, targetsOn, otherReps, forGoal, aimFor, spare, repsText, effortText } from './aim.js';
+import { goalShape, targetsOn, otherReps, forGoal, aimFor, spare, spareText, repsText, effortText } from './aim.js';
 import { focusOf, setFocus, weekSets, areaSets, suggestFocus } from './focus.js';
 import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, countedActs, activityKcal, activityEffect, dayEffect, flowKcal, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
@@ -460,10 +460,10 @@ function recHTML(ex, last, fid = '') {
   if (r.band) return `<div class="rec-big">${bandRec(ex)}</div><p class="muted small">Target: ${ex.reps}. Pick a band that makes the last 3–4 reps hard.</p>${tipRow}${lastRow}`;
   const T = targetsOn(today()), it = { ex: ex.id, focus: fid, reps: last?.reps || goalShape(ex.id, fid, today()).reps, sets: last?.sets || [{}, {}, {}] };
   const base = startWeight(ex, { focus: fid, reps: it.reps }), now = last ? forGoal(suggest(ex, { focus: fid, reps: last.reps }), it, T) : null, aim = now?.last != null ? aimFor(it, { last, sg: now }) : null;
-  let h = now?.last != null ? '' : `<div class="rec-row"><div><div class="muted small">Starting weight</div><div class="rec-big">${fmtW(base.kg)} <small>${perLabel(ex)}</small></div><div class="small">${it.sets.length} × <b>${esc(it.reps)}</b> reps${T ? ' for your goals' : ''}, with ${spare(it, T)} left at the end</div></div></div>`;
+  let h = now?.last != null ? '' : `<div class="rec-row"><div><div class="muted small">Starting weight</div><div class="rec-big">${fmtW(base.kg)} <small>${perLabel(ex)}</small></div><div class="small">${it.sets.length} × <b>${esc(it.reps)}</b> reps${T ? ' for your goals' : ''}. ${spareText(it, T)}.</div></div></div>`;
   if (now?.last != null) {
     const best = Math.max(0, ...last.sets.map(s => e1rm(s.w, s.r) || 0));
-    h += `<div class="rec-row"><div><div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(now.kg)} <small>${perLabel(ex)}</small></div>${aim?.reps ? `<div class="small">Aim for <b>${repsText(aim.reps)}</b>${isTimed(it.reps) ? ' s' : ` reps, with ${spare(it, T)} left`}</div>` : ''}${now.why ? `<div class="small muted">${cap1(now.why)}.</div>` : ''}</div></div>${lastRow}`;
+    h += `<div class="rec-row"><div><div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(now.kg)} <small>${perLabel(ex)}</small></div>${aim?.reps ? `<div class="small">Aim for <b>${repsText(aim.reps)}</b>${isTimed(it.reps) ? ' s' : ` reps. ${spareText(it, T)}`}</div>${aim.fewer ? `<div class="small muted">${FEWER[aim.fewer](now)}</div>` : ''}` : ''}${now.why ? `<div class="small muted">${cap1(now.why)}.</div>` : ''}</div></div>${lastRow}`;
     if (best) h += `<div class="rec-row small"><span class="muted">Estimated 1-rep max</span><span>${fmtW(best)}</span></div>`;
   }
   h += barBox(ex, now?.kg || base.kg);
@@ -723,6 +723,13 @@ function itemDefaults(date, it) {
   return { ex, last, sg, bw, w, tip, r: tip?.back ? tip.r : sg.back || sg.moved ? lo : last?.sets[0]?.r ?? lo ?? null };
 }
 const same = arr => arr.every(v => v === arr[0]);
+// Why Aim today asks for fewer reps than last time
+const FEWER = {
+  up: sg => `Fewer reps because the weight goes up from ${fmtW(sg.last)}.`,
+  back: () => 'Fewer reps to start again after a break.',
+  moved: () => 'Fewer reps because the rep target changed.',
+  down: () => 'Lighter weight: build up from the bottom of the range.',
+};
 function itemHTML(date, it, idx) {
   if (!EX[it.ex]) return '';
   const { ex, last, sg, bw, w: defW, r: defR, cardio, tip } = itemDefaults(date, it);
@@ -757,7 +764,7 @@ function itemHTML(date, it, idx) {
     : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). ${cap1(sg.why)}.`
     : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>${sg.ids?.length ? `, based on your ${orList(sg.ids)}` : ''}. If the first set is much too easy or hard, change it.` : '';
   const T = targetsOn(date), aim = n && nDone === n ? null : aimFor(it, { last, sg, tip, bw }), u = timed ? (/\bm\b/.test(it.reps) ? ' m' : ' s') : '';
-  const aimLine = !aim ? '' : `<div class="aim"><small>Aim today</small><b>${aim.kg ? `${fmtW(aim.kg)} × ` : ''}${aim.reps ? repsText(aim.reps) + u : esc(aim.range)}${aim.kg || u || (!aim.reps && /[a-z]/.test(aim.range)) ? '' : ' reps'}</b><span>${timed ? '' : `${spare(it, T)} left`}</span>${aim.reps && !sg.up && !sg.down && it.sets.some((x, i) => !x.done && (x.r ?? defR) !== aim.reps[i]) ? `<button class="btn sm" data-act="use-aim">Fill in</button>` : ''}</div>`;
+  const aimLine = !aim ? '' : `<div class="aim"><small>Aim today</small><b>${aim.kg ? `${fmtW(aim.kg)} × ` : ''}${aim.reps ? repsText(aim.reps) + u : esc(aim.range)}${aim.kg || u || (!aim.reps && /[a-z]/.test(aim.range)) ? '' : ' reps'}</b>${aim.fewer ? `<span class="aim-why">${FEWER[aim.fewer](sg)}</span>` : ''}${timed ? '' : `<span class="aim-rir">${spareText(it, T)}</span>`}${aim.reps && !sg.up && !sg.down && it.sets.some((x, i) => !x.done && (x.r ?? defR) !== aim.reps[i]) ? `<button class="btn sm" data-act="use-aim">Fill in</button>` : ''}</div>`;
   const at = it.sets.findIndex(s => !s.done), rest = restFor(it), mySet = MS.line(ex, it.focus, n && nDone === n);
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';

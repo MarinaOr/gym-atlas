@@ -30,7 +30,8 @@ export function otherReps(items, date) {
 
 // grow, goal (define) or keep; light: for a waist goal, better many reps than more weight
 const aimLevel = (it, T) => (!T ? 'goal' : coreFit(T.goals, it.ex) < 0 ? 'light' : areaLevel(it, T));
-// Reps to leave in the tank
+// Reps to leave in the tank: stop each set when you could still do this many more
+export const spareText = (it, T) => `Stop each set when you could still do ${spare(it, T)} more`;
 export function spare(it, T) {
   const lv = aimLevel(it, T);
   return lv === 'grow' || (lv === 'goal' && T?.base.includes('muscle')) ? '1–2' : lv === 'goal' && T && T.base.join() !== 'health' ? '2' : '2–3';
@@ -41,23 +42,27 @@ export function forGoal(sg, it, T) {
   if (!sg?.up || sg.free || (lv !== 'keep' && lv !== 'light')) return sg;
   return { ...sg, up: false, kg: sg.last, hold: lv, why: lv === 'keep' ? 'this area is on Keep, so the same weight and reps are enough' : 'for your waist goal, this one stays light' };
 }
-// { kg, reps: [per set] | null, range } to aim for today. d: last, sg, tip, bw, as in itemDefaults.
+// { kg, reps: [per set] | null, range, fewer } to aim for today. d: last, sg, tip, bw, as in itemDefaults.
+// With the same weight it never asks for fewer reps than last time. Fewer happen only for a reason, given in fewer:
+// 'up' (heavier weight), 'back' (after a break), 'moved' (another rep target or grip) or 'down' (lighter, to build up again).
 export function aimFor(it, { last, sg, tip, bw }) {
   const ex = EX[it.ex], n = it.sets.length, [lo, hi] = parseReps(it.reps), timed = isTimed(it.reps);
   if (!lo || ex.rec.cardio || it.ch || !n) return null;
   const all = r => Array.from({ length: n }, () => r), kg = bw ? null : sg.kg;
   if (!last || (!bw && sg.last == null)) return { kg, reps: null, range: it.reps };
-  if (tip?.back) return { kg, reps: all(tip.r) };
+  const lastLow = Math.min(...last.sets.map(x => x.r ?? lo)), why = (reps, reason) => ({ kg, reps, ...(Math.min(...reps) < lastLow ? { fewer: reason } : {}) });
+  if (tip?.back) return why(all(tip.r), 'back');
   if (tip?.up) return null;                                       // a harder version comes first
-  if (!bw && (sg.back || sg.moved || sg.down)) return { kg, reps: all(lo) };
+  if (!bw && (sg.back || sg.moved || sg.down)) return why(all(lo), sg.back ? 'back' : sg.moved ? 'moved' : 'down');
   // the sets with the top weight; a lighter warm-up set says nothing about them
   const heavy = Math.max(0, ...last.sets.map(x => x.w || 0)), work = bw ? last.sets : last.sets.filter(x => Math.abs((x.w || 0) - heavy) < 0.01), low0 = Math.min(...work.map(x => x.r ?? lo));
   const was = all(0).map((_, i) => (work.length === last.sets.length ? work[i]?.r : null) ?? low0), low = Math.min(...was);
-  if (!bw && sg.up) return { kg, reps: all(timed ? lo : repsWith(ex, sg.last, low || lo, sg.kg, lo)) };
+  if (!bw && sg.up) return why(all(timed ? lo : repsWith(ex, sg.last, low || lo, sg.kg, lo)), 'up');
   const top = timed || bw || !sg.plan ? hi : Math.max(sg.plan.goal, low >= sg.plan.goal ? Math.min(low, sg.plan.full) : 0), more = timed ? Math.floor(low / 5) * 5 + 5 : low + 1;
-  if (last.feel === 'hard' || sg.hold) return { kg, reps: was.map(r => Math.max(1, Math.min(r, Math.max(hi, top)))) };
-  // one more in the weakest sets; what you did in the better ones stays
-  return { kg, reps: was.map(r => Math.max(Math.min(r, Math.max(hi, top)), Math.min(top, more))) };
+  // hard last time, or the area only needs keeping: the same reps again
+  if (last.feel === 'hard' || sg.hold) return { kg, reps: was.map(r => Math.max(1, r)) };
+  // one more in the weakest sets, up to the goal; never fewer than you did with this weight
+  return { kg, reps: was.map(r => Math.max(r, Math.min(top, more))) };
 }
 export const repsText = r => (r.every(x => x === r[0]) ? `${r[0]}` : r.join(', '));
 // One sentence for the whole workout
