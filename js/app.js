@@ -17,6 +17,7 @@ import { prefFor, varied } from './likes.js';
 import { evaluate, evaluateWeek, cardioMinutes } from './plancheck.js';
 import './setup.js';
 import setupViews, { parseHeight, showLen, readLen, okLeg, fmtHeight } from './mysetup.js';
+import { patternName } from './moves.js';
 import { RENDERS, FORM_PICS } from './renders.js';
 import './form.js';
 import { stats, PERIODS } from './stats.js';
@@ -2247,19 +2248,37 @@ function swapItem(date, i) {
     aim: o => { if (isCardio(o.ex)) return ''; const x = make(o, it, date, left), d = itemDefaults(date, x), a = aimFor(x, d); return a ? `${a.kg ? `${fmtW(a.kg)} × ` : ''}${a.reps ? repsText(a.reps) + (isTimed(x.reps) ? ' s' : '') : esc(a.range)}${a.kg || isTimed(x.reps) || (!a.reps && /[a-z]/.test(a.range)) ? '' : ' reps'}` : ''; },
   });
 }
+// The equipment that decides whether you can do an exercise right now (a bench or a box comes along anyway)
+const eqKinds = e => { const k = e.eq.filter(q => q !== 'bench' && q !== 'box'); return k.length ? k : e.eq; };
+// Swaps: the same movement first, then other exercises for the same muscles, with a filter by equipment
+function altList(it, exclude, row) {
+  const alts = alternatives(it, exclude, userLevel()), same = alts.filter(o => o.same), other = alts.filter(o => !o.same);
+  const kinds = [...new Set(alts.flatMap(o => eqKinds(EX[o.ex])))].sort((a, b) => Object.keys(EQUIP).indexOf(a) - Object.keys(EQUIP).indexOf(b));
+  const list = (title, l) => (l.length ? `<div class="sw-list"><div class="small muted sw-h">${title}</div>${l.map(o => row(o)).join('')}</div>` : '');
+  return `${kinds.length > 1 ? `<div class="chips sw-eq" role="group" aria-label="Equipment"><button class="chip on" data-eqf="">Any equipment</button>${kinds.map(k => `<button class="chip" data-eqf="${k}">${esc(EQUIP[k])}</button>`).join('')}</div>` : ''}
+    ${list(`Same movement${patternName(it.ex) ? `: ${patternName(it.ex).toLowerCase()}` : ''}`, same)}${list(same.length ? 'Other exercises for the same muscles' : 'Works the same muscles', other)}
+    <p class="small muted sw-none" hidden>Nothing with this equipment. Pick another filter.</p>`;
+}
 function swapSheet(it, exclude, onPick, { note = '', later = 0, aim = null } = {}) {
   const row = (o, cls = '') => {
     const e = EX[o.ex], d = withFocus(e, o.focus);
-    return `<div class="pick ${cls}" ${cls ? '' : `data-ex="${o.ex}" data-fo="${o.focus}"`}><div class="fig-box">${thumb(d)}</div>
+    return `<div class="pick ${cls}" ${cls ? '' : `data-ex="${o.ex}" data-fo="${o.focus}" data-eq="${eqKinds(e).join(' ')}"`}><div class="fig-box">${thumb(d)}</div>
       <div class="t"><b>${e.name}${o.focus ? ` · <span class="ftag">${esc(focusLabel(e, o.focus))}</span>` : ''}${W.mark(o.ex)}${levelBadge(o.ex)}</b><span>${musclesOf(d.pri)} · ${e.eq.map(q => EQUIP[q]).join(', ')}</span>${aim && !cls && aim(o) ? `<span class="sw-aim">Aim: <b>${aim(o)}</b></span>` : ''}</div></div>`;
   };
   sheet(`${sheetHead('Swap exercise')}<div class="sheet-body">
       <div class="small muted">Replacing</div>${row(it, 'cur')}${note ? `<p class="note">${note}</p>` : ''}
       ${later ? `<label class="sw-row"><span>Also in ${later > 1 ? `the ${later} later workouts that have it` : 'the later workout that has it'}</span><input type="checkbox" data-later></label>` : ''}
       ${likeOf(it.ex) < 0 ? '' : `<button class="btn block sm" data-no>${small(ICON.ban, 15)} Never suggest this one again</button>`}
-      <div class="small muted" style="margin-top:12px">Works the same muscles</div>
-      ${alternatives(it, exclude, userLevel()).map(o => row(o)).join('')}</div>`, (el, close) => {
+      ${altList(it, exclude, row)}</div>`, (el, close) => {
     el.addEventListener('click', e => {
+      const f = e.target.closest('[data-eqf]');
+      if (f) {
+        el.querySelectorAll('[data-eqf]').forEach(c => c.classList.toggle('on', c === f));
+        el.querySelectorAll('.sw-list [data-ex]').forEach(r => { r.hidden = f.dataset.eqf !== '' && !r.dataset.eq.split(' ').includes(f.dataset.eqf); });
+        el.querySelectorAll('.sw-list').forEach(l => { l.hidden = ![...l.querySelectorAll('[data-ex]')].some(r => !r.hidden); });
+        el.querySelector('.sw-none').hidden = !!el.querySelector('.sw-list:not([hidden])');
+        return;
+      }
       const p = e.target.closest('[data-ex]'), no = e.target.closest('[data-no]');
       if (no) { W.like(it.ex, -1); no.remove(); }
       if (p) { const all = !!el.querySelector('[data-later]')?.checked; close(); onPick({ ex: p.dataset.ex, focus: p.dataset.fo || '' }, all); }
