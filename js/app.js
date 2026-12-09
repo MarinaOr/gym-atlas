@@ -703,6 +703,13 @@ function calendarView() {
     <div class="up-list">${up.length ? up.map(row).join('') : `<div class="empty small">Nothing planned. Tap a day above to load a plan.</div>`}</div>
     ${past.length ? `<div class="group-title"><h2>Recent</h2></div><div class="up-list">${past.map(row).join('')}</div>` : ''}`;
 }
+// Why Aim today asks for fewer reps than last time
+const FEWER = {
+  up: sg => `Fewer reps because the weight goes up from ${fmtW(sg.last)}.`,
+  back: () => 'Fewer reps to start again after a break.',
+  moved: () => 'Fewer reps because the rep target changed.',
+  down: () => 'Lighter weight: build up from the bottom of the range.',
+};
 
 // ---------- day ----------
 // Default values for every set of an item: the suggested weight (last time's, with progression,
@@ -723,13 +730,6 @@ function itemDefaults(date, it) {
   return { ex, last, sg, bw, w, tip, r: tip?.back ? tip.r : sg.back || sg.moved ? lo : last?.sets[0]?.r ?? lo ?? null };
 }
 const same = arr => arr.every(v => v === arr[0]);
-// Why Aim today asks for fewer reps than last time
-const FEWER = {
-  up: sg => `Fewer reps because the weight goes up from ${fmtW(sg.last)}.`,
-  back: () => 'Fewer reps to start again after a break.',
-  moved: () => 'Fewer reps because the rep target changed.',
-  down: () => 'Lighter weight: build up from the bottom of the range.',
-};
 function itemHTML(date, it, idx) {
   if (!EX[it.ex]) return '';
   const { ex, last, sg, bw, w: defW, r: defR, cardio, tip } = itemDefaults(date, it);
