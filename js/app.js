@@ -64,13 +64,13 @@ const thumb = (ex, which) => {
   const k = r3d(ex), w = which === 's' || which === 'e' ? which : (ex.fig?.thumb ?? 1) === 0 ? 's' : 'e';
   return k ? `<img class="r3d" src="${imgSrc(k, w)}" alt="" loading="lazy" decoding="async">` : '';
 };
-// Start and end pictures that cross-fade: for phones without WebGL
-function animate3d(host, k, name) {
+// Start and end pictures that cross-fade: for phones without WebGL. A held stretch stays long in its end position.
+function animate3d(host, k, name, hold) {
   host.innerHTML = `<div class="r3d-anim"><img src="${imgSrc(k, 's')}" alt="${esc(name)}: start position"><img class="e" src="${imgSrc(k, 'e')}" alt="${esc(name)}: end position"></div>`;
   const end = host.querySelector('img.e');
-  let playing = true, at = 0;
-  const set = v => { at = v; end.classList.toggle('on', !!v); };
-  const timer = setInterval(() => { if (!host.isConnected) clearInterval(timer); else if (playing) set(at ? 0 : 1); }, 1700);
+  let playing = true, at = 0, n = 0;
+  const set = v => { at = v; n = 0; end.classList.toggle('on', !!v); };
+  const timer = setInterval(() => { if (!host.isConnected) clearInterval(timer); else if (playing && (!hold || ++n % (at ? 7 : 1) === 0)) set(at ? 0 : 1); }, hold ? 1500 : 1700);
   return {
     get playing() { return playing; },
     play() { playing = true; },
@@ -80,17 +80,20 @@ function animate3d(host, k, name) {
   };
 }
 let CAN_3D = null;
+// Stretches and poses you hold: the figure goes in once and stays, it doesn't go up and down
+const isHeld = d => d.kind === 'stretch' || (!!d.hold && d.kind !== 'pilates');
 // The moving 3D figure (viewer3d.js). Without WebGL the start and end pictures alternate instead.
 // opts: controls (turn and zoom by touch), onFrame, onMove.
 function heroAnim(host, d, opts = {}) {
   const k = r3d(d);
   CAN_3D = CAN_3D ?? supported();
-  if (!CAN_3D) return animate3d(host, k, d.name);
+  const hold = isHeld(d);
+  if (!CAN_3D) return animate3d(host, k, d.name, hold);
   // a warm-up move can borrow an exercise's figure
   const [id, fid] = (d.use || '').split('@'), src = d.use ? withFocus(EX[id], fid) : d;
   host.innerHTML = `<img class="v3d-wait" src="${imgSrc(k, 's')}" alt="">`;
   let cur = play3D(host, src, Object.keys(hlFor(src, MUSCLES)), {
-    ...opts, onError() { CAN_3D = false; if (host.isConnected) { host.innerHTML = ''; cur = animate3d(host, k, d.name); opts.onError?.(); } },
+    ...opts, hold, onError() { CAN_3D = false; if (host.isConnected) { host.innerHTML = ''; cur = animate3d(host, k, d.name, hold); opts.onError?.(); } },
   });
   return new Proxy({}, { get: (_, n) => { const v = cur[n]; return typeof v === 'function' ? v.bind(cur) : v === undefined && n !== 'position' ? () => {} : v; } });
 }

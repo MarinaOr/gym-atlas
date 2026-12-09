@@ -432,13 +432,21 @@ export function play3D(host, ex, hl, opts = {}) {
   canvas.className = 'v3d'; canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${ex.name}: the whole movement in 3D`);
   host.append(canvas);
   const cyc = !!detailFor(ex).cycle, walks = !cyc && !!detailFor(ex).walk, MOVE = cyc ? 0.5 : walks ? 0.42 : 0.36, HOLD = cyc ? 0 : walks ? 0.1 : 0.14;   // share of a repetition spent moving each way and holding
-  const period = (detailFor(ex).sec || (cyc ? 1.2 : 3.6)) * 1000;
+  // a held stretch or pose (opts.hold): ease in, stay there breathing calmly, ease out, instead of going up and down
+  const still = !!opts.hold && !cyc, IN = 0.16, STAY = 0.68, OUT = 0.12;
+  const period = still ? 15000 : (detailFor(ex).sec || (cyc ? 1.2 : 3.6)) * 1000;
   let playing = true, pos = 0, rep = 0, speed = 1, lastT = 0, raf = 0, stopped = false, dirty = true, calm = 0;
   const hair = makeHair(), mus = bellies(ex.pri);
   const base = cameraFor(ex, hl), home = { ...base }, cam = { c: [0, 0, 0.9], h: 2, ...base };
   let goal = null, fitAsp = 0, spot = 'all', touched = false, only = null, one = 0, held = null;
   // position in the repetition (0..1) -> moment of the movement, and whether it is the way back
-  const at = p => { if (cyc) return p < 0.5 ? [(1 - Math.cos(p * 2 * Math.PI)) / 2, false] : [(1 - Math.cos(p * 2 * Math.PI)) / 2, true]; if (p < MOVE) return [ease(p / MOVE), false]; if (p < MOVE + HOLD) return [1, false]; const q = (p - MOVE - HOLD) / MOVE; return q < 1 ? [1 - ease(q), true] : [0, true]; };
+  const at = p => {
+    if (still) {
+      if (p < IN) return [ease(p / IN), false];
+      if (p < IN + STAY) { const t = (p - IN) / STAY, breath = (1 - Math.cos(t * period * STAY / 4800 * 2 * Math.PI)) / 2; return [1 - 0.02 * breath * Math.sin(t * Math.PI), false]; }      // a slow breath, hardly visible
+      const q = (p - IN - STAY) / OUT; return q < 1 ? [1 - ease(q), true] : [0, true];
+    }
+    if (cyc) return p < 0.5 ? [(1 - Math.cos(p * 2 * Math.PI)) / 2, false] : [(1 - Math.cos(p * 2 * Math.PI)) / 2, true]; if (p < MOVE) return [ease(p / MOVE), false]; if (p < MOVE + HOLD) return [1, false]; const q = (p - MOVE - HOLD) / MOVE; return q < 1 ? [1 - ease(q), true] : [0, true]; };
   const now3D = () => { const [k, back] = at(pos); return pose3D(ex, k, (back ? 1 : 0) + (walks && rep % 2 && detailFor(ex).leg1 ? 2 : 0)); };      // a walk goes on with the other leg
   const fit = asp => { const f = frameOf(ex, camDir(home.yaw, home.pitch), asp); Object.assign(home, f); fitAsp = asp; };
   const limit = () => { cam.pitch = Math.max(-4, Math.min(80, cam.pitch)); cam.h = Math.max(0.28, Math.min(home.h * 1.5, cam.h)); };
@@ -480,7 +488,7 @@ export function play3D(host, ex, hl, opts = {}) {
     get playing() { return playing; }, get position() { return pos; },
     play() { playing = true; }, pause() { playing = false; dirty = true; },
     seek(p) { playing = false; pos = Math.min(0.9999, Math.max(0, p)); dirty = true; calm = 0; },
-    show(v) { playing = false; rep = 0; pos = v ? MOVE + HOLD / 2 : 0; dirty = true; calm = 0; },
+    show(v) { playing = false; rep = 0; pos = v ? (still ? IN + STAY / 2 : MOVE + HOLD / 2) : 0; dirty = true; calm = 0; },
     speed(s) { speed = s; },
     // zoom to 'all', 'target', 'grip' or 'feet'. near(shapes): what is left of the equipment as long as you are that close; hand: only that one
     focus(s, near = null, hand = 0) { spot = s; only = near; one = hand; held = null; touched = false; goal = s === 'all' ? { c: home.c, h: home.h, yaw: home.yaw, pitch: home.pitch } : {}; dirty = true; },
