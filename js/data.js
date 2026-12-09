@@ -58,6 +58,43 @@ export const EQUIP = {
 const STAND = { P: [110, 80], t: -90, A1: [114, 158], A2: [110, 158], W1: ['S', 3, 53] };
 const SUPINE = { P: [118, 152], t: 181, h: 4, A1: [160, 158], A2: [156, 158] };
 
+// ---------- cable side crunch: three pulley heights, three body positions ----------
+// The pulley is on the figure's right, so the left side of the waist works.
+const SIDE_STEPS = {
+  high: [
+    'Set up side-on to the high pulley and hold the handle next to your head with the hand farther from the machine.',
+    'Start tall, and let the cable pull you slightly toward the machine until you feel a stretch in your far side.',
+    'Breathe out and bring your elbow down toward the hip on the same side, curling your ribs to your hip.',
+    'Pause for a second, then come back up slowly. Do all reps, then turn around for the other side.',
+  ],
+  mid: [
+    'Set the pulley at chest height, stand, kneel or sit side-on and hold the handle with both hands.',
+    'Arms almost straight in front of you, chest turned a little toward the machine.',
+    'Turn your ribs and shoulders away from the machine. The arms go along, they do not pull.',
+    'Pause, then let the cable turn you back slowly. Do all reps, then turn around for the other side.',
+  ],
+  low: [
+    'Set the pulley at the bottom and hold the handle with the hand next to the machine, arm straight.',
+    'Put your other hand on your hip and let the cable pull you slowly sideways, toward the machine.',
+    'Pull yourself up and slightly past the middle with the far side of your waist.',
+    'Lower slowly. Do all reps, then turn around for the other side.',
+  ],
+};
+const SIDE_AVOID = {
+  high: ['Pulling the handle down with your arm instead of curling your ribs.', 'Letting your hips slide out to the side.', 'So much weight that you jerk to start each rep.'],
+  mid: ['Swinging the arms across while your chest stays where it is.', 'Turning further than your ribs can go, so your lower back does the twisting.', 'Letting the weight snap you back.'],
+  low: ['Leaning forward instead of straight to the side.', 'Bending the arm or shrugging to lift the weight.', 'Holding a weight in the other hand too: the two sides then cancel each other out.'],
+};
+function SIDE_FIG(h, b) {
+  const body = { kneel: { P: [120, 117], A1: [109, 158], A2: [131, 158] }, stand: { P: [120, 82], A1: [107, 158], A2: [133, 158] }, sit: { P: [120, 111], A1: [103, 158], A2: [137, 158] } }[b];
+  const arms = { W1: ['S1', -10, 50], W2: ['S2', 10, 50] };
+  return {
+    high: { s: { ...body, ...arms, t: -94, sp: -3, h: -2 }, e: { t: -62, sp: 13, h: 20, sc: { t: 0.96 } } },
+    mid: { s: { ...body, ...arms, t: -90 }, e: { t: -90 } },
+    low: { s: { ...body, ...arms, t: -110, sp: -8, h: -6 }, e: { t: -84, sp: 3, h: 2 } },
+  }[h];
+}
+
 export const EXERCISES = [
   // ---------------- GLUTES ----------------
   {
@@ -79,7 +116,6 @@ export const EXERCISES = [
       s: { P: [102, 146], t: 212, h: 10, A1: [150, 158], A2: [146, 158], W1: ['P', -6, 16, 'l'], eb1: -1 },
       e: { P: [112, 121], t: 180 },
       props: [{ k: 'bench', x: 18, y: 126, w: 56 }, { k: 'bar', at: ['P', -6, 16, 'l'] }],
-      bad: { from: 'e', o: { sp: -9, h: -16 }, txt: 'Over-arched lower back, head thrown back' },
     },
   },
   {
@@ -97,8 +133,8 @@ export const EXERCISES = [
       'Letting your knees cave inward.',
     ],
     fig: {
-      s: { ...SUPINE, P: [112, 152], A1: [154, 158], A2: [150, 158], W1: [118, 160] },
-      e: { P: [114, 126], t: 150, h: 14, W1: [124, 160] },
+      s: { ...SUPINE, P: [112, 152], A1: [154, 158], A2: [150, 158], W1: [112, 160] },
+      e: { P: [105.3, 126.1], t: 150, h: 14 },
       props: [{ k: 'mat', x: 34, w: 150 }],
     },
   },
@@ -118,8 +154,8 @@ export const EXERCISES = [
       'Rotating the hip open at the top.',
     ],
     fig: {
-      s: { P: [104, 81], t: -58, A1: [110, 152], A2: [114, 158], W1: [166, 62], ft1: 20 },
-      e: { A1: [42, 112], ft1: 60 },
+      s: { P: [104, 81], t: -58, A1: [110, 152], A2: [114, 158], W1: [166, 62], ft1: 20, ft2: 0 },
+      e: { A1: [47, 125], ft1: 50 },
       props: [{ k: 'rect', x: 168, y: 14, w: 8, h: 150, c: 'p2' }, { k: 'cable', from: [168, 150], to: 'A1' }],
     },
   },
@@ -139,9 +175,9 @@ export const EXERCISES = [
       'Front knee caving inward.',
     ],
     fig: {
-      s: { P: [106, 82], t: -86, A1: [130, 158], A2: [70, 120], ft2: 165, W1: ['S', 2, 53] },
+      s: { P: [106, 82], t: -86, A1: [130, 158], A2: [70, 120], ft2: 150, W1: ['S', 2, 53] },
       e: { P: [100, 116], t: -80 },
-      props: [{ k: 'bench', x: 30, y: 126, w: 46 }, { k: 'db', at: 'W1' }],
+      props: [{ k: 'bench', x: 27, y: 126, w: 40 }, { k: 'db', at: 'W1' }],
     },
   },
   {
@@ -160,11 +196,11 @@ export const EXERCISES = [
     ],
     fig: {
       v: 'front',
-      s: { P: [115, 104], t: -90, sc: { th: 0.45 }, A1: [107, 160], A2: [123, 160], W1: ['P1', -16, 4], W2: ['P2', 16, 4] },
-      e: { A1: [82, 157], A2: [148, 157] },
+      s: { P: [120, 104], t: -90, sc: { th: 0.45 }, A1: [112, 160], A2: [128, 160], W1: ['P1', -16, 4], W2: ['P2', 16, 4] },
+      e: { A1: [87, 157], A2: [153, 157] },
       props: [
-        { k: 'rect', x: 96, y: 30, w: 38, h: 76, c: 'p2' }, { k: 'rect', x: 82, y: 106, w: 66, h: 9 },
-        { k: 'line', a: [115, 115], b: [115, 164], w: 5 },
+        { k: 'rect', x: 101, y: 30, w: 38, h: 76, c: 'p2' }, { k: 'rect', x: 87, y: 106, w: 66, h: 9 },
+        { k: 'line', a: [120, 115], b: [120, 164], w: 5 },
         { k: 'pad', a: ['K1', -7, -8], b: ['K1', -7, 8], w: 7, z: 'f' }, { k: 'pad', a: ['K2', 7, -8], b: ['K2', 7, 8], w: 7, z: 'f' },
       ],
     },
@@ -187,7 +223,7 @@ export const EXERCISES = [
     fig: {
       v: 'front',
       s: { P: [114, 90], t: -90, A1: [102, 158], A2: [126, 158], W1: ['P1', -8, -6], W2: ['P2', 8, -6] },
-      e: { P: [108, 90], A1: [86, 158] },
+      e: { A1: [92, 158], A2: [136, 158] },
       props: [{ k: 'band', a: ['K1', 2, 6], b: ['K2', -2, 6] }],
     },
   },
@@ -229,8 +265,8 @@ export const EXERCISES = [
     ],
     fig: {
       vb: [0, -30, 240, 210],
-      s: { P: [110, 86], t: -80, A1: [142, 126], A2: [104, 158], W1: ['S', 2, 53] },
-      e: { P: [140, 50], t: -90, A2: [134, 122], ft2: 20 },
+      s: { P: [110, 86], t: -80, A1: [142, 126], A2: [94, 158], W1: ['S', 2, 53] },
+      e: { P: [140, 50], t: -90, A2: [138, 126], ft2: 0 },
       props: [{ k: 'rect', x: 118, y: 133, w: 58, h: 31, rx: 3 }, { k: 'db', at: 'W1' }],
     },
   },
@@ -291,7 +327,7 @@ export const EXERCISES = [
     ],
     fig: {
       v: 'front',
-      s: { P: [130, 146], t: 180, A1: [206, 156], A2: [204, 148], W1: [36, 156], W2: ['P2', -6, -2], ft1: 6, ft2: 6, kb1: -1, kb2: 1 },
+      s: { P: [130, 146], t: 180, A1: [206, 156], A2: [205, 144], W1: [36, 156], W2: ['P2', -6, -2], ft1: 6, ft2: 6, kb1: -1, kb2: 1 },
       e: { A2: [194, 102] },
       props: [{ k: 'mat', x: 24, w: 200 }],
     },
@@ -317,7 +353,6 @@ export const EXERCISES = [
       s: { P: [114, 80], t: -88, A1: [118, 158], A2: [114, 158], W1: ['S', 2, -11, 'l'], eb1: -1 },
       e: { P: [95, 122], t: -54 },
       props: [{ k: 'bar', at: ['S', 4, -9, 'l'] }],
-      bad: { from: 'e', o: { sp: 10, t: -30, h: 10 }, txt: 'Chest collapsing, back rounding' },
     },
   },
   {
@@ -415,9 +450,9 @@ export const EXERCISES = [
     ],
     fig: {
       path: 'line',
-      s: { P: [74, 132], t: -136, h: 12, A1: [106, 96], A2: [102, 98], ft1: -60, ft2: -60, W1: ['P', 10, -2] },
-      e: { A1: [130, 78], A2: [126, 80] },
-      props: legPressProps([-6, -14], [14, 6], [106, 96]),
+      s: { P: [74, 132], t: -136, h: 12, A1: [106, 96], A2: [106, 96], ft1: -127, ft2: -127, W1: ['P', 10, -2] },
+      e: { A1: [130, 78], A2: [130, 78] },
+      props: legPressProps([-7, -25], [13, 1], [106, 96]),
     },
   },
   {
@@ -435,10 +470,10 @@ export const EXERCISES = [
       'Lifting your hips off the seat.',
     ],
     fig: {
-      s: { P: [100, 118], t: -96, A1: [140, 156], A2: [136, 156], W1: ['P', 8, 8], ft1: 10 },
-      e: { A1: [176, 112], A2: [172, 113], ft1: -70 },
+      s: { P: [100, 118], t: -96, A1: [140, 156], A2: [140, 156], W1: ['P', 8, 8], ft1: 10 },
+      e: { A1: [176, 112], A2: [176, 112], ft1: -70 },
       props: [
-        { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 76, h: 9 },
+        { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 56, h: 9 },
         { k: 'line', a: [104, 134], b: [104, 164], w: 5 },
         { k: 'circ', at: { seg: ['K1', 'A1'], u: 0.85, v: -7 }, r: 6, z: 'f' },
       ],
@@ -459,7 +494,7 @@ export const EXERCISES = [
       'Hips peeling off the back pad.',
     ],
     fig: {
-      s: { P: [100, 82], t: -108, A1: [128, 154], A2: [124, 154], W1: ['S', 2, 10, 'l'], ft1: -12, ft2: -12 },
+      s: { P: [100, 82], t: -108, A1: [128, 154], A2: [124, 154], W1: ['S', 2, 10, 'l'], ft1: -14, ft2: -14 },
       e: { P: [78, 126], t: -112 },
       props: [
         { k: 'line', a: [36, 164], b: [96, 4], w: 5 },
@@ -483,7 +518,7 @@ export const EXERCISES = [
       'Torso leaning far forward.',
     ],
     fig: {
-      s: { P: [112, 80], t: -90, A1: [118, 158], A2: [110, 158], W1: ['S', 2, 53] },
+      s: { P: [70, 80], t: -90, A1: [74, 158], A2: [73, 158], W1: ['S', 2, 53] },
       e: { P: [108, 118], t: -88, A1: [146, 158], A2: [74, 150], ft2: 50 },
       props: [{ k: 'db', at: 'W1' }],
     },
@@ -509,7 +544,6 @@ export const EXERCISES = [
       s: { ...STAND, W1: ['S', 6, 52] },
       e: { P: [90, 86], t: -16, W1: ['S', -9, 52] },
       props: [{ k: 'bar', at: 'W1' }],
-      bad: { from: 'e', o: { sp: 12, t: -2, h: 16 }, txt: 'Rounded lower back' },
     },
   },
   {
@@ -531,7 +565,6 @@ export const EXERCISES = [
       s: { P: [89, 106.5], t: -25, A1: [118, 158], A2: [114, 158], W1: [124, 142] },
       e: { P: [110, 80], t: -90, W1: ['S', 5, 53] },
       props: [{ k: 'bar', at: 'W1' }],
-      bad: { from: 's', o: { sp: 14, t: -18, h: 10 }, txt: 'Rounded back off the floor' },
     },
   },
   {
@@ -573,12 +606,12 @@ export const EXERCISES = [
       'Using a range that is too short.',
     ],
     fig: {
-      s: { P: [100, 118], t: -96, A1: [176, 112], A2: [172, 113], ft1: -70, ft2: -70, W1: ['P', 8, 8] },
-      e: { A1: [128, 152], A2: [124, 152], ft1: 30, ft2: 30 },
+      s: { P: [100, 118], t: -96, A1: [176, 112], A2: [176, 112], ft1: -70, ft2: -70, W1: ['P', 8, 8] },
+      e: { A1: [128, 152], A2: [128, 152], ft1: 30, ft2: 30 },
       props: [
-        { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 76, h: 9 },
+        { k: 'rect', x: 58, y: 58, w: 10, h: 72, c: 'p2' }, { k: 'rect', x: 66, y: 125, w: 56, h: 9 },
         { k: 'line', a: [104, 134], b: [104, 164], w: 5 },
-        { k: 'rect', x: 116, y: 100, w: 26, h: 7, z: 'f' },
+        { k: 'rect', x: 124, y: 102, w: 14, h: 7, z: 'f' },
         { k: 'circ', at: { seg: ['K1', 'A1'], u: 0.88, v: 7 }, r: 6, z: 'f' },
       ],
     },
@@ -682,11 +715,11 @@ export const EXERCISES = [
     ],
     fig: {
       v: 'front',
-      s: { P: [115, 104], t: -90, sc: { th: 0.45 }, A1: [82, 157], A2: [148, 157], W1: ['P1', -16, 4], W2: ['P2', 16, 4] },
-      e: { A1: [107, 160], A2: [123, 160] },
+      s: { P: [120, 104], t: -90, sc: { th: 0.45 }, A1: [87, 157], A2: [153, 157], W1: ['P1', -16, 4], W2: ['P2', 16, 4] },
+      e: { A1: [112, 160], A2: [128, 160] },
       props: [
-        { k: 'rect', x: 96, y: 30, w: 38, h: 76, c: 'p2' }, { k: 'rect', x: 82, y: 106, w: 66, h: 9 },
-        { k: 'line', a: [115, 115], b: [115, 164], w: 5 },
+        { k: 'rect', x: 101, y: 30, w: 38, h: 76, c: 'p2' }, { k: 'rect', x: 87, y: 106, w: 66, h: 9 },
+        { k: 'line', a: [120, 115], b: [120, 164], w: 5 },
         { k: 'pad', a: ['K1', 7, -8], b: ['K1', 7, 8], w: 7, z: 'f' }, { k: 'pad', a: ['K2', -7, -8], b: ['K2', -7, 8], w: 7, z: 'f' },
       ],
     },
@@ -730,10 +763,10 @@ export const EXERCISES = [
     ],
     fig: {
       vb: [0, -16, 240, 196],
-      s: { P: [118, 78], t: -90, T1: [134, 150], T2: [130, 150], ft1: -22, ft2: -22, W1: ['S', 2, 9, 'l'] },
-      e: { P: [119, 66], ft1: 30, ft2: 30 },
+      s: { P: [118, 72.5], t: -90, T1: [134, 150], T2: [130, 150], ft1: -22, ft2: -22, W1: ['S', 2, 9, 'l'] },
+      e: { P: [119, 63], ft1: 30, ft2: 30 },
       props: [
-        { k: 'rect', x: 120, y: 151, w: 30, h: 13, rx: 2 }, { k: 'rect', x: 80, y: -16, w: 7, h: 180, rx: 2, c: 'p2' },
+        { k: 'rect', x: 127, y: 151, w: 26, h: 13, rx: 2 }, { k: 'rect', x: 80, y: -16, w: 7, h: 180, rx: 2, c: 'p2' },
         { k: 'line', a: ['S', -34, -9], b: ['S', -2, -9] },
         { k: 'circ', at: ['S', 0, -9], r: 6, z: 'f' },
       ],
@@ -894,7 +927,6 @@ export const EXERCISES = [
     fig: {
       s: { P: [100.2, 124.8], t: -25.3, T1: [40, 162], T2: [42, 162], ft1: 30, ft2: 30, W1: [146, 160] },
       e: { P: [106.2, 141.6], t: -12 },
-      bad: { from: 's', o: { sp: -14 }, txt: 'Sagging hips' },
     },
   },
   {
@@ -940,7 +972,7 @@ export const EXERCISES = [
     fig: {
       vb: [0, -56, 240, 236],
       s: { P: [114, 72], t: -88, h: -6, A1: [100, 140], A2: [102, 140], ft1: 100, ft2: 100, W1: [118, -24] },
-      e: { P: [110, 38], t: -80, h: -8, A1: [94, 106], A2: [96, 106] },
+      e: { P: [105, 38], t: -98, h: -8, A1: [94, 106], A2: [96, 106] },
       props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
     },
   },
@@ -962,7 +994,7 @@ export const EXERCISES = [
     fig: {
       vb: [0, -56, 240, 236],
       s: { P: [114, 72], t: -88, h: -6, A1: [100, 140], A2: [102, 140], ft1: 100, ft2: 100, W1: [118, -24] },
-      e: { P: [111, 34], t: -82, h: -8, A1: [97, 102], A2: [99, 102] },
+      e: { P: [105, 34], t: -98, h: -8, A1: [97, 102], A2: [99, 102] },
       props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
     },
   },
@@ -983,7 +1015,7 @@ export const EXERCISES = [
     ],
     fig: {
       vb: [0, -56, 240, 236],
-      s: { P: [110, 38], t: -80, h: -8, A1: [94, 106], A2: [96, 106], ft1: 100, ft2: 100, W1: [118, -24] },
+      s: { P: [105, 38], t: -98, h: -8, A1: [94, 106], A2: [96, 106], ft1: 100, ft2: 100, W1: [118, -24] },
       e: { P: [114, 72], t: -88, h: -6, A1: [100, 140], A2: [102, 140] },
       props: [{ k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' }],
     },
@@ -1049,11 +1081,11 @@ export const EXERCISES = [
     fig: {
       vb: [0, -20, 240, 200],
       s: { P: [96, 118], t: -100, A1: [140, 158], A2: [136, 158], W1: [110, 22] },
-      e: { t: -106, W1: ['S', 12, -6] },
+      e: { t: -106, W1: ['S', 15, -5] },
       props: [
         { k: 'rect', x: 70, y: 125, w: 46, h: 9 }, { k: 'line', a: [92, 134], b: [92, 164], w: 5 },
         { k: 'pad', a: [122, 103], b: [140, 103], w: 8, z: 'f' },
-        { k: 'cable', from: [112, -16], to: 'W1' }, { k: 'circ', at: 'W1', r: 3.5, c: 'dbk', z: 'f' },
+        { k: 'cable', from: [112, -13], to: 'W1' }, { k: 'circ', at: 'W1', r: 3.5, c: 'dbk', z: 'f' },
       ],
     },
   },
@@ -1075,7 +1107,6 @@ export const EXERCISES = [
       s: { P: [92, 88], t: -28, A1: [116, 158], A2: [112, 158], W1: ['S', 2, 53] },
       e: { W1: ['P', 22, 13, 'l'] },
       props: [{ k: 'bar', at: 'W1' }],
-      bad: { from: 's', o: { sp: 12, h: 12 }, txt: 'Rounded back' },
     },
   },
   {
@@ -1093,7 +1124,7 @@ export const EXERCISES = [
       'Pulling toward your chest instead of your hip.',
     ],
     fig: {
-      s: { P: [94, 84], t: -8, A1: [100, 158], A2: [58, 120], ft2: 180, W1: [140, 130], W2: [148, 124] },
+      s: { P: [94, 84], t: -8, A1: [100, 158], A2: [58, 116], ft2: 180, W1: [140, 130], W2: [148, 124] },
       e: { W1: ['P', 18, 13, 'l'] },
       props: [{ k: 'bench', x: 50, y: 126, w: 116 }, { k: 'db', at: 'W1' }],
     },
@@ -1113,11 +1144,11 @@ export const EXERCISES = [
       'Shrugging your shoulders up.',
     ],
     fig: {
-      s: { P: [80, 124], t: -74, A1: [150, 138], A2: [146, 138], ft1: -70, ft2: -70, W1: [136, 104] },
-      e: { t: -96, W1: ['P', 16, 16, 'l'] },
+      s: { P: [80, 124], t: -74, A1: [150, 138], A2: [146, 138], ft1: -70, ft2: -70, W1: [136, 98] },
+      e: { t: -96, W1: ['P', 20, 17, 'l'] },
       props: [
         { k: 'rect', x: 46, y: 131, w: 74, h: 8 }, { k: 'line', a: [80, 139], b: [80, 164], w: 5 },
-        { k: 'pad', a: [160, 126], b: [162, 160], w: 5 }, { k: 'stack', x: 206, y: 40, h: 124 },
+        { k: 'pad', a: [167, 118], b: [155, 152], w: 5 }, { k: 'stack', x: 206, y: 40, h: 124 },
         { k: 'cable', from: [206, 120], to: 'W1' }, { k: 'handle', at: 'W1' },
       ],
     },
@@ -1158,10 +1189,10 @@ export const EXERCISES = [
       'Jerking up with momentum.',
     ],
     fig: {
-      s: { P: [112, 82], t: 52, h: 8, sp: 5, A1: [61, 138], A2: [63, 138], ft1: -30, ft2: -30, W1: ['S', -12, 10, 'l'] },
+      s: { P: [112, 82], t: 42, h: 8, sp: 4, A1: [61, 138], A2: [63, 138], ft1: -30, ft2: -30, W1: ['S', -12, 10, 'l'] },
       e: { t: -46, h: 0, sp: 0 },
       props: [
-        { k: 'line', a: [120, 102], b: [64, 162], w: 5 }, { k: 'line', a: [112, 110], b: [128, 164], w: 4 }, { k: 'pad', a: [108, 105], b: [124, 92], w: 9 },
+        { k: 'line', a: [120, 102], b: [64, 162], w: 5 }, { k: 'line', a: [112, 110], b: [128, 164], w: 4 }, { k: 'pad', a: [102, 113], b: [110, 105], w: 8 },
         { k: 'pad', a: [50, 152], b: [72, 138], w: 5 }, { k: 'circ', at: ['A1', 4, -9], r: 5.5, z: 'f' },
       ],
     },
@@ -1229,7 +1260,6 @@ export const EXERCISES = [
       s: { ...STAND, W1: ['S', 12, -4] },
       e: { W1: ['S', 2, -53] },
       props: [{ k: 'bar', at: 'W1' }],
-      bad: { from: 'e', o: { sp: -10, t: -80, h: -8 }, txt: 'Leaning back, over-arched lower back' },
     },
   },
   {
@@ -1339,7 +1369,6 @@ export const EXERCISES = [
       s: { ...STAND, W1: ['S', 8, 52] },
       e: { W1: ['S', 16, 4] },
       props: [{ k: 'bar', at: 'W1', r: 13 }],
-      bad: { from: 'e', o: { t: -102, sp: -6, h: -6 }, txt: 'Leaning back to swing the weight' },
     },
   },
   {
@@ -1377,10 +1406,10 @@ export const EXERCISES = [
       'Lifting your elbows off the pad.',
     ],
     fig: {
-      s: { P: [94, 118], t: -80, A1: [130, 158], A2: [126, 158], W1: [132.3, 118.9] },
-      e: { W1: [127.9, 68.9] },
+      s: { P: [94, 118], t: -80, A1: [130, 158], A2: [126, 158], W1: [139, 106] },
+      e: { W1: [126, 63] },
       props: [
-        { k: 'pad', a: [100, 94], b: [122, 116], w: 10, z: 'f' }, { k: 'line', a: [118, 116], b: [118, 164], w: 5 },
+        { k: 'pad', a: [117, 101], b: [133, 117], w: 8, z: 'f' }, { k: 'line', a: [128, 112], b: [128, 164], w: 5 },
         { k: 'rect', x: 70, y: 125, w: 40, h: 8 }, { k: 'line', a: [90, 133], b: [90, 164], w: 4 },
         { k: 'bar', at: 'W1', r: 13 },
       ],
@@ -1463,8 +1492,8 @@ export const EXERCISES = [
       'Hips drifting far away from the bench.',
     ],
     fig: {
-      s: { P: [94, 114], t: -90, A1: [164, 156], A2: [160, 156], ft1: -70, ft2: -70, W1: [88, 124] },
-      e: { P: [96, 140] },
+      s: { P: [101, 114], t: -90, A1: [164, 156], A2: [160, 156], ft1: -70, ft2: -70, W1: [88, 124] },
+      e: { P: [103, 138] },
       props: [{ k: 'bench', x: 30, y: 126, w: 60 }],
     },
   },
@@ -1507,7 +1536,83 @@ export const EXERCISES = [
       s: { P: [97, 139.4], t: -12.3, T1: [30, 162], T2: [32, 162], ft1: 40, ft2: 40, W1: [166, 158] },
       e: {},
       props: [{ k: 'mat', x: 14, w: 180 }],
-      bad: { from: 's', o: { sp: -12 }, txt: 'Sagging hips' },
+    },
+  },
+  {
+    id: 'stomach-vacuum', name: 'Stomach Vacuum', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['abs_lower'], sec: ['obliques', 'abs_upper'], reps: '3 × 15–30 s',
+    rec: { bw: true, note: 'Hold longer, or do it on hands and knees, where your belly has to be lifted against gravity.' },
+    steps: [
+      'Stand tall with your hands behind your head or on your hips. You can also do it on hands and knees or lying on your back.',
+      'Breathe out through your mouth until your lungs feel empty.',
+      'Pull your belly button in toward your spine, as if you close tight jeans. Your ribs and back don\'t move.',
+      'Hold it and take small, short breaths. Let go, take two normal breaths and repeat.',
+    ],
+    avoid: [
+      'Holding your breath until you get dizzy.',
+      'Rounding your back or leaning over instead of pulling the belly in.',
+    ],
+    fig: { v: 'front', s: { P: [115, 80], t: -90, A1: [106, 158], A2: [124, 158], W1: ['P1', -8, -8], W2: ['P2', 8, -8] }, e: {} },
+  },
+  {
+    id: 'bird-dog', name: 'Bird Dog', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['lower_back', 'obliques'], sec: ['glute_max', 'abs_upper', 'abs_lower', 'delt_front'], reps: '3 × 8–10 each side',
+    rec: { bw: true, note: 'Hold each rep for 5 seconds, or draw small squares with your hand and foot.' },
+    steps: [
+      'Start on hands and knees: hands under your shoulders, knees under your hips.',
+      'Pull your belly in so your back is flat like a table.',
+      'Stretch one arm forward and the opposite leg back until both are level with your body.',
+      'Hold for 2–3 seconds without tipping to one side, return slowly and change sides.',
+    ],
+    avoid: [
+      'Lifting the leg so high that your lower back arches.',
+      'Tipping your hips to one side.',
+    ],
+    fig: {
+      s: { P: [82, 112], t: -2, h: -4, A1: [44, 156], A2: [46, 156], ft1: 180, ft2: 180, W1: [128, 160] },
+      e: { W1: ['S', 52, -4], W2: [128, 160], A2: [6, 112], ft2: 120 },
+      props: [{ k: 'mat', x: 24, w: 130 }],
+    },
+  },
+  {
+    id: 'hollow-hold', name: 'Hollow Hold', eq: ['bodyweight'], level: 'Intermediate',
+    pri: ['abs_upper', 'abs_lower'], sec: ['hip_flexors', 'obliques'], reps: '3 × 15–40 s',
+    rec: { bw: true, note: 'Lower your legs a little more, or rock back and forth without losing the shape.' },
+    steps: [
+      'Lie on your back, bring your knees over your hips and press your lower back into the floor.',
+      'Lift your head and shoulders.',
+      'Straighten your legs and stretch your arms past your ears. Only your lower back and hips touch the floor.',
+      'Hold and keep breathing. Bend your knees or bring your arms forward when your lower back starts to lift.',
+    ],
+    avoid: [
+      'Lower back arching off the floor.',
+      'Lowering your legs further than you can hold.',
+    ],
+    fig: {
+      s: { ...SUPINE, P: [124, 152], A1: [162, 112], A2: [160, 114], ft1: -80, ft2: -80, W1: ['S', 40, -34] },
+      e: { A1: [200, 136], A2: [198, 137], ft1: -30, ft2: -30, W1: ['S', -50, -12] },
+      props: [{ k: 'mat', x: 22, w: 190 }],
+    },
+  },
+  {
+    id: 'pallof-press', name: 'Pallof Press', eq: ['cable', 'band'], level: 'Beginner',
+    pri: ['obliques'], sec: ['abs_upper', 'abs_lower', 'glute_med'], reps: '3 × 10–12 each side',
+    rec: { std: [0.08, 0.15, 0.24], per: 'stack' },
+    steps: [
+      'Set the pulley at chest height. Stand side-on, a big step away, and hold the handle with both hands at your chest.',
+      'Feet shoulder-width, knees soft, glutes and belly tight.',
+      'Press the handle straight out in front of you. The cable tries to turn you: don\'t let it.',
+      'Hold for 2 seconds with long arms, bring it back to your chest, and later change sides.',
+    ],
+    avoid: [
+      'Turning toward the machine when your arms are long.',
+      'Leaning away from the machine to balance the weight.',
+    ],
+    fig: {
+      v: 'front',
+      s: { P: [115, 82], t: -90, A1: [98, 158], A2: [132, 158], W1: [112, 46], W2: [118, 46], sc: { ua: 0.8, fa: 0.6 } },
+      e: {},
+      props: [{ k: 'line', a: [16, 0], b: [16, 164], w: 6 }, { k: 'cable', from: [20, 46], to: 'W1' }, { k: 'handle', at: 'W1' }],
     },
   },
   {
@@ -1694,7 +1799,7 @@ export const EXERCISES = [
     ],
     fig: {
       v: 'front',
-      s: { P: [110, 140], t: 196, A1: [184, 155], A2: [184, 147], W1: [70, 160], W2: ['P2', -4, -6], sc: { fa: 0.3 }, ft1: 4, ft2: 4, kb1: -1, kb2: 1, eb1: -1, eb2: 1 },
+      s: { P: [110, 145], t: 209, A1: [184, 155], A2: [184, 144], W1: [70, 160], W2: ['P2', -4, -6], sc: { fa: 0.3 }, ft1: 4, ft2: 4, kb1: -1, kb2: 1, eb1: -1, eb2: 1 },
       e: { P: [111.5, 127.5], t: 192, W2: ['S2', 0, -53] },
       props: [{ k: 'mat', x: 40, w: 160 }],
     },
@@ -1738,7 +1843,7 @@ export const EXERCISES = [
     ],
     fig: {
       v: 'front',
-      s: { P: [115, 116], t: -90, sc: { th: 0.4 }, A1: [100, 160], A2: [130, 160], W1: [56, 70], W2: [174, 70] },
+      s: { P: [120, 116], t: -90, sc: { th: 0.4 }, A1: [105, 160], A2: [135, 160], W1: [56, 70], W2: [174, 70] },
       e: { W1: [112, 78], W2: [118, 78], sc: { th: 0.4, ua: 0.75, fa: 0.6 } },
       props: [
         { k: 'rect', x: 98, y: 32, w: 34, h: 86, c: 'p2' }, { k: 'rect', x: 92, y: 118, w: 46, h: 8 },
@@ -1764,7 +1869,7 @@ export const EXERCISES = [
     ],
     fig: {
       v: 'front',
-      s: { P: [115, 116], t: -90, sc: { th: 0.4, ua: 0.75, fa: 0.6 }, A1: [100, 160], A2: [130, 160], W1: [112, 76], W2: [118, 76] },
+      s: { P: [120, 116], t: -90, sc: { th: 0.4, ua: 0.75, fa: 0.6 }, A1: [105, 160], A2: [135, 160], W1: [112, 76], W2: [118, 76] },
       e: { W1: [52, 72], W2: [178, 72], sc: { th: 0.4 } },
       props: [
         { k: 'rect', x: 92, y: 118, w: 46, h: 8 }, { k: 'line', a: [115, 126], b: [115, 164], w: 5 },
@@ -1813,7 +1918,32 @@ export const EXERCISES = [
       e: { W1: ['P', 28, 16, 'l'] },
       props: [
         { k: 'rect', x: 62, y: 125, w: 46, h: 9 }, { k: 'line', a: [86, 134], b: [86, 164], w: 5 },
-        { k: 'pad', a: ['S', -26, 15, 'l'], b: ['S', 2, 15, 'l'], w: 9, z: 'f' },
+        { k: 'pad', a: ['S', -24, 20, 'l'], b: ['S', -6, 20, 'l'], w: 9, z: 'f' },
+        { k: 'line', a: [166, 36], b: [166, 164], w: 6 }, { k: 'handle', at: 'W1' },
+      ],
+    },
+  },
+  {
+    id: 'diverging-low-row', name: 'Diverging Low Row Machine', eq: ['machine'], level: 'Beginner',
+    pri: ['lats', 'traps_mid'], sec: ['delt_rear', 'biceps', 'brachialis'], reps: '3 × 8–12',
+    rec: { std: [0.38, 0.68, 1.0], per: 'stack' },
+    steps: [
+      'Set the seat so the handles are level with your lower ribs, rest your chest on the pad and put both feet flat on the floor.',
+      'Hold the handles with palms facing each other and long arms. Let your shoulders reach forward a little.',
+      'Pull your elbows down and back, close to your body, toward your hip pockets. The handles move apart by themselves: follow them.',
+      'Pause when your hands are next to your lower ribs, then let your arms get long again slowly.',
+    ],
+    avoid: [
+      'Lifting your chest off the pad to throw the weight back.',
+      'Pulling with your hands and bending your wrists instead of leading with the elbows.',
+      'Letting the weight pull your arms forward with a jerk.',
+    ],
+    fig: {
+      s: { P: [92, 118], t: -86, A1: [130, 158], A2: [126, 158], W1: ['S', 47, 23] },
+      e: { W1: ['P', 22, 16, 'l'] },
+      props: [
+        { k: 'rect', x: 62, y: 125, w: 46, h: 9 }, { k: 'line', a: [86, 134], b: [86, 164], w: 5 },
+        { k: 'pad', a: ['S', -24, 20, 'l'], b: ['S', -6, 20, 'l'], w: 9, z: 'f' },
         { k: 'line', a: [166, 36], b: [166, 164], w: 6 }, { k: 'handle', at: 'W1' },
       ],
     },
@@ -1835,7 +1965,7 @@ export const EXERCISES = [
     fig: {
       vb: [0, -56, 240, 236],
       s: { P: [114, 72], t: -88, h: -6, A1: [76, 112], A2: [78, 112], ft1: 180, ft2: 180, W1: [118, -24] },
-      e: { P: [110, 38], t: -80, h: -8, A1: [72, 78], A2: [74, 78] },
+      e: { P: [105, 38], t: -98, h: -8, A1: [72, 78], A2: [74, 78] },
       props: [
         { k: 'line', a: [118, -24], b: [118, -56], w: 3 }, { k: 'circ', at: [118, -24], r: 4.5, c: 'p2' },
         { k: 'pad', a: ['K1', -36, 9], b: ['K1', 6, 9], w: 8 }, { k: 'line', a: ['K1', -14, 12], b: [70, 164], w: 4 },
@@ -1902,12 +2032,12 @@ export const EXERCISES = [
     ],
     fig: {
       v: 'front',
-      s: { P: [115, 116], t: -90, sc: { th: 0.4 }, A1: [100, 160], A2: [130, 160], W1: ['S1', -6, 50], W2: ['S2', 6, 50] },
+      s: { P: [120, 116], t: -90, sc: { th: 0.4 }, A1: [105, 160], A2: [135, 160], W1: ['S1', -6, 50], W2: ['S2', 6, 50] },
       e: { W1: ['S1', -51, -2], W2: ['S2', 51, -2] },
       props: [
         { k: 'rect', x: 98, y: 32, w: 34, h: 86, c: 'p2' }, { k: 'rect', x: 92, y: 118, w: 46, h: 8 },
         { k: 'line', a: [115, 126], b: [115, 164], w: 5 },
-        { k: 'circ', at: { seg: ['S1', 'E1'], u: 0.7, v: 7 }, r: 6, z: 'f' }, { k: 'circ', at: { seg: ['S2', 'E2'], u: 0.7, v: -7 }, r: 6, z: 'f' },
+        { k: 'circ', at: { seg: ['S1', 'E1'], u: 0.8, v: 11 }, r: 6, z: 'f' }, { k: 'circ', at: { seg: ['S2', 'E2'], u: 0.8, v: -11 }, r: 6, z: 'f' },
       ],
     },
   },
@@ -2030,7 +2160,7 @@ export const EXERCISES = [
       'Twisting your hips open.',
     ],
     fig: {
-      s: { P: [108, 86], t: -38, A1: [116, 140], A2: [114, 158], ft1: 20, W1: ['S', 18, 20] },
+      s: { P: [108, 86], t: -38, A1: [116, 140], A2: [114, 158], ft1: 20, ft2: 0, W1: ['S', 18, 20] },
       e: { A1: [50, 100], ft1: 70 },
       props: [
         { k: 'pad', a: ['S', -22, 14, 'l'], b: ['S', 2, 14, 'l'], w: 9 }, { k: 'line', a: [142, 92], b: [142, 164], w: 5 },
@@ -2043,31 +2173,28 @@ export const EXERCISES = [
     pri: ['glute_max'], sec: ['glute_med', 'hams_st', 'quad_rf'], reps: '4 × 10–12',
     rec: { std: [0.6, 1.2, 1.8], per: 'stack' },
     steps: [
-      'Sit with your upper back against the pad and the hip pad or belt across your hip crease.',
-      'Feet flat, hip-width apart, so your shins are vertical at the top.',
+      'Sit on the seat with your upper back against the pad and fasten the belt tightly across your hip crease.',
+      'Put your feet flat on the raised plate, hip-width apart, so your shins are about vertical at the top. Release the safety lever.',
       'Drive through your heels to lift your hips until your body is straight from shoulders to knees.',
-      'Squeeze your glutes at the top, then lower under control.',
+      'Squeeze your glutes at the top for a second, then lower under control until you feel a stretch.',
     ],
     avoid: [
       'Arching your lower back at the top.',
       'Pushing through your toes.',
+      'A loose belt: it slides up onto your stomach.',
     ],
     fig: {
-      s: { P: [102, 146], t: 212, h: 10, A1: [150, 158], A2: [146, 158], W1: ['P', -6, 16, 'l'], eb1: -1 },
-      e: { P: [112, 121], t: 180 },
-      props: [
-        { k: 'bench', x: 18, y: 126, w: 56 },
-        { k: 'pad', a: ['P', -16, 13, 'l'], b: ['P', 10, 13, 'l'], w: 9, z: 'f' },
-        { k: 'line', a: ['P', 0, 16, 'l'], b: [40, 120], w: 4, z: 'f' },
-      ],
+      s: { P: [98, 122], t: 226, h: 22, A1: [148, 116], A2: [148, 116], ft1: -18, ft2: -18, W1: ['P', -6, 16, 'l'], eb1: -1 },
+      e: { P: [112, 90], t: 188, h: 12 },
+      props: [],
     },
   },
   {
-    id: 'cable-hip-abduction', name: 'Standing Cable Hip Abduction', eq: ['cable'], level: 'Beginner',
+    id: 'cable-hip-abduction', name: 'Cable Hip Abduction', eq: ['cable'], level: 'Beginner',
     pri: ['glute_med'], sec: ['abductors', 'glute_max'], reps: '3 × 12–15 each leg',
     rec: { std: [0.05, 0.1, 0.16], per: 'stack' },
     steps: [
-      'Attach an ankle strap to a low pulley and stand side-on, strap on the outside leg.',
+      'Attach an ankle strap to a low pulley and stand side-on, strap on the leg farther from the machine.',
       'Hold the machine for balance and stand tall on the inside leg.',
       'Lift the strapped leg out to the side, toes pointing forward.',
       'Return slowly until the feet are close together.',
@@ -2098,7 +2225,7 @@ export const EXERCISES = [
       'Bending at the hips instead of rounding the spine.',
     ],
     fig: {
-      s: { P: [96, 118], t: -96, A1: [138, 156], A2: [134, 156], W1: ['S', 4, 10, 'l'] },
+      s: { P: [96, 118], t: -96, A1: [138, 158], A2: [134, 158], W1: ['S', 4, 10, 'l'] },
       e: { t: -40, sp: 10, h: 16 },
       props: [
         { k: 'rect', x: 66, y: 125, w: 46, h: 9 }, { k: 'line', a: [88, 134], b: [88, 164], w: 5 },
@@ -2151,6 +2278,13 @@ export const EXERCISES = [
       props: [{ k: 'line', a: [16, 0], b: [16, 164], w: 6 }, { k: 'cable', from: [20, 8], to: 'W1' }, { k: 'handle', at: 'W1' }],
     },
   },
+  {
+    id: 'cable-side-crunch', name: 'Cable Side Crunch', eq: ['cable'], level: 'Beginner',
+    pri: ['obliques'], sec: ['abs_upper', 'abs_lower', 'glute_max'], reps: '3 × 12–15 each side',
+    rec: { std: [0.1, 0.2, 0.3], per: 'stack' },
+    steps: SIDE_STEPS.high, avoid: SIDE_AVOID.high,
+    fig: { v: 'front', ...SIDE_FIG('high', 'kneel') },
+  },
   // ---------- cardio ----------
   {
     id: 'treadmill', name: 'Treadmill', eq: ['cardio'], level: 'Beginner',
@@ -2168,8 +2302,8 @@ export const EXERCISES = [
       'Stepping off a moving belt.',
     ],
     fig: {
-      s: { P: [118, 82], t: -86, A1: [140, 156], A2: [100, 154], ft1: 0, ft2: 30, W1: ['S1', 14, 36], W2: ['S2', -10, 36] },
-      e: { A1: [100, 154], A2: [140, 156], ft1: 30, ft2: 0, W1: ['S1', -10, 36], W2: ['S2', 14, 36] },
+      s: { P: [118, 74], t: -86, A1: [140, 149], A2: [100, 146], ft1: 0, ft2: 30, W1: ['S1', 14, 36], W2: ['S2', -10, 36] },
+      e: { A1: [100, 146], A2: [140, 149], ft1: 30, ft2: 0, W1: ['S1', -10, 36], W2: ['S2', 14, 36] },
       props: [
         { k: 'rect', x: 56, y: 156, w: 136, h: 8 },
         { k: 'line', a: [186, 160], b: [192, 84], w: 5 }, { k: 'line', a: [192, 88], b: [162, 94], w: 3 },
@@ -2243,11 +2377,11 @@ export const EXERCISES = [
     ],
     fig: {
       lag: 0.45,
-      s: { P: [86, 144], t: -68, A1: [126, 148], A2: [124, 150], ft1: -30, ft2: -30, W1: [152, 124] },
+      s: { P: [79, 144], t: -70, A1: [126, 148], A2: [124, 150], ft1: -50, ft2: -50, W1: [152, 124] },
       e: { P: [52, 144], t: -112, A1: [126, 148], A2: [124, 150], W1: ['S1', 26, 25] },
       props: [
         { k: 'line', a: [30, 156], b: [190, 156], w: 5 }, { k: 'pad', a: ['P', -10, 8], b: ['P', 10, 8], w: 6 },
-        { k: 'pad', a: [122, 134], b: [134, 156], w: 5 }, { k: 'circ', at: [176, 130], r: 14 },
+        { k: 'pad', a: [147, 137], b: [128, 160], w: 5 }, { k: 'circ', at: [176, 130], r: 14 },
         { k: 'cable', from: [166, 128], to: 'W1' }, { k: 'line', a: [178, 144], b: [182, 164], w: 4 }, { k: 'line', a: [34, 156], b: [34, 164], w: 4 },
       ],
     },
@@ -2269,11 +2403,11 @@ export const EXERCISES = [
     ],
     fig: {
       vb: [0, -28, 240, 208],
-      s: { P: [110, 76], t: -84, A1: [128, 128], A2: [104, 150], ft1: 0, ft2: 0, W1: ['S1', 22, 38], W2: ['S2', 22, 38] },
-      e: { P: [120, 56], A1: [128, 128], A2: [152, 106] },
+      s: { P: [116, 74], t: -84, A1: [136, 130], A2: [108, 150], ft1: 0, ft2: 0, W1: ['S1', 22, 38], W2: ['S2', 22, 38] },
+      e: { A1: [108, 150], A2: [136, 130] },
       props: [
         { k: 'rect', x: 96, y: 150, w: 30, h: 6 }, { k: 'rect', x: 120, y: 128, w: 30, h: 6 }, { k: 'rect', x: 144, y: 106, w: 30, h: 6 },
-        { k: 'line', a: [182, 164], b: [182, 46], w: 6 }, { k: 'line', a: [182, 76], b: [148, 74], w: 3 },
+        { k: 'line', a: [182, 164], b: [182, 46], w: 6 }, { k: 'line', a: [182, 69], b: [124, 69], w: 3 },
       ],
     },
   },
@@ -2308,12 +2442,12 @@ export const EX = Object.fromEntries(EXERCISES.map(e => [e.id, e]));
 // the illustrated position (s/e override the base poses) and the setup cues.
 const QUADS = ['quad_vl', 'quad_rf', 'quad_vm'];
 // Leg press machine. a, b: footplate corners relative to the foot; foot: the foot's start position.
-// The sled rail runs through the footplate, in the direction the plate travels.
+// The sled rails run along the lower edge of the footplate, in the direction the plate travels, so they never cover the feet.
 function legPressProps(a, b, foot) {
-  const c = [foot[0] + (a[0] + b[0]) / 2, foot[1] + (a[1] + b[1]) / 2], at = k => [Math.round(c[0] + 0.8 * k), Math.round(c[1] - 0.6 * k)];
+  const c = [foot[0] + (a[0] + b[0]) / 2 + 11, foot[1] + (a[1] + b[1]) / 2 + 15], at = k => [Math.round(c[0] + 0.8 * k), Math.round(c[1] - 0.6 * k)];
   return [
-    { k: 'line', a: at(-6), b: at(110), w: 5 }, { k: 'line', a: [70, 142], b: [70, 164], w: 5 },
-    { k: 'line', a: [70, 160], b: [176, 160], w: 4 }, { k: 'line', a: [176, 160], b: at(95), w: 4 },
+    { k: 'line', a: at(-6), b: at(84), w: 5 }, { k: 'line', a: at(-5), b: [at(-5)[0], 160], w: 4 }, { k: 'line', a: [70, 142], b: [70, 164], w: 5 },
+    { k: 'line', a: [70, 160], b: [176, 160], w: 4 }, { k: 'line', a: [176, 160], b: at(80), w: 4 },
     { k: 'pad', a: ['P', -4, -13, 'l'], b: ['N', 2, -13, 'l'], w: 8 },
     { k: 'pad', a: ['A1', ...a], b: ['A1', ...b], w: 6, z: 'f' },
   ];
@@ -2331,7 +2465,7 @@ const FOCUS = {
         s: { P: [106, 86], t: -68, A1: [138, 158], A2: [70, 120] }, e: { P: [96, 118], t: -48 } },
       { id: 'quads', label: 'Quads', pri: QUADS, sec: ['glute_max', 'adductors'],
         cues: ['Use a shorter stride: front foot closer to the bench.', 'Keep your torso upright and go straight down, like an elevator.', 'Let the front knee travel forward over the toes, heel down.', 'Push through the whole front foot.'],
-        s: { P: [100, 82], t: -91, A1: [124, 158], A2: [66, 120] }, e: { P: [100, 120], t: -89 } },
+        s: { P: [100, 82], t: -91, A1: [124, 158], A2: [70, 120] }, e: { P: [100, 120], t: -89 } },
     ],
   },
   'back-squat': {
@@ -2351,10 +2485,10 @@ const FOCUS = {
     options: [
       { id: 'quads', label: 'Quads (feet low)', pri: QUADS, sec: ['glute_max', 'adductors'],
         cues: ['Place your feet low on the platform, hip-width apart.', 'Let your knees travel forward past your toes as you lower.', 'Keep your heels down the whole time.'],
-        s: { A1: [108, 100], A2: [104, 102] }, e: { A1: [132, 82], A2: [128, 84] }, props: legPressProps([-13, -28], [8, -1], [108, 100]) },
+        s: { A1: [108, 100], A2: [108, 100] }, e: { A1: [132, 82], A2: [132, 82] }, props: legPressProps([-9, -29], [11, -3], [108, 100]) },
       { id: 'glutes', label: 'Glutes & hamstrings (feet high)', pri: ['glute_max', 'hams_st'], sec: ['quad_vl', 'adductors', 'hams_bf'],
         cues: ['Place your feet high on the platform, a bit wider than shoulders, toes slightly out.', 'Push through your heels.', 'Lower until your hips are just about to lift off the seat. Most of the glute work happens in that deep hip bend.'],
-        s: { A1: [100, 92], A2: [96, 94] }, e: { A1: [124, 74], A2: [120, 76] }, props: legPressProps([3, -7], [24, 19], [100, 92]) },
+        s: { A1: [100, 92], A2: [100, 92] }, e: { A1: [124, 74], A2: [124, 74] }, props: legPressProps([-1, -21], [19, 5], [100, 92]) },
     ],
   },
   'hack-squat': {
@@ -2373,10 +2507,10 @@ const FOCUS = {
     options: [
       { id: 'quads', label: 'Quads (short step)', pri: QUADS, sec: ['glute_max', 'adductors'],
         cues: ['Take a shorter step.', 'Keep your torso upright.', 'Let the front knee travel forward over the toes.'],
-        e: { P: [112, 120], t: -92, A1: [140, 158], A2: [84, 150] } },
+        e: { P: [112, 120], t: -92, A1: [140, 158], A2: [84, 150] }, s: { P: [80, 80], A1: [84, 158], A2: [83, 158] } },
       { id: 'glutes', label: 'Glutes (long step)', pri: ['glute_max'], sec: ['hams_bf', 'quad_vl', 'adductors'],
         cues: ['Take a longer step so the front shin stays close to vertical.', 'Lean your torso forward slightly (about 20–30°).', 'Push through the front heel to come up.'],
-        e: { P: [104, 118], t: -66, A1: [152, 158], A2: [70, 150] } },
+        e: { P: [104, 118], t: -66, A1: [152, 158], A2: [70, 150] }, s: { P: [66, 80], A1: [70, 158], A2: [69, 158] } },
     ],
   },
   'step-up': {
@@ -2436,23 +2570,346 @@ const FOCUS = {
         s: { P: [110, 62], t: -92, A1: [104, 128], A2: [106, 128] }, e: { P: [108, 98], t: -90, A1: [100, 150], A2: [102, 150] } },
     ],
   },
-  'seated-cable-row': {
-    base: 'Balanced', baseCues: ['Pull the handle to your belly button.', 'Elbows travel back at about 45° from your body.'],
-    options: [
-      { id: 'lats', label: 'Lats (elbows tucked)', pri: ['lats'], sec: ['traps_mid', 'biceps'],
-        cues: ['Use a close or neutral grip.', 'Pull toward your lower belly, elbows close to your sides.', 'Think about driving your elbows down toward your back pockets.'],
-        e: { t: -98, W1: ['P', 8, 15, 'l'] } },
-      { id: 'upper', label: 'Upper back (elbows high)', pri: ['traps_mid', 'delt_rear'], sec: ['lats', 'biceps'],
-        cues: ['Use a wide grip (long bar).', 'Pull to your lower chest with elbows flared out near shoulder height.', 'Squeeze your shoulder blades together and pause.'],
-        e: { t: -92, W1: ['P', 32, 16, 'l'] } },
-    ],
-  },
+};
+// ---------- cable glute variations: main glute (kickback, pull-through) and side glute (hip abduction) ----------
+// work: how hard each area works, 1 to 3. fx: what the variation does to the body.
+const link = (id, txt) => `<a href="https://pubmed.ncbi.nlm.nih.gov/${id}/" target="_blank" rel="noopener">${txt}</a>`;
+const ALL_4 = { P: [78, 112], t: -2, A1: [40, 156], A2: [42, 156], ft1: 180, ft2: 180, W1: [124, 160] };
+FOCUS['cable-kickback'] = {
+  word: 'Variation', base: 'Straight back', baseCues: ['Strap around the ankle, pulley at the bottom.', 'Hold the frame and lean forward a little, standing knee soft.', 'Leg goes straight back and stops when the hip is open.'],
+  baseWork: { main: 3, side: 1, hams: 2, back: 1 }, baseFx: 'The classic one. The main glute pushes the leg back and the hamstrings help. The cable keeps pulling all the way to the squeeze at the end.',
+  areas: { main: 'Main glute', side: 'Side glute', hams: 'Hamstrings', back: 'Lower back' },
+  note: `The bars are an estimate. No study we know of compares these six on a cable. What they are based on, all measured without a cable: with the leg 30° out, the main glute worked most and the hamstrings less (${link(23312068, 'Kang et al. 2013')}); movements with the leg going out use the upper part of the glute more (${link(27494053, 'Selkowitz et al. 2016')}); and with the knee bent to 90° the glute did more compared with the hamstrings than at 60° or 120° (${link(42249789, 'Song & Jeon 2026')}).`,
+  options: [
+    { id: 'out', label: 'Back and out (30°)', pri: ['glute_max', 'glute_med'], sec: ['hams_bf'], work: { main: 3, side: 2, hams: 1, back: 1 },
+      fx: 'The leg follows the direction of the glute fibres. The upper and side glute work more, and the hamstrings less than straight back.',
+      cues: ['Same set-up as straight back, strap around the ankle.', 'Kick back and out at about 30°, like the 5 or 7 on a clock.', 'Toes turned out a little. Both hip bones keep facing the machine.'],
+      e: { A1: [50, 127], ft1: 46 } },
+    { id: 'high', label: 'Higher pulley', pri: ['glute_max'], sec: ['hams_bf', 'glute_med', 'abs_lower'], work: { main: 3, side: 1, hams: 2, back: 1 },
+      fx: 'The cable pulls your leg forward and up, so you push it back and down. The pull is strongest at the start, when the hip is bent and the glute is stretched, and gets lighter towards the end. With the low pulley you feel the squeeze at the end more.',
+      cues: ['Pulley at about hip height (between knee and hip also works), strap around the ankle.', 'Let the cable lift your knee in front of you until the thigh is almost level.', 'Push the foot back and down until the leg is straight behind you. Usually you can use a little more weight than with the low pulley.'],
+      steps: ['Set the pulley at about hip height, put the strap around your ankle, face the machine and hold the frame.', 'Lean forward a little, brace your stomach and let the knee come up in front of you, back flat.', 'Push the leg back and down by squeezing the glute until it is straight behind you.', 'Pause, then let the cable bring the knee up again slowly.'],
+      s: { P: [100, 81], t: -58, A1: [116, 122], A2: [108, 158], ft1: 14, ft2: 0 }, e: { A1: [48, 132], ft1: 46 } },
+    { id: 'bent', label: 'Bent over', pri: ['glute_max'], sec: ['hams_bf', 'glute_med', 'lower_back'], work: { main: 3, side: 1, hams: 2, back: 2 },
+      fx: 'Your hip starts more bent, so the glute works from a longer stretch and through a bigger range. Your lower back has to hold you flat.',
+      cues: ['Step back and bend forward until your upper body is almost level. Hold the frame at hip height.', 'Let the leg come forward under you for the stretch.', 'Push back until the leg is in line with your body, not higher.'],
+      s: { P: [92, 84], t: -20, A1: [112, 149], A2: [104, 158], W1: [164, 90], ft1: 10, ft2: 0 }, e: { A1: [21, 112], ft1: 78 } },
+    { id: 'knee', label: 'Bent knee, strap above the knee', pri: ['glute_max'], sec: ['glute_med', 'hams_bf'], work: { main: 3, side: 1, hams: 1, back: 1 },
+      fx: 'With the knee bent, the hamstrings are short and can help less, so more is left for the glute. The strap is closer to your hip, so you can use more weight.',
+      cues: ['Put the strap just above your knee, not around the ankle.', 'Keep the knee bent at about 90° the whole time.', 'Start with the knee in front of you, then push the thigh back.'],
+      steps: ['Put the strap just above your knee, face the low pulley and hold the frame.', 'Lean forward a little and lift the knee in front of you, bent at about 90°.', 'Push the thigh back by squeezing the glute, as if you press the sole of your foot to the wall behind you.', 'Pause, then let the knee come forward slowly.'],
+      s: { P: [100, 82], t: -56, A1: [94, 140], A2: [108, 158], ft1: 40, ft2: 0 }, e: { A1: [48, 78], ft1: 140 } },
+    { id: 'floor', label: 'On all fours', pri: ['glute_max'], sec: ['hams_bf', 'glute_med', 'obliques'], work: { main: 3, side: 1, hams: 2, back: 1 },
+      fx: 'No standing leg and no balance to think about. Hands and knee hold you, so it is easier to keep your back still. The hip moves through a long range.',
+      cues: ['Mat on the floor, facing the low pulley, strap around the ankle.', 'Hands under your shoulders, knees under your hips.', 'Kick back until the leg is level with your body, not higher.'],
+      steps: ['Kneel on all fours facing the low pulley, strap around one ankle.', 'Brace your stomach and draw the strapped knee a little toward your chest.', 'Push the leg straight back until it is level with your body, squeezing the glute.', 'Pause, then bring the knee back in slowly.'],
+      s: { ...ALL_4, A1: [56, 148] }, e: { ...ALL_4, A1: [1, 106], ft1: 92 }, props: [{ k: 'rect', x: 188, y: 14, w: 8, h: 150, c: 'p2' }, { k: 'mat', x: 20, w: 124 }] },
+  ],
+};
+FOCUS['pull-through'] = {
+  show: 's',
+  word: 'Variation', base: 'Soft knees', baseCues: ['Feet a bit wider than your hips, knees slightly bent.', 'Push the hips back until you feel the back of your thighs.'],
+  baseWork: { main: 3, inner: 1, hams: 2, back: 1 }, baseFx: 'Glutes and hamstrings share the work. The cable pulls you back, not down, so your lower back carries less than with a barbell.',
+  areas: { main: 'Main glute', hams: 'Hamstrings', inner: 'Inner thigh', back: 'Lower back' },
+  note: 'The bars are an estimate from the position of the legs and the way the cable pulls; no study we know of compares these three on a cable.',
+  options: [
+    { id: 'wide', label: 'Wide stance, toes out', pri: ['glute_max', 'adductors'], sec: ['hams_st', 'glute_med', 'lower_back'], work: { main: 3, inner: 2, hams: 1, back: 1 },
+      fx: 'The hips open to the side, so the inner thighs help the glutes, and the hamstrings stretch less.',
+      cues: ['Feet clearly wider than your shoulders, toes turned out about 30°.', 'Knees point the same way as your toes.', 'More room for the rope between your legs.'],
+      s: { P: [98, 98], t: -32 }, e: { P: [112, 86] } },
+    { id: 'hams', label: 'Legs almost straight', pri: ['hams_bf', 'hams_st', 'glute_max'], sec: ['lower_back'], work: { main: 2, inner: 1, hams: 3, back: 2 },
+      fx: 'Straighter knees stretch the hamstrings more, so they do more of the work. The lower back also works harder to stay flat.',
+      cues: ['Feet hip-width apart, knees only just unlocked.', 'Push the hips far back and stop when the back of your thighs is fully stretched.', 'Use a little less weight than with soft knees.'],
+      s: { P: [92, 85], t: -16, W1: [94, 108] } },
+  ],
+};
+FOCUS['cable-hip-abduction'] = {
+  word: 'Variation', base: 'Straight to the side', baseCues: ['Strap around the ankle of the leg farther from the machine.', 'Stand tall, toes pointing forward.', 'The cable passes in front of your standing leg.'],
+  baseWork: { side: 3, main: 1, tfl: 2, stand: 2 }, baseFx: 'The side glute lifts the leg, and the muscle at the front of the outer hip (TFL) helps. The side glute of your standing leg works too, to keep your hips level.',
+  areas: { side: 'Side glute', main: 'Main glute', tfl: 'Outer hip (TFL)', stand: 'Standing leg' },
+  note: `The bars are an estimate. No study we know of compares these five on a cable. What they are based on, all measured without a cable: lying on the side, turning the leg in gave more side glute and turning it out gave more TFL (${link(24560168, 'Lee et al. 2014')}, in people with a weak side glute); the upper part of the main glute works more when the leg goes out or turns out (${link(27494053, 'Selkowitz et al. 2016')}); and exercises with bent hips, like the clam and work on all fours, used a lot of glute and little TFL (${link(23160432, 'Selkowitz et al. 2013')}).`,
+  options: [
+    { id: 'back', label: 'Out and slightly back', pri: ['glute_med', 'glute_max'], sec: ['abductors'], work: { side: 3, main: 2, tfl: 1, stand: 2 },
+      fx: 'Going a little back brings in the back part of the side glute and the upper main glute. The TFL pulls the leg forward, so it can help less.',
+      cues: ['Let the cable pass behind your standing leg.', 'Lift the leg out and about 20–30° back, toes pointing forward.', 'Keep your upper body still. The range is smaller than you think.'],
+      e: { A2: [160, 146] } },
+    { id: 'in', label: 'Toes turned in', pri: ['glute_med'], sec: ['abductors', 'glute_max'], work: { side: 3, main: 1, tfl: 1, stand: 2 },
+      fx: 'Turning the whole leg in puts the side glute in front: more side glute, less help from the TFL.',
+      cues: ['Turn the whole leg in from the hip, so the heel leads the way up.', 'Keep it turned in for the whole rep.', 'Use less weight than with the toes forward.'],
+      e: { A2: [160, 146] } },
+    { id: 'bent', label: 'Leaning forward', pri: ['glute_med', 'glute_max'], sec: ['lower_back', 'abductors'], work: { side: 3, main: 2, tfl: 1, stand: 3 },
+      fx: 'With the hips bent, the upper main glute helps the side glute more and the TFL less. Your standing leg and lower back have to hold you.',
+      cues: ['Push your hips back and lean forward about 45°, back flat, standing knee soft.', 'Hold the machine with the near hand.', 'Lift the leg straight out without turning your hips open.'],
+      s: { P: [112, 84], sc: { t: 0.74 } }, e: { A2: [162, 144] } },
+    { id: 'floor', label: 'On all fours, knee out', pri: ['glute_med', 'glute_max'], sec: ['obliques'], work: { side: 3, main: 2, tfl: 1, stand: 1 },
+      fx: 'The "fire hydrant" with a cable. The hip is bent and the leg opens to the side: side glute and upper main glute, with little TFL. No balance needed.',
+      cues: ['Mat next to the low pulley, with your side to the machine.', 'Strap just above the knee that is farther from the machine.', 'Hands under your shoulders, knees under your hips.'],
+      steps: ['Kneel on all fours side-on to the low pulley, strap just above the far knee.', 'Brace your stomach and keep your weight even on both hands.', 'Lift the knee out to the side, still bent at 90°, as far as your hips stay level.', 'Pause, then lower slowly without resting the knee.'],
+      avoid: ['Leaning over to the other side to lift the knee higher.', 'Letting your lower back sag.'],
+      fig: { s: ALL_4, e: { h: 0 }, props: [{ k: 'mat', x: 20, w: 124 }] } },
+  ],
+};
+
+// Every combination of pulley height and body position. work: how hard each area works, 1 to 3.
+const SIDE_H = {
+  high: { label: 'High', long: 'High pulley', pri: ['obliques'], sec: ['abs_upper', 'abs_lower'], work: { side: 3, front: 2, back: 1 },
+    cue: 'Pulley above your head, handle held next to your head with the far hand.',
+    fx: 'The cable pulls you up and toward the machine. You curl down and to the side, so the front abs help the side abs. The weight pulls you up instead of pressing down on your spine.' },
+  mid: { label: 'Chest height', long: 'Chest-height pulley', pri: ['obliques'], sec: ['abs_upper', 'lower_back', 'delt_front'], work: { side: 3, front: 1, back: 2 },
+    cue: 'Pulley level with your chest, both hands on the handle, arms almost straight.',
+    fx: 'The cable pulls you around, so this becomes a twist. The side abs on both sides work together to turn you, and the deep back muscles keep your spine steady.' },
+  low: { label: 'Low', long: 'Low pulley', pri: ['obliques', 'lower_back'], sec: ['forearms', 'traps_upper'], work: { side: 3, front: 1, back: 3 },
+    cue: 'Pulley at the bottom, handle in the hand next to the machine, arm straight. The far side of your waist does the work.',
+    fx: 'The cable pulls you down and to the side. The side abs share the work with the muscles beside your spine, and the front abs do little. The weight also presses down on your spine, so start light if your back is sensitive.' },
+};
+const SIDE_B = {
+  kneel: { label: 'Kneeling', sec: ['glute_max'], hips: 2, cue: 'Kneel on a mat with your knees hip-width apart, hips straight and glutes tight.',
+    fx: 'Your legs cannot help, and your glutes hold your hips still. A good middle way between sitting and standing.' },
+  stand: { label: 'Standing', sec: ['glute_med'], hips: 3, cue: 'Stand with your feet a bit wider than your hips and your knees soft.',
+    fx: 'Your whole body has to keep you steady, so the hips work too and the abs usually work harder than sitting. It is also the easiest position to cheat in, by swaying your hips.' },
+  sit: { label: 'Seated', sec: [], hips: 1, cue: 'Sit side-on on a bench with both feet flat on the floor, wider than your hips.',
+    fx: 'The bench holds your hips, so you can think only about your waist. It is the easiest one to learn. Less of the rest of your body has to work.' },
+};
+const sideSetup = (h, b) => {
+  const H = SIDE_H[h], B = SIDE_B[b];
+  return { id: h === 'high' && b === 'kneel' ? '' : `${h}-${b}`, h, short: B.label, label: `${H.long}, ${B.label.toLowerCase()}`, pri: H.pri, sec: [...H.sec, ...B.sec], cues: [H.cue, B.cue], fx: `${H.fx}</p><p class="fx">${B.fx}`, work: { ...H.work, hips: B.hips },
+    steps: SIDE_STEPS[h], avoid: SIDE_AVOID[h], ...SIDE_FIG(h, b) };
+};
+const SIDE_ALL = Object.keys(SIDE_H).flatMap(h => Object.keys(SIDE_B).map(b => sideSetup(h, b)));
+FOCUS['cable-side-crunch'] = {
+  word: 'Setup', base: SIDE_ALL[0].label, baseCues: SIDE_ALL[0].cues, first: SIDE_ALL[0], options: SIDE_ALL.slice(1),
+  // the cards are grouped by pulley height (option.h), with the body position on the card (option.short)
+  groups: Object.entries(SIDE_H).map(([k, v]) => [k, v.long]),
+  areas: { side: 'Side abs', front: 'Front abs', back: 'Lower back', hips: 'Hips, legs' },
+  note: `The bars are an estimate from the way the cable pulls; no study we know of compares these nine setups directly. Two studies that point the same way: side abs worked about 28% less seated than standing in a one-arm shoulder press (${link(21877146, 'Saeterbakken & Fimland 2012')}), and the deep muscles beside the spine were most active when bending to the side (${link(11415651, 'Andersson et al. 1996')}).`,
+};
+
+// ---------- what the focus options do to the body ----------
+// Per exercise: the areas that are compared, then [work (1 to 3), effect] for the base ('') and each option, and what it is based on.
+const LEGS = { quads: 'Quads', main: 'Main glute', hams: 'Hamstrings', side: 'Side glute' };
+// ---------- cable grips: the same exercise with another handle ----------
+// load: how much of the weight of the first grip is realistic to start with. How to hold each one: js/grips.js
+FOCUS['lat-pulldown'] = {
+  word: 'Grip', base: 'Wide overhand', first: { short: 'Wide, palms forward' },
+  baseCues: ['Long lat bar, hands on the sloping ends, a bit wider than your shoulders.', 'Palms face forward, thumbs point to each other.', 'Elbows go down and out to the sides. The bar comes to your upper chest.'],
+  baseWork: { lats: 3, mid: 2, rear: 2, arms: 2 }, baseFx: 'The elbows travel out to the sides, so the lats and the back of the shoulders pull the upper arms down. The palms face forward, where the biceps is weaker, so the back has to do more of the work.',
+  areas: { lats: 'Lats', mid: 'Mid back', rear: 'Rear shoulder', arms: 'Biceps' },
+  note: `The bars are an estimate. For the lats the handle matters less than people say: palms forward gave a little more than palms toward you, and the width made no difference (${link(20543740, 'Lusk et al. 2010')}); grips from one to two times shoulder width were about the same (${link(24662157, 'Andersen et al. 2014')}). A V-handle worked the lats as much as a bar in front, with more biceps and less rear shoulder (${link(19855327, 'Sperandei et al. 2009')}). Pulling behind the neck had no benefit. So take the handle that feels good for your shoulders and lets you reach a full stretch, or change it every few weeks.`,
+  options: [
+    { id: 'neutral', label: 'Parallel grip, shoulder width', short: 'Palms facing, medium', pri: ['lats'], sec: ['traps_mid', 'biceps', 'delt_rear', 'brachialis'], work: { lats: 3, mid: 2, rear: 2, arms: 2 }, load: 1,
+      fx: 'Palms facing each other is the most relaxed position for shoulders, elbows and wrists. You usually get a long stretch at the top and a strong pull.',
+      cues: ['Bar with two parallel grips, about as wide as your shoulders.', 'Palms face each other, thumbs point toward your face.', 'Elbows go down and slightly forward, next to your ribs.'],
+      steps: ['Hook on the parallel bar, stand up to take a grip in each hand, then sit down with your thighs under the pads.', 'Arms long, chest up, lean back only a little.', 'Pull your elbows down next to your ribs until the grips are in front of your upper chest.', 'Let the bar rise slowly until your arms are straight again.'] },
+    { id: 'close', label: 'Close V-handle', short: 'Close V-handle', pri: ['lats'], sec: ['biceps', 'brachialis', 'traps_mid'], work: { lats: 3, mid: 2, rear: 1, arms: 3 }, load: 1,
+      fx: 'The elbows stay in front of the body and bend far, so the biceps helps more and the back of the shoulders less. The lats work about as much as with the wide bar.',
+      cues: ['V-handle: two short grips next to each other.', 'Palms face each other, knuckles point to the ceiling.', 'Lean back a little more so the handle passes your face, and pull it to the top of your chest.'],
+      steps: ['Hook on the V-handle, take it with both hands and sit down with your thighs under the pads.', 'Arms long, lean back a little and lift your chest to meet the handle.', 'Pull your elbows down in front of you and then past your ribs, until the handle almost touches your upper chest.', 'Let it rise slowly until you feel the stretch at the sides of your back.'],
+      e: { t: -112, W1: ['S', 17, 2] } },
+    { id: 'under', label: 'Underhand, shoulder width', short: 'Palms toward you', pri: ['lats'], sec: ['biceps', 'traps_mid', 'delt_rear'], work: { lats: 3, mid: 2, rear: 1, arms: 3 }, load: 1,
+      fx: 'With the palms toward you the biceps is in its strongest position, and the elbows travel down in front of the body. Many people can use a bit more weight. The lats worked slightly less than with palms forward in one study.',
+      cues: ['Straight bar, hands shoulder width apart.', 'Palms face you, thumbs point outwards.', 'Elbows stay close and point down. Stop if your wrists hurt and take the parallel grip.'],
+      steps: ['Take the bar with palms toward you, hands as wide as your shoulders, and sit down with your thighs under the pads.', 'Arms long, chest up, lean back only a little.', 'Pull your elbows straight down to your sides until the bar is at your upper chest.', 'Let the bar rise slowly. Don\'t let it pull your shoulders up to your ears with a jerk.'],
+      e: { t: -108, W1: ['S', 15, 0] } },
+  ],
+};
+FOCUS['seated-cable-row'] = {
+  word: 'Grip', base: 'Close V-handle', first: { short: 'Close V-handle' },
+  baseCues: ['V-handle: two short grips next to each other.', 'Palms face each other, thumbs on top.', 'Pull to your belly button, elbows close past your ribs.'],
+  baseWork: { lats: 3, mid: 2, rear: 1, arms: 2 }, baseFx: 'With the hands close together the elbows brush past your ribs. The lats do most of the pulling and the muscles between the shoulder blades finish it.',
+  areas: { lats: 'Lats', mid: 'Mid back', rear: 'Shoulders', arms: 'Biceps' },
+  note: `The bars are an estimate based on close against wide, the only part that was measured. In a row the grip does matter: a narrow grip gave more lats, a wide grip more of the whole trapezius and the side of the shoulder (${link(43081124, 'Padovan et al. 2026')}, 14 trained men), and a review also found more lats with a narrower grip in the seated row (${link(42647355, 'Di Fonza et al. 2026')}). The other muscles still work in each of them.`,
+  options: [
+    { id: 'lats', label: 'Underhand bar, elbows tucked (lats)', short: 'Palms up, lats', pri: ['lats'], sec: ['biceps', 'traps_mid', 'delt_rear'], work: { lats: 3, mid: 1, rear: 1, arms: 3 }, load: 0.95,
+      fx: 'Palms up keeps the elbows tight to the body and puts the biceps in its strongest position. Pulled low, it is mostly lats and biceps.',
+      cues: ['Straight bar, hands shoulder width apart, palms up.', 'Pull to your lower belly, elbows close to your sides.', 'Think about driving your elbows toward your back pockets. Wrists stay straight.'],
+      steps: ['Take the bar with palms up, hands as wide as your shoulders, feet on the plate and knees a little bent.', 'Sit tall with long arms and let your shoulders reach forward.', 'Pull the bar low to your belly, elbows brushing your sides.', 'Pause, then let your arms get long again slowly.'],
+      e: { t: -98, W1: ['P', 14, 17, 'l'] } },
+    { id: 'neutral', label: 'Parallel grip, shoulder width', short: 'Palms facing, medium', pri: ['traps_mid', 'lats'], sec: ['biceps', 'delt_rear', 'brachialis'], work: { lats: 2, mid: 2, rear: 2, arms: 2 }, load: 1,
+      fx: 'In between close and wide. The elbows travel back at about 45°, so lats, mid back and rear shoulder share the work. Easy on wrists and shoulders.',
+      cues: ['Bar with two parallel grips, about as wide as your shoulders.', 'Palms face each other, thumbs on top.', 'Pull to your upper belly with the elbows a little away from your body.'],
+      e: { t: -96, W1: ['P', 24, 17, 'l'] } },
+    { id: 'upper', label: 'Wide overhand bar (upper back)', short: 'Wide, palms down', pri: ['traps_mid', 'delt_rear'], sec: ['traps_upper', 'lats', 'biceps'], work: { lats: 1, mid: 3, rear: 2, arms: 2 }, load: 0.8,
+      fx: 'With a wide grip and the elbows out, the shoulder blades pull together: more mid back and shoulders, less lats. You need less weight than with the V-handle.',
+      cues: ['Long bar, hands clearly wider than your shoulders, palms down.', 'Pull to your lower chest with the elbows out, a little below shoulder height.', 'Squeeze your shoulder blades together and pause.'],
+      steps: ['Take the long bar wide with palms down, feet on the plate and knees a little bent.', 'Sit tall with long arms and let your shoulder blades spread.', 'Pull the bar to your lower chest, elbows going out and back.', 'Squeeze your shoulder blades together for a moment, then return slowly.'],
+      e: { t: -92, W1: ['P', 32, 18, 'l'] } },
+  ],
+};
+FOCUS['triceps-pushdown'] = {
+  word: 'Grip', base: 'Straight bar', first: { short: 'Straight bar' },
+  baseCues: ['Short straight bar, hands a little narrower than your shoulders, palms down.', 'Push with the heel of your hand. Knuckles and forearm stay in one line.', 'Elbows stay pinned to your sides.'],
+  baseWork: { lat: 3, long: 2, fore: 1, sta: 1 }, baseFx: 'The steady, strong version. The bar doesn\'t move in your hands, so you can use the most weight and think only about straightening the elbows.',
+  areas: { lat: 'Outer triceps', long: 'Long head', fore: 'Forearms', sta: 'Balance work' },
+  note: `The bars are an estimate. We found no study that compares rope, bar, V-bar and reverse grip in the pushdown. What is known: another shape of handle changed the work of the forearms and not that of the triceps (${link(26694502, 'Rendos et al. 2016')}). So choose by comfort of wrists and elbows. What does make a difference for the long head is the arm position: training overhead made it grow more than training with the arms at the sides (${link(35819335, 'Maeo et al. 2023')}), so also do an overhead extension now and then.`,
+  options: [
+    { id: 'vbar', label: 'V-bar', short: 'V-bar', pri: ['triceps_lat'], sec: ['triceps_long'], work: { lat: 3, long: 2, fore: 1, sta: 1 }, load: 1,
+      fx: 'The same exercise for the triceps, but the wrists are turned half way in. That is kinder to wrists and elbows, and most people feel just as strong as with the straight bar.',
+      cues: ['Short bar in the shape of a V upside down, one hand on each side.', 'Thumbs higher than little fingers. The rims at the ends stop your hands from sliding off.', 'Push straight down, elbows at your sides.'] },
+    { id: 'rope', label: 'Rope', short: 'Rope', pri: ['triceps_lat', 'triceps_long'], sec: ['forearms'], work: { lat: 3, long: 2, fore: 2, sta: 2 }, load: 0.8,
+      fx: 'You can spread the ends at the bottom and get your arms completely straight, without a bar hitting your thighs. The rope is less stable, so forearms and grip work more and the weight is lower.',
+      cues: ['Hold the rope just above the knobs, palms facing each other, thumbs up.', 'Little fingers rest on the knobs.', 'In the last part pull the ends apart, next to your thighs. Wrists stay straight.'],
+      steps: ['Hook a rope to the high pulley and hold it just above the knobs, palms facing each other.', 'Take a small step back, elbows at your sides, lean forward very slightly.', 'Push down, and when your arms are almost straight, pull the ends apart to the outside of your thighs.', 'Squeeze, bring the ends together again and let your forearms rise slowly.'],
+      avoid: ['Bending the wrists to move the ends apart. The arms do it.', 'Elbows moving forward and up.', 'Too much weight, so that you can\'t spread the rope.'] },
+    { id: 'under', label: 'Reverse grip (palms up)', short: 'Palms up', pri: ['triceps_lat', 'triceps_long'], sec: ['forearms'], work: { lat: 2, long: 2, fore: 2, sta: 1 }, load: 0.7,
+      fx: 'With palms up you can\'t lean on the bar, so it is strict and light. The wrists have to hold the bar, which makes the forearms work. A nice last exercise, not one for heavy weight.',
+      cues: ['Straight bar, palms up, hands shoulder width apart.', 'Thumbs around the bar, wrists straight. They want to bend back: that\'s the sign to use less weight.', 'Pull the bar down in a curve until your arms are straight.'],
+      steps: ['Take the bar from below with palms up, hands shoulder width apart.', 'Elbows at your sides, wrists straight.', 'Straighten your elbows until the bar is in front of your thighs.', 'Let it come up slowly to just above elbow height.'] },
+    { id: 'single', label: 'One arm, single handle', short: 'One arm', pri: ['triceps_lat'], sec: ['triceps_long'], work: { lat: 3, long: 2, fore: 1, sta: 2 }, load: 0.45,
+      fx: 'Each arm has to do its own work, which shows and evens out a difference between left and right. The weight is a bit less than half.',
+      cues: ['Single handle, palm down, thumb around the grip.', 'The other hand rests on your hip.', 'Do all reps with one arm, then the other. Start with the weaker one.'],
+      steps: ['Hook on a single handle and take it with your palm down, the other hand on your hip.', 'Stand with the working arm in line with the cable, elbow at your side.', 'Push down until the arm is straight, without turning your body.', 'Come up slowly. After all reps, change arms.'] },
+  ],
+};
+FOCUS['cable-curl'] = {
+  word: 'Grip', base: 'Straight bar, palms up', first: { short: 'Straight bar, palms up' },
+  baseCues: ['Short straight bar, palms up, hands shoulder width apart.', 'The bar lies across the base of your fingers, thumbs around it.', 'Knuckles in line with your forearms, elbows at your sides.'],
+  baseWork: { bi: 3, bra: 2, fore: 1 }, baseFx: 'Palms up is the position in which the biceps pulls best. This grip gave the most biceps work in a study on the cable.',
+  areas: { bi: 'Biceps', bra: 'Brachialis', fore: 'Forearms' },
+  note: `Measured on a cable in 10 bodybuilders: palms up gave the most biceps, about 19% more than palms down and 12% more than the rope; with the other two grips the front of the shoulder helped more (${link(36976950, 'Coratella et al. 2023')}). The EZ bar and the straight bar were close together (${link(30013836, 'Marcolin et al. 2018')}), so there comfort decides. The bars for the brachialis, the muscle under the biceps, and for the forearms are an estimate.`,
+  options: [
+    { id: 'ez', label: 'EZ bar', short: 'EZ bar', pri: ['biceps'], sec: ['brachialis', 'forearms'], work: { bi: 3, bra: 2, fore: 1 }, load: 1,
+      fx: 'Nearly the same work for the biceps as the straight bar. The bends turn your hands a little toward each other, which many wrists and elbows like better.',
+      cues: ['Hands on the sloping parts, palms up and turned a little toward each other.', 'Thumb side higher than the little finger side.', 'Elbows at your sides, wrists straight.'] },
+    { id: 'rope', label: 'Rope (hammer grip)', short: 'Rope, palms facing', pri: ['brachialis', 'biceps'], sec: ['forearms', 'delt_front'], work: { bi: 2, bra: 3, fore: 2 }, load: 0.85,
+      fx: 'Palms facing each other is the hammer curl on a cable. The muscle under the biceps and the thumb side of the forearm take over a part of the work.',
+      cues: ['Hold the rope just below the knobs, palms facing each other.', 'The knobs sit on top, against your thumbs and index fingers.', 'Thumbs go up toward your shoulders. Don\'t turn your palms.'],
+      steps: ['Hook a rope to the low pulley and hold it with palms facing each other, the knobs on top of your hands.', 'Stand tall with long arms and your elbows at your sides.', 'Curl up with your thumbs leading until your hands are in front of your shoulders.', 'Lower slowly until your arms are straight.'],
+      s: { W1: ['S', 15, 50] } },
+    { id: 'over', label: 'Overhand (palms down)', short: 'Palms down', pri: ['brachialis', 'forearms'], sec: ['biceps', 'delt_front'], work: { bi: 1, bra: 3, fore: 3 }, load: 0.6,
+      fx: 'With palms down the biceps can pull less, so the forearms and the muscle under the biceps do more. You need clearly less weight.',
+      cues: ['Straight bar, palms down, hands shoulder width apart, thumbs around the bar.', 'Knuckles stay in line with your forearms. Don\'t let the wrists drop.', 'Use a light weight and go slowly.'],
+      steps: ['Take the bar from above with palms down, hands shoulder width apart.', 'Stand tall with long arms, elbows at your sides and wrists straight.', 'Curl the bar up until your forearms are almost upright, back of the hands toward you.', 'Lower slowly, wrists still straight.'] },
+    { id: 'single', label: 'One arm, single handle', short: 'One arm', pri: ['biceps'], sec: ['brachialis', 'forearms'], work: { bi: 3, bra: 2, fore: 1 }, load: 0.45,
+      fx: 'The same as with the bar, one arm at a time. You can put your attention on one biceps and even out a difference between left and right.',
+      cues: ['Single handle, palm up, thumb around the grip.', 'The other hand rests on your hip.', 'Elbow at your side. Do all reps, then change arms.'],
+      steps: ['Hook a single handle to the low pulley and take it with your palm up, the other hand on your hip.', 'Stand with the working arm in line with the cable, arm long.', 'Curl up until your hand is in front of your shoulder, body still.', 'Lower slowly. After all reps, change arms.'] },
+  ],
+};
+FOCUS['straight-arm-pulldown'] = {
+  word: 'Grip', base: 'Straight bar', first: { short: 'Straight bar' },
+  baseCues: ['Straight bar, palms down, hands shoulder width apart.', 'Elbows a little bent and locked in that position.', 'Press the bar down with your palms until it touches your thighs.'],
+  baseWork: { lats: 3, long: 2, rear: 1 }, baseFx: 'Simple and stable. The lats sweep the arms down while the elbows don\'t move, so the biceps can\'t help.',
+  areas: { lats: 'Lats', long: 'Triceps, long head', rear: 'Rear shoulder' },
+  note: 'The bars are an estimate. We found no study that compares the bar with the rope in this exercise. The difference is how far you can go and what feels better.',
+  options: [
+    { id: 'rope', label: 'Rope', short: 'Rope', pri: ['lats'], sec: ['triceps_long', 'delt_rear', 'abs_upper'], work: { lats: 3, long: 2, rear: 2 }, load: 0.85,
+      fx: 'Your thighs don\'t stop a rope, so the hands can go past the front of your legs, next to your hips, and the lats shorten further. With palms facing each other the shoulders are more relaxed.',
+      cues: ['Hold the rope just above the knobs, palms facing each other, thumbs up.', 'Elbows a little bent and locked in that position.', 'At the end pull the rope apart and bring your hands next to your hips.'],
+      steps: ['Hook a rope to the high pulley, hold it just above the knobs, step back and hinge forward slightly.', 'Arms long in front of you at about eye level, palms facing each other.', 'Sweep the rope down by squeezing your lats and pull the ends apart until your hands are next to your hips.', 'Let it rise slowly back to eye level.'],
+      e: { W1: ['S', 1, 53] } },
+  ],
+};
+FOCUS['face-pull'] = {
+  word: 'Grip', base: 'Rope, thumbs back', first: { short: 'Thumbs toward you' },
+  baseCues: ['Hold the rope with your thumbs at the knobs, pointing toward you.', 'Palms face each other.', 'Finish like a double biceps pose: hands beside your ears, elbows high.'],
+  baseWork: { rear: 3, mid: 2, cuff: 3, up: 1 }, baseFx: 'With the thumbs back you can also turn the arms outwards at the end. That adds the small muscles that keep the shoulder stable to the work of the rear shoulder.',
+  areas: { rear: 'Rear shoulder', mid: 'Mid back', cuff: 'Outward rotators', up: 'Upper traps' },
+  note: `The bars are an estimate. We found no study on grips in the face pull. In a similar exercise, the reverse fly, palms facing each other gave more rear shoulder and more outward rotator work than palms down (${link(23302754, 'Schoenfeld et al. 2013')}), so that is the first choice here.`,
+  options: [
+    { id: 'over', label: 'Rope, palms down', short: 'Palms down', pri: ['delt_rear', 'traps_mid'], sec: ['traps_upper', 'biceps'], work: { rear: 2, mid: 3, cuff: 1, up: 2 }, load: 1.1,
+      fx: 'More like a high row. The hands stop in front of the face, the shoulder blades squeeze together, and there is less turning in the shoulder. Good if turning the arms back is uncomfortable.',
+      cues: ['Hold the rope with palms down, thumbs toward the pulley, little fingers at the knobs.', 'Pull toward your nose with the elbows out to the sides at shoulder height.', 'Hands and elbows stay at the same height.'],
+      steps: ['Set the rope at face height and hold it with palms down, little fingers at the knobs.', 'Step back until your arms are straight and the cable is tight.', 'Pull toward your nose, elbows wide, and pull the rope apart.', 'Squeeze your shoulder blades together, then return slowly.'],
+      avoid: ['Elbows dropping below the hands.', 'Leaning back and pulling with your body weight.', 'Shrugging your shoulders up to your ears.'],
+      e: { W1: ['S', 15, -7] } },
+  ],
+};
+FOCUS['cable-overhead-extension'] = {
+  word: 'Grip', base: 'Rope', first: { short: 'Rope' },
+  baseCues: ['Hold the rope just below the knobs, palms facing each other, thumbs at the knobs.', 'Elbows next to your head, pointing forward.', 'Pull the ends apart a little when the arms get straight.'],
+  baseWork: { long: 3, lat: 2, fore: 2 }, baseFx: 'The arms are overhead, so the long head of the triceps works from a deep stretch. The rope lets the hands go behind your head easily, and the wrists can turn as they like.',
+  areas: { long: 'Long head', lat: 'Outer triceps', fore: 'Forearms' },
+  note: `The bars are an estimate; we found no study that compares the handles here. What was measured: 12 weeks of overhead extensions made the long head grow 28.5%, against 19.6% with the arms at the sides (${link(35819335, 'Maeo et al. 2023')}). So overhead matters more than the handle.`,
+  options: [
+    { id: 'bar', label: 'Straight bar', short: 'Straight bar', pri: ['triceps_long'], sec: ['triceps_lat'], work: { long: 3, lat: 2, fore: 1 }, load: 1.1,
+      fx: 'More stable than the rope, so you can use a bit more weight. The wrists can\'t turn. If they or your elbows complain, go back to the rope.',
+      cues: ['Short bar, hands close together, palms facing the ceiling when your arms are out.', 'Bar low in the palm, thumbs around it, wrists straight.', 'Elbows next to your head. They stay there.'],
+      steps: ['Hook a short bar to the pulley, take it overhead with both hands close together and turn away from the machine in a split stance.', 'Lean forward slightly, elbows next to your head, the bar behind it.', 'Straighten your arms forward and up.', 'Bend only at the elbows to return to a deep stretch.'] },
+  ],
+};
+const EFFECTS = {
+  'bulgarian-split-squat': { areas: LEGS,
+    '': [[2, 2, 1, 2], 'Knee and hip bend about the same, so the quads and the main glute share the work. The side glute keeps you from tipping over.'],
+    glutes: [[2, 3, 2, 2], 'A long stride and a forward lean bend the hip more. The main glute and the hamstrings do more. The quads still work.'],
+    quads: [[3, 1, 1, 2], 'A short stride with a tall upper body bends the knee more and the hip less, so the quads take over. You will also feel your knee and ankle bend further.'],
+    note: `Based on split squats on the floor: a longer stride gave more glute and hamstring work and changed the quads only a little (${link(38026855, 'Song et al. 2023')}), and leaning forward in a lunge gave more glute and hamstring work (${link(18591759, 'Farrokhi et al. 2008')}). With the back foot on a bench it should work the same way, but that was not measured there.` },
+  'back-squat': { areas: { quads: 'Quads', main: 'Main glute', inner: 'Inner thigh', back: 'Lower back' },
+    '': [[2, 2, 2, 2], 'The middle way: knees and hips share the work.'],
+    quads: [[3, 2, 1, 1], 'You stay more upright and the knees go further forward. The quads do more and the lower back has less to hold.'],
+    glutes: [[2, 3, 3, 3], 'You lean further forward and the hips bend more. Glutes, inner thighs and lower back do more. Many people can also lift a little more this way.'],
+    note: `Based on a review of high-bar and low-bar squats (${link(28570490, 'Glassbrook et al. 2017')}): low bar gave more glute, inner thigh and lower back work, high bar more quads. In a small study of stance width, only the main glute worked more with the feet wide (${link(19130646, 'Paoli et al. 2009')}).` },
+  'leg-press': { areas: { quads: 'Quads', main: 'Main glute', hams: 'Hamstrings', inner: 'Inner thigh' },
+    '': [[2, 2, 1, 1], 'The quads do most of the pushing and the glutes help. The backrest holds you, so the lower back can rest.'],
+    quads: [[3, 1, 1, 1], 'Low feet bend the knees more and the hips less: more quads, less glute. Go up again before your heels lift.'],
+    glutes: [[2, 3, 2, 2], 'High feet bend the hips more: more main glute and a little less quads. With the feet wide, the hamstrings and inner thighs help more.'],
+    note: `Measured in 14 women with a heavy weight: feet low gave more quads, feet high more main glute (${link(18545207, 'Da Silva et al. 2008')}). With the feet high, a wide stance gave more hamstrings than a narrow one, but always less than in a squat (${link(11528346, 'Escamilla et al. 2001')}). The inner thigh is our estimate.` },
+  'hack-squat': { areas: { quads: 'Quads', main: 'Main glute', inner: 'Inner thigh' },
+    '': [[2, 2, 1], 'Mostly quads, with help from the glutes. The pad holds your back.'],
+    quads: [[3, 1, 1], 'Low feet push the knees far forward, so nearly everything goes to the quads. This is also the most work for your knees.'],
+    glutes: [[2, 3, 2], 'High, wide feet keep the shins more upright, so the hips bend more and the glutes and inner thighs help more.'],
+    note: `We found no study that compares foot positions on a hack squat. The bars follow the leg press, where feet low gave more quads and feet high more main glute (${link(18545207, 'Da Silva et al. 2008')}).` },
+  'walking-lunge': { areas: LEGS,
+    '': [[3, 2, 2, 2], 'Quads and main glute share the work, and the side glute keeps you steady while you walk.'],
+    quads: [[3, 1, 1, 1], 'A short step bends the hip less. The quads do not work harder than with a long step, but the rest works less, so you feel them most. It also needs less balance.'],
+    glutes: [[3, 3, 2, 3], 'A long step with a slight lean works the glutes and hamstrings more, and the quads still work hard. The most complete one, and the most tiring.'],
+    note: `Measured with a weight for 12 reps: a long step gave more work in glutes, hamstrings and also quads than a short one (${link(39982282, 'Escamilla et al. 2025')}). Leaning forward added glute and hamstring work (${link(18591759, 'Farrokhi et al. 2008')}). Both tested a step forward and back, not walking.` },
+  'step-up': { areas: LEGS,
+    '': [[2, 2, 1, 2], 'Quads and main glute share the work. Standing on one leg also trains the side glute.'],
+    quads: [[3, 2, 1, 2], 'Upright, with the knee going forward, the knee does more of the lifting and the quads work more.'],
+    glutes: [[2, 3, 2, 2], 'Leaning forward and a higher box bend the hip more, so the main glute and hamstrings do more.'],
+    note: `Step-ups are among the best exercises for the main glute in general (${link(32132843, 'Neto et al. 2020')}). We found no study that compares these three; the effect of leaning forward comes from lunges (${link(18591759, 'Farrokhi et al. 2008')}).` },
+  'hip-thrust': { areas: { main: 'Main glute', hams: 'Hamstrings', quads: 'Quads' },
+    '': [[3, 2, 2], 'The strongest position for most people. The main glute does most of the work, and the thighs help from both sides.'],
+    hams: [[3, 3, 1], 'With the feet farther away your heels pull as well as push, so the hamstrings help more and the quads less. If they cramp, bring your feet a little closer.'],
+    quads: [[3, 1, 3], 'With the feet closer, the knees bend more and you push them straighter, so the quads help more and the hamstrings less.'],
+    note: `Moving the feet changed the work of thighs and main glute in seven trainers with a light weight, and left the side glute the same (${link(30335717, 'Collazo García et al. 2020')}). We could only read the summary, which does not say how much each muscle changed, so the bars follow from the position of the knees.` },
+  'back-extension': { areas: { back: 'Lower back', main: 'Main glute', hams: 'Hamstrings' },
+    '': [[3, 2, 2], 'Your spine bends and straightens, so the muscles beside it do the lifting. Glutes and hamstrings hold and help.'],
+    glutes: [[2, 3, 2], 'Your spine stays still and only the hips move, so the lower back holds while the glutes lift.'],
+    note: `The bars are an estimate. The 45° back extension works the glutes and hamstrings well in general (${link(33948095, 'Andersen et al. 2021')}). But in a study of three positions on this bench the glutes and back worked the same in all three (${link(19229445, 'da Silva et al. 2009')}), so expect a small difference. How you move matters more than the pad.` },
+  'hip-abduction': { areas: { side: 'Side glute', main: 'Main glute', tfl: 'Outer hip (TFL)' },
+    '': [[3, 1, 2], 'The side glute pushes the knees apart, and the muscle at the front of the outer hip (TFL) helps.'],
+    lean: [[3, 2, 1], 'With the hips bent more, the upper part of the main glute helps more and the TFL less.'],
+    note: `The bars are an estimate; we found no study that compares sitting upright with leaning forward on this machine. They follow from other exercises: with bent hips, like the clam, the glutes worked a lot and the TFL little (${link(23160432, 'Selkowitz et al. 2013')}).` },
+  'cable-crossover': { areas: { upper: 'Upper chest', mid: 'Mid chest', lower: 'Lower chest', front: 'Shoulders' },
+    '': [[1, 2, 3, 1], 'The arms go down and together, in the direction of the lower chest fibres. The front shoulder has little to do.'],
+    mid: [[2, 3, 2, 1], 'The arms go straight forward and together: the middle of the chest, with help from above and below.'],
+    upper: [[3, 2, 1, 2], 'The arms go up and together, in the direction of the upper chest fibres. The front shoulder helps more, so use less weight.'],
+    note: `The bars are an estimate from the direction of the arms; we found no study that compares the three pulley heights. Presses show the same pattern: the upper chest worked most at 30° incline, the middle and lower chest lying flat (${link(33049982, 'Rodríguez-Ridao et al. 2020')}). All parts of the chest work in all three.` },
+  dips: { areas: { chest: 'Chest', tri: 'Triceps', front: 'Front shoulder' },
+    '': [[3, 2, 2], 'Leaning forward moves the upper arms away from the body under load, so the lower chest does more. The shoulders stretch further: stop if it pinches.'],
+    triceps: [[2, 3, 2], 'Upright, with the elbows close, the elbows do more of the pushing, so the triceps work most.'],
+    note: `The bars are an estimate; we found no study that compares leaning forward with staying upright. What was measured: the triceps work hard in every bar dip (${link(36293792, 'McKenzie et al. 2022')}), so the difference is in how much the chest helps.` },
+};
+for (const [id, { areas, note, ...o }] of Object.entries(EFFECTS)) {
+  const f = FOCUS[id], work = v => Object.fromEntries(Object.keys(areas).map((k, i) => [k, v[i]]));
+  Object.assign(f, { areas, note, baseWork: work(o[''][0]), baseFx: o[''][1] });
+  for (const x of f.options) Object.assign(x, { work: work(o[x.id][0]), fx: o[x.id][1] });
+}
+FOCUS['diverging-low-row'] = {
+  word: 'Variation', base: 'Palms facing, elbows close', first: { short: 'Elbows close' },
+  baseCues: ['Palms face each other, thumbs on top.', 'Elbows brush past your ribs, down and back.', 'Hands end next to your lower ribs, a little wider than they started.'],
+  baseWork: { lats: 3, mid: 2, rear: 1, arms: 2 }, baseFx: 'You pull low with the elbows close, so the lats do most of the work. The handles start close together and move apart, which lets your shoulder blades squeeze together further than with a fixed bar.',
+  areas: { lats: 'Lats', mid: 'Mid back', rear: 'Rear shoulders', arms: 'Biceps' },
+  note: 'The bars are an estimate from the path of the elbows, as measured for close and wide grips in other rows. No study we know of compares these on this machine.',
+  options: [
+    { id: 'wide', label: 'Palms down, elbows out', short: 'Elbows out', pri: ['traps_mid', 'delt_rear'], sec: ['lats', 'biceps', 'traps_upper'], work: { lats: 2, mid: 3, rear: 2, arms: 1 }, load: 0.85,
+      fx: 'With the elbows further out, the muscles between your shoulder blades and the back of your shoulders take over from the lats. Use a little less weight.',
+      cues: ['Turn the handles so that your palms face down.', 'Elbows go out and back, at about 45–60° from your body.', 'Hands end next to your lower chest. Squeeze your shoulder blades together and pause.'],
+      steps: ['Set the seat a little lower, so the handles are level with your lower chest, and rest your chest on the pad.', 'Turn the handles until your palms face down. Long arms, shoulders down.', 'Pull your elbows out and back until your hands are next to your chest.', 'Squeeze your shoulder blades together for a moment, then return slowly.'],
+      e: { W1: ['P', 30, 16, 'l'] } },
+    { id: 'single', label: 'One arm at a time', short: 'One arm', pri: ['lats', 'traps_mid'], sec: ['obliques', 'delt_rear', 'biceps'], work: { lats: 3, mid: 2, rear: 1, arms: 2 }, load: 0.5,
+      fx: 'The arms of this machine move on their own, so you can train each side alone. Your stronger side can\'t help, and your trunk works to stay straight on the pad. The weight shown is for one arm.',
+      cues: ['Keep hold of the other handle with a long arm, or rest that hand on the pad.', 'Chest stays flat on the pad: don\'t turn toward the pulling arm.', 'Start with your weaker side and do the same reps on the other.'],
+      steps: ['Rest your chest on the pad and hold both handles with long arms.', 'Pull one elbow down and back, close to your body, until your hand is next to your lower ribs.', 'The other arm stays long and your chest stays flat on the pad.', 'Return slowly, finish all reps, then change sides.'],
+      e: { W2: ['S', 47, 23] } },
+  ],
 };
 for (const [id, f] of Object.entries(FOCUS)) EX[id].focus = f;
 
 // Options for the picker: the base setup first (id '').
 export function focusList(ex) {
-  return ex.focus ? [{ id: '', label: ex.focus.base, cues: ex.focus.baseCues || [], pri: ex.pri, sec: ex.sec }, ...ex.focus.options] : [];
+  return ex.focus ? [{ id: '', label: ex.focus.base, cues: ex.focus.baseCues || [], pri: ex.pri, sec: ex.sec, work: ex.focus.baseWork, fx: ex.focus.baseFx, ...ex.focus.first }, ...ex.focus.options] : [];
 }
 export const focusLabel = (ex, fid) => focusList(ex).find(o => o.id === (fid || ''))?.label || '';
 // The exercise as performed with a given focus (own id, muscles and poses).
@@ -2463,9 +2920,9 @@ export function withFocus(ex, fid) {
   if (derived.has(key)) return derived.get(key);
   const v = ex.focus.options.find(o => o.id === fid);
   if (!v) return ex;
-  const fig = { ...ex.fig, s: { ...ex.fig.s, ...(v.s || {}) }, e: { ...(ex.fig.e || {}), ...(v.e || {}) }, props: v.props || ex.fig.props };
+  const fig = v.fig ? { ...v.fig } : { ...ex.fig, s: { ...ex.fig.s, ...(v.s || {}) }, e: { ...(ex.fig.e || {}), ...(v.e || {}) }, props: v.props || ex.fig.props };
   delete fig.bad;
-  const d = { ...ex, id: key, baseId: ex.id, focusId: fid, pri: v.pri, sec: v.sec, fig };
+  const d = { ...ex, id: key, baseId: ex.id, focusId: fid, pri: v.pri, sec: v.sec, steps: v.steps || ex.steps, avoid: v.avoid || ex.avoid, cues: v.cues, fig };
   derived.set(key, d);
   return d;
 }
@@ -2480,8 +2937,8 @@ export const TEMPLATES = [
     ['leg-extension', 3, '12–15'], ['hip-abduction', 3, '15–20'], ['cable-kickback', 3, '12–15'],
   ]),
   T('t-glute-ham', 'Glutes & Hamstrings Day', 'The back of the legs: hinges, curls and glute isolation.', [
-    ['rdl', 4, '8–10'], ['hip-thrust', 4, '10–12'], ['lying-leg-curl', 3, '10–12'],
-    ['pull-through', 3, '12–15'], ['back-extension', 3, '12–15', 'glutes'], ['band-walk', 3, '15'],
+    ['rdl', 4, '8–10'], ['hip-thrust', 4, '10–12'], ['pull-through', 3, '12–15'],
+    ['back-extension', 3, '12–15', 'glutes'], ['lying-leg-curl', 3, '10–12'], ['band-walk', 3, '15'],
   ]),
   T('t-quads', 'Quad Focus Day', 'Squat patterns and machines for the front of the thighs.', [
     ['front-squat', 4, '5–8'], ['leg-press', 4, '10–12', 'quads'], ['hack-squat', 3, '8–12', 'quads'],
@@ -2505,9 +2962,13 @@ export const TEMPLATES = [
     ['pull-through', 3, '12–15'], ['seated-db-press', 3, '10–12'], ['plank', 3, '30–45'],
   ]),
   T('t-machines', 'Machines Only', 'A full-body session on machines and cables. Easy to learn and safe to push hard.', [
-    ['leg-press', 3, '10–12'], ['seated-leg-curl', 3, '10–12'], ['machine-chest-press', 3, '10–12'],
-    ['machine-row', 3, '10–12'], ['pec-deck', 3, '12–15'], ['reverse-pec-deck', 3, '12–20'],
-    ['machine-shoulder-press', 3, '10–12'], ['ab-crunch-machine', 3, '12–15'],
+    ['leg-press', 3, '10–12'], ['machine-chest-press', 3, '10–12'], ['machine-row', 3, '10–12'],
+    ['machine-shoulder-press', 3, '10–12'], ['seated-leg-curl', 3, '10–12'], ['pec-deck', 3, '12–15'],
+    ['reverse-pec-deck', 3, '12–20'], ['ab-crunch-machine', 3, '12–15'],
+  ]),
+  T('t-waist', 'Waist & Core', 'For a firm, defined waist: exercises that hold the belly in and the trunk steady, then cardio.', [
+    ['stomach-vacuum', 3, '15–30 s'], ['dead-bug', 3, '8–10 each side'], ['plank', 3, '30–60 s'], ['side-plank', 3, '20–45 s each side'],
+    ['pallof-press', 3, '10–12 each side'], ['stair-climber', 1, '20 min'],
   ]),
   T('t-core', 'Core Blast', 'Abs and obliques from every angle.', [
     ['plank', 3, '45–60'], ['crunch', 3, '15–20'], ['hanging-leg-raise', 3, '8–12'],

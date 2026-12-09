@@ -2,8 +2,11 @@
 // Every suggestion carries an `apply(items) -> newItems` function; nothing changes unless the user taps it.
 import { EX, MUSCLES, withFocus } from './data.js';
 import { alternatives, defaultsFor, levelOf, groupsOf, cardioItem } from './plangen.js';
+import { likeOf } from './store.js';
 import { workoutTime, fmtRange } from './timing.js';
-import { GOALS, SOURCES } from './goals.js';
+import { SOURCES, WAIST_BEST, coreFit, cardioMax } from './goals.js';
+import { routine } from './mobility.js';
+import { flowStretch, AREA_NAME } from './flows.js';
 const cardioOf = it => !!EX[it.ex]?.rec.cardio;
 
 const full = it => withFocus(EX[it.ex], it.focus);
@@ -18,6 +21,9 @@ const ISOLATION = new Set(['face-pull', 'reverse-pec-deck', 'db-reverse-fly', 'p
   'glute-kickback-machine', 'hip-abduction', 'hip-adduction', 'cable-hip-abduction', 'side-lying-abduction', 'band-walk', 'donkey-kick',
   'standing-calf-raise', 'seated-calf-raise', 'shrug', 'straight-arm-pulldown']);
 
+// Big lifts that stay big lifts in an option with fewer muscles (hip thrust for hamstrings, close pulldown...).
+const MULTI = new Set(['hip-thrust', 'step-up', 'hack-squat', 'lat-pulldown', 'glute-bridge']);
+
 // Multi-joint exercises that use several big muscle groups go first.
 export function kind(it) {
   const d = full(it);
@@ -27,8 +33,8 @@ export function kind(it) {
   const calves = [...priG].every(g => g === 'calves');
   const lowBackIso = d.pri.includes('lower_back') && span <= 3 && !EX[it.ex].eq.includes('barbell');
   const iso = ISOLATION.has(it.ex);
-  const compound = span >= 3 && !core && !calves && !iso;
-  return { span, core, calves, compound, lowBackIso, isolation: (iso || span <= 2) && !core && !calves };
+  const compound = (span >= 3 || MULTI.has(it.ex)) && !core && !calves && !iso;
+  return { span, core, calves, compound, lowBackIso, isolation: (iso || span <= 2) && !compound && !core && !calves };
 }
 // Higher = should come earlier.
 function priority(it) {
@@ -65,9 +71,11 @@ const sum = (m, keys) => keys.reduce((s, k) => s + (m[k] || 0), 0);
 // First exercise (within the user's level and not already in the plan) that targets a muscle.
 function pickFor(muscles, items, maxLevel, prefer = []) {
   const used = new Set(items.map(i => i.ex));
-  for (const id of prefer) if (!used.has(id) && levelOf(id) <= maxLevel) return item(id);
+  const fine = id => !used.has(id) && levelOf(id) <= maxLevel && likeOf(id) >= 0;
+  for (const ex of Object.values(EX)) if (likeOf(ex.id) > 0 && fine(ex.id) && ex.pri.some(m => muscles.includes(m))) return item(ex.id);
+  for (const id of prefer) if (EX[id] && fine(id)) return item(id);
   for (const ex of Object.values(EX)) {
-    if (used.has(ex.id) || levelOf(ex.id) > maxLevel) continue;
+    if (!fine(ex.id)) continue;
     if (ex.pri.some(m => muscles.includes(m))) return item(ex.id);
     const f = ex.focus?.options.find(o => o.pri.some(m => muscles.includes(m)));
     if (f) return item(ex.id, f.id);
@@ -215,7 +223,7 @@ export function evaluate(items, maxLevel = 2) {
   items.forEach((it, i) => {
     if (levelOf(it.ex) <= maxLevel) return;
     const alt = similarAlt(it, items, maxLevel);
-    add('info', `${name(it)} is above your level`, `It's rated ${EX[it.ex].level}. An easier exercise for the same muscles lets you train them hard with less technique risk.`,
+    add('info', `${name(it)} is above your level`, `It is a ${EX[it.ex].level === 'Advanced' ? 'hard' : 'medium-hard'} exercise to learn. An easier exercise for the same muscles lets you train them hard with less technique risk.`,
       alt && { label: `Swap for ${EX[alt.ex].name}`, apply: xs => replaceAt(xs, i, item(alt.ex, alt.focus)) });
   });
 
@@ -250,7 +258,7 @@ export function evaluate(items, maxLevel = 2) {
 // They return an action descriptor the app carries out:
 //   { type: 'move', from, to } | { type: 'add', date, ex, focus, sets?, reps? } | { type: 'plan' } (open the week planner)
 export const MAIN = ['glutes', 'quads', 'hamstrings', 'chest', 'back', 'shoulders'];
-const GROUP_MUSCLES = {};
+export const GROUP_MUSCLES = {};
 for (const [m, v] of Object.entries(MUSCLES)) if (m !== 'lower_back') (GROUP_MUSCLES[v.group] = GROUP_MUSCLES[v.group] || []).push(m);
 export const GROUP_NAME = { glutes: 'Glutes', quads: 'Quads', hamstrings: 'Hamstrings', chest: 'Chest', back: 'Back', shoulders: 'Shoulders', core: 'Core', thighs: 'Inner & outer thigh', calves: 'Calves', biceps: 'Biceps', triceps: 'Triceps' };
 const LOWER_G = new Set(['glutes', 'quads', 'hamstrings', 'thighs', 'calves']);
@@ -258,15 +266,19 @@ const LOWER_G = new Set(['glutes', 'quads', 'hamstrings', 'thighs', 'calves']);
 // every group among the exercise's main muscles, and half for groups that only help. The lower back is
 // kept apart from "back" (lats and upper back), which is what the volume studies measured.
 const wkGroup = m => (m === 'lower_back' ? 'lowerback' : MUSCLES[m].group);
-export function groupCredit(ex, focus) {
+// direct: for the core, count only core exercises and not the lifts where it just helps (a goal with core work of its own)
+export function groupCredit(ex, focus, direct = false) {
   const d = withFocus(EX[ex], focus), c = {};
-  for (const m of d.sec) c[wkGroup(m)] = 0.5;
+  for (const m of d.sec) if (!direct || wkGroup(m) !== 'core') c[wkGroup(m)] = 0.5;
   for (const m of d.pri) c[wkGroup(m)] = 1;
   return c;
 }
-export function groupSets(items) {
+// The sets of a challenge stop well before the limit (about half to 80% of your best), so they count for half
+export const CH_SET = 0.5;
+export const directCore = T => !!T?.groups?.core?.first;
+export function groupSets(items, direct = false) {
   const g = {};
-  for (const it of items) for (const [x, k] of Object.entries(groupCredit(it.ex, it.focus))) g[x] = (g[x] || 0) + it.sets * k;
+  for (const it of items) for (const [x, k] of Object.entries(groupCredit(it.ex, it.focus, direct))) g[x] = (g[x] || 0) + it.sets * k * (it.ch ? CH_SET : 1);
   return g;
 }
 export const cardioMinutes = items => items.filter(cardioOf).reduce((s, it) => s + (Number(String(it.reps).match(/\d+/)?.[0]) || 0) * Math.max(1, it.sets || 1), 0);
@@ -280,7 +292,7 @@ export function pushPull(it) {
 }
 
 export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today = '0000-00-00' }) {
-  const G = GOALS[T.goal];
+  const G = T.G, has = id => T.goals.includes(id);
   const editable = d => d.date >= today && !d.done;
   days = days.map(d => ({ ...d, items: d.items.filter(it => EX[it.ex]) }));
   const cardioMin = days.reduce((s, d) => s + cardioMinutes(d.items), 0);
@@ -303,7 +315,8 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   // free days from today on, on the user's training days first
   const openDays = days.filter(d => d.date >= today && !d.items.length && !d.act?.strong);
   const planAction = openDays.length ? { label: 'Plan the rest of the week', action: { type: 'plan' } } : null;
-  const intended = T.days.length;
+  const intended = T.days.length, only = Math.min(T.cardioN || 0, cardioMax(intended), days.filter(d => !d.lift.length && !d.act?.strong && cardioMinutes(d.items) + (d.act?.cardio || 0) >= 20).length);      // training days you keep for cardio only
+  const ofCardio = only ? ` and ${only} cardio day${only > 1 ? 's' : ''}` : '';
 
   if (!train.length) {
     const skipped = days.filter(d => d.missed);
@@ -313,7 +326,7 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   }
 
   const perDay = days.map(d => {
-    const g = groupSets(d.lift);
+    const g = groupSets(d.lift, directCore(T));
     for (const [k, v] of Object.entries(d.act?.sets || {})) g[k] = (g[k] || 0) + v;
     return { ...d, g };
   });
@@ -324,10 +337,10 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   // ---- how many days
   if (strong < G.minDays) {
     add('warn', `${strong || 'No'} strength day${strong === 1 ? '' : 's'} this week`,
-      `For "${G.label.toLowerCase()}" plan at least ${G.minDays} days of strength training${T.goal === 'lose' ? ', so the weight you lose comes from fat and not muscle' : ''}.`, planAction, T.goal === 'lose' ? 'aerobicfat' : 'who');
-  } else if (strong < intended) {
-    add('info', `${strong} of your ${intended} training days planned`, 'Your profile says how many days you want to train. Fill the free days with a plan built for your goal.', planAction);
-  } else good(strong === intended ? `${strong} strength day${strong === 1 ? '' : 's'}, matching your profile.` : `${strong} strength days, more than the ${intended} in your profile.`, T.goal === 'health' ? 'who' : 'acsm');
+      `For "${G.label.toLowerCase()}" plan at least ${G.minDays} days of strength training${has('lose') ? ', so the weight you lose comes from fat and not muscle' : ''}.`, planAction, has('lose') ? 'aerobicfat' : 'who');
+  } else if (strong + only < intended) {
+    add('info', `${strong + only} of your ${intended} training days planned`, 'Your profile says how many days you want to train. Fill the free days with a plan built for your goal.', planAction);
+  } else good(strong + only === intended ? `${strong} strength day${strong === 1 ? '' : 's'}${ofCardio}, matching your profile.` : `${strong} strength days${ofCardio}, more than the ${intended} in your profile.`, T.base.join() === 'health' ? 'who' : 'acsm');
   // cardio-only days count as active rest
   const maxDays = [4, 5, 6][T.level];
   if (strong === 7) add('warn', 'No rest day', 'Muscles adapt while they recover. Plan at least one or two days without strength training.', null, 'acsm');
@@ -356,11 +369,11 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   if (!flagged && lift.length > 1) good('Every muscle group gets about 48 hours to recover.', 'acsm');
 
   // ---- volume and frequency per main group, from the goal
-  const volSrc = T.goal === 'lose' || T.goal === 'health' ? 'maintain' : 'volume';
+  const volSrc = G.sets[0] < 8 ? 'maintain' : 'volume';
   const missing = [], low = [], once = [], tooMuch = [];
   const tg = g => T.groups?.[g] || { level: 'goal', lo: G.sets[0], hi: G.sets[1], freq: G.freq };
   // the main groups, plus the smaller areas the user wants to grow
-  const checked = [...MAIN, ...['thighs', 'calves', 'biceps', 'triceps', 'core'].filter(g => tg(g).level === 'grow')];
+  const checked = [...MAIN, ...['thighs', 'calves', 'biceps', 'triceps', 'core'].filter(g => tg(g).level === 'grow' || (g === 'core' && tg(g).lo > 0))];
   for (const g of checked) {
     const sets = week[g] || 0, freq = daysWith(g), t = tg(g);
     if (MAIN.includes(g) && sets < 2 && !freq) missing.push(g);
@@ -369,8 +382,8 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
     else if (sets > t.hi + 6) add('info', `Very high volume for ${GROUP_NAME[g].toLowerCase()}`, `About ${Math.round(sets)} sets this week. Past roughly ${t.hi} sets, extra sets add more fatigue than results.`, null, 'volume2');
     if (sets >= 2 && t.freq >= 2 && freq < t.freq && sets >= 6) once.push(g);
   }
-  if (tooMuch.length) add('info', `More than maintaining needs: ${tooMuch.map(([g, n]) => `${GROUP_NAME[g].toLowerCase()} ${Math.round(n)}`).join(', ')} sets`,
-    `You set ${tooMuch.map(([g]) => GROUP_NAME[g].toLowerCase()).join(' and ')} to maintain: ${tg(tooMuch[0][0]).lo}–${tg(tooMuch[0][0]).hi} hard sets a week keep ${tooMuch.length > 1 ? 'them' : 'it'}. Extra sets add fatigue and can make ${tooMuch.length > 1 ? 'them' : 'it'} grow. Swap one exercise for one that trains your other areas.`, null, 'maintain');
+  if (tooMuch.length) add('info', `More than you need to keep: ${tooMuch.map(([g, n]) => `${GROUP_NAME[g].toLowerCase()} ${Math.round(n)}`).join(', ')} sets`,
+    `You set ${tooMuch.map(([g]) => GROUP_NAME[g].toLowerCase()).join(' and ')} to Keep: ${tg(tooMuch[0][0]).lo}–${tg(tooMuch[0][0]).hi} hard sets a week keep ${tooMuch.length > 1 ? 'them' : 'it'}. Extra sets add fatigue and can make ${tooMuch.length > 1 ? 'them' : 'it'} grow. Swap one exercise for one that trains your other areas.`, null, 'maintain');
   function suggestAdd(g, prefer) {
     const lower = LOWER_G.has(g);
     // a training day from today on: same half of the body first, then the shortest session
@@ -388,16 +401,20 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   if (low.length) {
     const [g, sets, want] = low.sort((a, b) => a[1] / a[2] - b[1] / b[2])[0];
     const names = low.map(([x, s]) => `${GROUP_NAME[x].toLowerCase()} ${Math.round(s)}`).join(', ');
-    const why = low.map(([x, , w]) => `${GROUP_NAME[x].toLowerCase()} ${w}+${tg(x).level === 'grow' ? ' (to grow)' : tg(x).level === 'keep' ? ' (to maintain)' : ''}`).join(', ');
+    const why = low.map(([x, , w]) => `${GROUP_NAME[x].toLowerCase()} ${w}+${tg(x).level === 'grow' ? ' (to grow)' : tg(x).level === 'keep' ? ' (to keep)' : ''}`).join(', ');
     const growLow = low.some(([x]) => tg(x).level === 'grow');
     add((low.length >= 3 && sets < want / 2) || (growLow && sets < want * 0.6) ? 'warn' : 'info', `Below your goal's volume: ${names} sets`,
       `For "${G.label.toLowerCase()}" and your area goals, aim for ${why} hard sets a week. Add an exercise or a set to the exercises you have.`,
-      suggestAdd(g), growLow ? 'volume2' : volSrc);
+      suggestAdd(g, g === 'core' && has('waist') ? WAIST_BEST : undefined), growLow ? 'volume2' : volSrc);
   } else if (!missing.length) good(`Every muscle group reaches its weekly sets${T.grow?.length ? ', including the areas you want to grow' : ''}.`, T.grow?.length ? 'volume2' : volSrc);
   if (once.length) add('info', `Only once a week: ${once.map(g => GROUP_NAME[g].toLowerCase()).join(', ')}`,
     'Splitting the same sets over two days makes it easier to do them all well and usually gives better results.', null, 'freq');
   if ((week.core || 0) < 2 && lift.length >= 2) {
     add('info', 'No core work this week', 'A few sets of planks, crunches or leg raises once or twice a week round out the plan.', suggestAdd('core', ['plank', 'dead-bug', 'crunch']), 'who');
+  }
+  const sides = has('waist') ? lift.flatMap(d => d.items.filter(it => coreFit(T.goals, it.ex) < -1).map(it => [d, it])) : [];
+  if (sides.length) {
+    add('info', `${name(sides[0][1])} doesn't fit a waist goal well`, 'Heavy side bends can make the side muscles bigger, and that can\'t make the waist narrower. Choose an exercise that keeps the trunk steady, or use a light weight and 15–20 reps.', null, 'balance');
   }
 
   // ---- cardio
@@ -406,12 +423,12 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   const other = parts.length > 1 || actCardio || T.otherCardio ? ` (${parts.map(([n, t]) => `${n} ${t}`).join(' + ')})` : '';
   const cardioDay = lift.filter(editable).sort((a, b) => cardioMinutes(a.items) - cardioMinutes(b.items))[0] || null;
   const cardioAction = minutes => cardioDay && (c => c && { label: `Add ${minutes} min of ${EX[c.ex].name.toLowerCase()} to ${dayLabel(cardioDay.date)}`, action: { type: 'add', date: cardioDay.date, ex: c.ex, focus: '', sets: 1, reps: `${minutes} min` } })(cardioItem(minutes, null, cardioDay.date.length + Number(cardioDay.date.slice(-2))));
-  const cSrc = T.goal === 'lose' ? 'weightloss' : 'who';
+  const cSrc = has('lose') ? 'weightloss' : 'who';
   if (G.cardioMust) {
     if (totalCardio < G.cardio[0]) {
       const need = Math.min(40, Math.max(15, Math.ceil((G.cardio[0] - totalCardio) / Math.max(1, lift.filter(editable).length || 1) / 5) * 5));
       add(totalCardio < G.cardio[0] / 2 ? 'warn' : 'info', `${totalCardio} min of cardio this week${other}`,
-        T.goal === 'lose' ? `For weight loss aim for at least ${G.cardio[0]} min a week, ideally more than ${G.cardio[1]}. Cardio burns more fat than lifting alone; diet still matters most.`
+        has('lose') ? `For weight loss aim for at least ${G.cardio[0]} min a week, ideally more than ${G.cardio[1]}. Cardio burns more fat than lifting alone; diet still matters most.`
           : `Aim for at least ${G.cardio[0]} min a week of moderate cardio (brisk walking counts). You can add it after your strength work.`, cardioAction(need), cSrc);
     } else if (totalCardio < G.cardio[1]) add('good', `${totalCardio} min of cardio${other}: enough. ${G.cardio[1]}+ min gives more.`, '', null, cSrc);
     else good(`${totalCardio} min of cardio${other}.`, cSrc);
@@ -424,11 +441,31 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   const acts = days.filter(d => d.act?.any);
   if (acts.length) good(`Also counted: ${acts.map(d => `${d.act.names.join(', ')} (${dayLabel(d.date)})`).join(', ')}.`);
 
+  // ---- flexibility and positions
+  if (has('flex')) {
+    const M = { legs: 0, hips: 0, spine: 0, shoulders: 0 };
+    for (const d of days) {
+      for (const [a, v] of Object.entries(d.act?.stretch || {})) if (a in M) M[a] += v;
+      if (d.lift.length && d.date >= today && !d.done && !d.act?.after) for (const [a, v] of Object.entries(flowStretch({ moves: routine(d.items, 'stretch').map(m => m.id) }))) if (a in M) M[a] += v;
+    }
+    const low = Object.entries(M).filter(([, v]) => v < 5), total = Object.values(M).reduce((a, b) => a + b, 0);
+    const list = Object.entries(M).map(([a, v]) => `${AREA_NAME[a].toLowerCase()} ${Math.round(v)} min`).join(', ');
+    if (total < 12) add('info', 'Little stretching for your flexibility goal', `This week: ${list}. The first minutes bring the most, and about 10 a week for an area is enough. Add a yoga session or the 10 minutes after your workouts.`, planAction, 'flex');
+    else if (low.length) tip(`Stretching: ${list}`, `About 10 minutes a week for an area is enough. If you want more for ${low.map(([a]) => AREA_NAME[a].toLowerCase()).join(' and ')}, add a short routine on any day.`, 'flex');
+    else good(`Stretching: ${list}.`, 'flex');
+  }
+  if (has('skill')) {
+    const n = days.filter(d => d.act?.poses?.length).length;
+    if (n >= 3) good(`You practise your positions on ${n} days.`, 'practise');
+    else add('info', n ? `Only ${n} day${n > 1 ? 's' : ''} of practice for your positions` : 'No practice for your positions', 'Short and often works best: 3 or more days a week, 10 minutes each. After a workout you are already warm.', planAction, 'practise');
+  }
+
   // ---- balance across the week
   const all = days.flatMap(d => d.lift);
   const S = setsPer(all);
   let push = 0, pull = 0;
-  for (const it of all) { const pp = pushPull(it); if (pp === 'push') push += it.sets; else if (pp === 'pull') pull += it.sets; }
+  for (const it of all) { const pp = pushPull(it), n = it.sets * (it.ch ? CH_SET : 1); if (pp === 'push') push += n; else if (pp === 'pull') pull += n; }
+  push = Math.round(push); pull = Math.round(pull);
   if (push >= 8 && pull < push * 0.6) {
     const day = lift.filter(editable).sort((a, b) => (groupSets(b.lift).chest || 0) - (groupSets(a.lift).chest || 0))[0];
     const pick = pickFor(['traps_mid', 'delt_rear', 'lats'], all, maxLevel, ['seated-cable-row', 'face-pull', 'lat-pulldown']);
@@ -445,8 +482,9 @@ export function evaluateWeek(days, { T, maxLevel = 2, dayLabel = d => d, today =
   }
 
   // ---- goal notes (they don't change the score)
-  if (T.goal === 'define') tip('Definition comes from losing fat', 'Training a muscle does not burn the fat on top of it, so more ab or arm work won\'t make them show sooner. Lose about 0.5–1% of your bodyweight a week with a small calorie deficit and plenty of protein, and keep lifting hard so you keep the muscle.', 'cut');
-  if (T.goal === 'lose') tip('Most of the weight loss comes from diet', 'Exercise helps and keeps the weight off, but a calorie deficit drives the loss. Keep the strength work so the weight you lose is fat.', 'weightloss');
+  if (has('define') && !has('waist')) tip('Definition comes from losing fat', 'Training a muscle does not burn the fat on top of it, so more ab or arm work won\'t make them show sooner. Lose about 0.5–1% of your bodyweight a week with a small calorie deficit and plenty of protein, and keep lifting hard so you keep the muscle.', 'cut');
+  if (has('waist')) tip(has('define') ? 'What makes a waist smaller and the rest more defined' : 'What makes a waist smaller', 'Core exercises make it firm, but they don\'t burn the fat on top. Cardio, a small calorie deficit and plenty of protein do that. Measure your waist at the navel every two weeks, after breathing out, at the same time of day: it shows more than the scale.' + (has('define') ? ' Lose about 0.5–1% of your bodyweight a week, not faster, and keep lifting hard so you keep the muscle.' : ''), 'waist');
+  if (has('lose')) tip('Most of the weight loss comes from diet', 'Exercise helps and keeps the weight off, but a calorie deficit drives the loss. Keep the strength work so the weight you lose is fat.', 'weightloss');
 
   const penalty = F.reduce((s, x) => s + (x.type === 'warn' ? 14 : x.type === 'info' ? 6 : 0), 0);
   const score = Math.max(0, Math.min(100, 100 - penalty));

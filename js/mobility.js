@@ -1,5 +1,7 @@
 // Warm-up drills and stretches, and the routine recommended for a workout's muscle groups.
 import { EX, MUSCLES, withFocus } from './data.js';
+import { FLEX_MOVES } from './flex.js';
+import { STUDIO_MOVES } from './pilates.js';
 
 const STAND = { P: [110, 80], t: -90, A1: [114, 158], A2: [110, 158], W1: ['S', 3, 53] };
 const SUPINE = { P: [118, 152], t: 181, h: 4, A1: [160, 158], A2: [156, 158] };
@@ -14,7 +16,7 @@ export const MOVES = [
     steps: ['Bike, rower, cross-trainer or brisk walk on the treadmill.', 'Easy pace: you should still be able to talk.', 'Aim to feel warm and slightly out of breath.'],
     fig: {
       s: { ...STAND, W1: ['S', 14, 48], W2: ['S', -10, 50] },
-      e: { A1: [126, 120], ft1: 30, W1: ['S', -10, 50], W2: ['S', 14, 48] },
+      e: { A1: [126, 120], ft1: 30, ft2: 0, W1: ['S', -10, 50], W2: ['S', 14, 48] },
     },
   },
   {
@@ -64,7 +66,7 @@ export const MOVES = [
     pri: ['hams_bf', 'hip_flexors', 'glute_max'], sec_m: ['quad_rf'],
     steps: ['Hold a wall or rack for balance.', 'Swing one leg forward and back like a pendulum, keeping your torso tall.', 'Gradually increase the range, then switch legs.'],
     fig: {
-      s: { P: [110, 80], t: -90, A1: [80, 146], A2: [110, 158], W1: [152, 62], ft1: 40 },
+      s: { P: [110, 80], t: -90, A1: [80, 146], A2: [110, 158], W1: [152, 62], ft1: 40, ft2: 0 },
       e: { A1: [168, 126], ft1: -50 },
       props: [{ k: 'rect', x: 158, y: 0, w: 10, h: 164, rx: 0, c: 'p2' }],
     },
@@ -84,8 +86,8 @@ export const MOVES = [
     pri: ['hams_st', 'abs_upper', 'delt_front'], sec_m: ['hams_bf', 'chest_mid'],
     steps: ['Stand tall, then fold forward and put your hands on the floor (bend the knees if needed).', 'Walk your hands out to a plank.', 'Walk the hands back toward your feet and stand up.'],
     fig: {
-      s: { P: [50, 82], t: 64, h: 14, A1: [60, 158], A2: [58, 158], W1: [84, 160] },
-      e: { P: [129.8, 123.9], t: -24, h: 0, W1: [176, 160], ft1: 30, ft2: 30 },
+      s: { P: [50, 82], t: 52, h: 14, A1: [60, 158], A2: [58, 158], W1: [84, 160] },
+      e: { P: [135.5, 122.5], t: -18, h: 0, W1: [179, 160], ft1: 30, ft2: 30 },
     },
   },
   {
@@ -108,8 +110,8 @@ export const MOVES = [
     pri: ['quad_rf', 'quad_vl'], sec_m: ['hip_flexors'],
     steps: ['Hold a wall for balance and grab one ankle behind you.', 'Pull your heel toward your glute, knees close together.', 'Tuck your pelvis slightly to feel it more in the front of the thigh.'],
     fig: {
-      s: { P: [110, 80], t: -90, A1: [98, 88], A2: [110, 158], ft1: -100, W1: [100, 94], W2: [150, 60] },
-      e: { A1: [96, 82], W1: [98, 88] },
+      s: { P: [110, 80], t: -90, A1: [98, 88], A2: [110, 158], ft1: -100, ft2: 0, W1: [100, 94], W2: [150, 60] },
+      e: { A1: [95, 86], W1: [97, 92] },
       props: [{ k: 'rect', x: 156, y: 0, w: 10, h: 164, rx: 0, c: 'p2' }],
     },
   },
@@ -128,8 +130,8 @@ export const MOVES = [
     pri: ['hams_st', 'hams_bf'], sec_m: ['lower_back', 'calves_gastroc'],
     steps: ['Stand with feet hip-width apart and knees soft.', 'Hinge forward from the hips and let your hands hang toward your shins or the floor.', 'Relax your neck and breathe out slowly to sink a little lower.'],
     fig: {
-      s: { P: [100, 80], t: 62, h: 14, A1: [112, 158], A2: [108, 158], W1: [128, 138] },
-      e: { P: [98, 81], t: 74, W1: [126, 152] },
+      s: { P: [100, 80], t: 50, h: 14, A1: [112, 158], A2: [108, 158], W1: [128, 138] },
+      e: { P: [98, 81], t: 60, W1: [130, 146] },
     },
   },
   {
@@ -168,8 +170,8 @@ export const MOVES = [
     pri: ['chest_mid', 'delt_front'], sec_m: ['biceps', 'chest_upper'],
     steps: ['Place your forearm or hand on a door frame or rack at shoulder height.', 'Step forward with the same-side foot and turn your chest away.', 'Keep your shoulder down, away from your ear.'],
     fig: {
-      s: { P: [108, 80], t: -90, A1: [124, 158], A2: [100, 158], W1: ['S', -50, -2], W2: ['S', 3, 53] },
-      e: { P: [112, 81], t: -84, W1: ['S', -50, 4] },
+      s: { P: [103, 80], t: -90, A1: [119, 158], A2: [95, 158], W1: ['S', -50, -2], W2: ['S', 3, 53] },
+      e: { P: [105, 81], t: -89, W1: ['S', -50, 4] },
       props: [{ k: 'rect', x: 50, y: 0, w: 10, h: 164, rx: 0, c: 'p2' }],
     },
   },
@@ -198,8 +200,8 @@ export const MOVES = [
     pri: ['lats', 'lower_back'], sec_m: ['glute_max', 'delt_rear'],
     steps: ['Kneel and sit your hips back toward your heels.', 'Walk your hands forward on the floor and let your chest sink.', 'Walk the hands to one side, then the other, to stretch each lat.'],
     fig: {
-      s: { P: [86, 140], t: 10, h: 6, A1: [60, 158], A2: [62, 158], ft1: 180, ft2: 180, W1: [196, 158] },
-      e: { P: [80, 142], t: 12 },
+      s: { P: [74, 141], t: -12, sp: 9, h: 14, A1: [60, 158], A2: [62, 158], ft1: 180, ft2: 180, W1: [160, 160] },
+      e: { P: [70, 143], t: -8, sp: 10 },
       props: [{ k: 'mat', x: 40, w: 180 }],
     },
   },
@@ -243,6 +245,19 @@ export const MOVES = [
       e: { h: 26, W1: ['S1', -8, 53] },
     },
   },
+  // ---------------- CORE (for the guided routines) ----------------
+  { id: 'co-vacuum', kind: 'core', use: 'stomach-vacuum', name: 'Stomach vacuum', dose: '3 × 20 s', sec: 90, steps: ['Stand tall and breathe out through your mouth until your lungs feel empty.', 'Pull your belly button in toward your spine and hold it for 20 seconds with small breaths.', 'Take two normal breaths and repeat.'] },
+  { id: 'co-dead-bug', kind: 'core', use: 'dead-bug', name: 'Dead bug', dose: '8 each side', sec: 60, steps: ['Lie on your back, arms up, hips and knees at 90°.', 'Lower the opposite arm and leg slowly while your lower back stays on the floor.', 'Return and change sides with every rep.'] },
+  { id: 'co-bird-dog', kind: 'core', use: 'bird-dog', name: 'Bird dog', dose: '8 each side', sec: 70, steps: ['On hands and knees, pull your belly in so your back is flat.', 'Stretch one arm forward and the opposite leg back, level with your body.', 'Hold for 2 seconds and change sides with every rep.'] },
+  { id: 'co-side-plank', kind: 'core', use: 'side-plank', name: 'Side plank', dose: '30 s each side', sec: 60, steps: ['Lie on your side, elbow under your shoulder.', 'Lift your hips until your body is one straight line.', 'Too hard? Keep the lower knee on the floor.'] },
+  { id: 'co-plank', kind: 'core', use: 'plank', name: 'Plank', dose: '40 s', sec: 40, steps: ['Elbows under your shoulders, body in one straight line.', 'Squeeze your glutes and belly and keep breathing.', 'Put your knees down when your lower back starts to sink.'] },
+  { id: 'co-hollow', kind: 'core', use: 'hollow-hold', name: 'Hollow hold', dose: '2 × 20 s', sec: 60, steps: ['Lie on your back and press your lower back into the floor.', 'Lift your head, shoulders and legs. Arms past your ears, or forward to make it easier.', 'Hold for 20 seconds, rest for 20 and repeat.'] },
+  { id: 'co-abduction', kind: 'core', use: 'side-lying-abduction', name: 'Side leg lifts', dose: '12 each side', sec: 80, steps: ['Lie on your side in a straight line, hips stacked.', 'Lift the top leg with the toes pointing forward or a little down.', 'Lower it slowly without dropping it. Do all reps, then change sides.'] },
+  { id: 'co-donkey', kind: 'core', use: 'donkey-kick', name: 'Donkey kicks', dose: '12 each leg', sec: 80, steps: ['On hands and knees, pull your belly in.', 'Push one bent leg up until the thigh is level with your back.', 'Lower it slowly. Your lower back doesn\'t move. Do all reps, then change sides.'] },
+  // ---------------- MOBILITY, FLEXIBILITY, POSITIONS ----------------
+  ...FLEX_MOVES,
+  // ---------------- PILATES AND YOGA ----------------
+  ...STUDIO_MOVES,
 ];
 
 // Fill in borrowed illustrations and the muscle fields the figure engine expects.

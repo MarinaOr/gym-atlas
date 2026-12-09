@@ -17,10 +17,10 @@ createServer(async (req, res) => {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     let file = normalize(join(root, path));
     if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
-    // tools/stills.html saves its pictures here (this computer and this page only)
+    // tools/stills.html and tools/choices.html save their pictures here (this computer and this page only)
     if (req.method === 'PUT') {
       const local = ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress) && req.headers.origin === `http://localhost:${port}`;
-      if (!local || !/^\/img\/ex\/[a-z0-9-]+\.webp$/.test(path)) { res.writeHead(403).end(); return; }
+      if (!local || !/^\/img\/(ex|pick)\/[a-z0-9_-]+\.webp$/.test(path)) { res.writeHead(403).end(); return; }
       const parts = [];
       for await (const c of req) parts.push(c);
       await writeFile(file, Buffer.concat(parts));

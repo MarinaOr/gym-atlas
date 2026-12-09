@@ -1,10 +1,36 @@
-// How long a workout takes: the work itself, 2–3 minutes of rest between sets, about a minute
+// How long a workout takes: the work itself, the rest each exercise needs between sets, about a minute
 // to get each exercise set up, plus the warm-up and stretching that the workout day adds.
 import { EX } from './data.js';
 import { parseReps, isTimed } from './store.js';
 import { routine, totalMin } from './mobility.js';
+import { kind } from './plancheck.js';
 
-export const REST = [2, 3];       // minutes between sets (low, high)
+// Rest between sets, in seconds: too short before the first number (red), fine for most sets from there (yellow),
+// recovered from the second (green), no need to wait longer than the third. Big lifts need more than small ones, and
+// few heavy reps more than many lighter ones (Grgic 2018: over 2 min for strength once trained, 1–2 min is enough for
+// beginners; Singer 2024: more than 60 s is slightly better for muscle, little difference above 90 s).
+export const REST_TYPES = {
+  heavy: { label: 'Big lifts with 6 reps or fewer', t: [90, 180, 240] },
+  big: { label: 'Big lifts: squats, presses, rows, hip thrusts', t: [60, 120, 180] },
+  small: { label: 'Smaller ones: curls, raises, leg curls, kickbacks', t: [45, 90, 120] },
+  core: { label: 'Abs and core, holds', t: [30, 60, 90] },
+};
+const restMem = new Map();
+export function restFor(it) {
+  const key = `${it.ex}|${it.focus || ''}|${it.reps || ''}`;
+  if (restMem.has(key)) return restMem.get(key);
+  const ex = EX[it.ex];
+  let r = null;
+  if (ex && !ex.rec.cardio) {
+    const k = kind(it), reps = String(it.reps || ex.reps), [lo, hi] = parseReps(reps);
+    r = k.core || (isTimed(reps) && !k.compound) ? 'core' : !k.compound || (ex.rec.bw && lo >= 12) ? 'small' : !isTimed(reps) && (lo + hi) / 2 <= 6 && !ex.rec.bw ? 'heavy' : 'big';
+  }
+  const out = r && { id: r, ...REST_TYPES[r] };
+  restMem.set(key, out);
+  return out;
+}
+const half = s => Math.round(s / 30) / 2;
+export const restText = r => { const a = half(r.t[1]), b = half(r.t[2]); return `${a}–${b} min`.replace(/\.5/g, '½').replace(/(^|–)0½/g, '$1½'); };
 export const SEC_PER_REP = 3.5;   // a controlled rep, up and down
 export const SETUP = [1, 1.5];    // minutes to load and adjust each exercise
 
@@ -20,8 +46,8 @@ export function exerciseTime(it) {
   const lo = a ?? 10, hi = b ?? lo;
   if (ex.rec.cardio) return [lo * Math.max(1, sets), hi * Math.max(1, sets)];
   const work = setWorkMin(ex, reps);
-  const rests = Math.max(0, sets - 1);
-  return [sets * work + rests * REST[0] + SETUP[0], sets * work + rests * REST[1] + SETUP[1]];
+  const rests = Math.max(0, sets - 1), r = restFor(it).t;
+  return [sets * work + rests * r[1] / 60 + SETUP[0], sets * work + rests * r[2] / 60 + SETUP[1]];
 }
 
 // Minutes of actual work in one set: the reps (logged, or the middle of the target range) at a controlled
@@ -36,11 +62,12 @@ export function setWorkMin(ex, reps, logged) {
 }
 
 // Whole workout: { lo, hi } in minutes, with the parts that make it up
-export function workoutTime(items, withRoutine = true) {
+// after: minutes of the routine that takes the place of the stretching (yoga, a position, long stretches)
+export function workoutTime(items, withRoutine = true, after = 0) {
   let lo = 0, hi = 0;
   for (const it of items) { const [a, b] = exerciseTime(it); lo += a; hi += b; }
   const warm = withRoutine && items.length ? totalMin(routine(items, 'warmup')) : 0;
-  const stretch = withRoutine && items.length ? totalMin(routine(items, 'stretch')) : 0;
+  const stretch = after ? after : withRoutine && items.length ? totalMin(routine(items, 'stretch')) : 0;
   const r = Math.round;
   return { lo: r(lo + warm + stretch), hi: r(hi + warm + stretch), exercises: [r(lo), r(hi)], warm, stretch };
 }
