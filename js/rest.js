@@ -1,6 +1,7 @@
 // The rest countdown between sets. It starts when a set is ticked off and shows in a bar above the menu on every
 // screen: red while it is too soon, yellow when a lighter set is fine, green when the muscles have recovered.
-// After the last set of an exercise the same countdown has another look: blue, "Change exercise", with a picture of the next one.
+// After the last set of an exercise the same countdown has another look: blue, "Change exercise", with a picture of the next one
+// and a Start exercise button. A hold (dead hang, plank) starts its own timer from here (hold.js).
 // The start time is stored, so it goes on after a reload or with the screen off.
 import { db, save, today } from './store.js';
 import { restFor, restText, REST_TYPES } from './timing.js';
@@ -87,8 +88,14 @@ function draw() {
     <div class="rb-line" aria-hidden="true"><i class="r" style="width:${pc(a)}"></i><i class="y" style="width:${pc(m - a)}"></i><i class="g" style="width:${pc(z - m)}"></i><em></em></div>
     <div class="rb-next">${n.change && n.pic ? `<span class="fig-box rb-pic">${n.pic}</span>` : ''}<a href="${n.href || `#/day/${R.date}`}"><small>Next</small><b>${n.label}</b><span>${n.sub}</span></a>
       ${n.swap ? `<button class="icon-btn" data-act="rest-swap" aria-label="Swap for a similar exercise" title="Swap">${H.icons.swap}</button>` : ''}
-      <button class="btn sm ${p === 'green' || p === 'over' ? 'go' : ''}" data-act="rest-set">${H.icons.check} Set done</button></div>`;
+      ${goBtn(n, p)}</div>`;
   paint();
+}
+// A new exercise or a hold starts with a button of its own; otherwise the button ticks off the set that was just done
+function goBtn(n, p) {
+  const cls = `btn sm ${p === 'green' || p === 'over' ? 'go' : ''}`;
+  if (n.change || (n.hold && !R.ch)) return `<button class="${cls}" data-act="rest-go">${H.icons.play} ${n.change ? 'Start exercise' : 'Start set'}</button>`;
+  return `<button class="${cls}" data-act="rest-set">${H.icons.check} Set done</button>`;
 }
 function paint() {
   const b = el();
