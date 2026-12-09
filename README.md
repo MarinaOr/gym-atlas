@@ -85,6 +85,7 @@ Exercise pages and the warm-up and stretching pages play the whole movement with
 
 - `js/data.js` / `js/mobility.js`: the start and end pose as a flat stick figure (`js/figure.js` fills in the moments between).
 - `js/detail3d.js`: what a flat pose can't say: grip width, hand position, elbow flare, stance, pedals, extra equipment.
+- Stretches and held positions (stretching, flexibility, poses, yoga) don't go up and down like a repetition: the figure eases into the position, stays there with a slow, barely visible breath for about 10 seconds, and eases out. Without WebGL the end picture stays up longer too.
 - `js/body3d.js`: turns both into a 3D pose for any moment. `js/viewer3d.js` draws it, with the skin, face and sports clothes; `js/hair3d.js` hangs the ponytail, and `js/muscles3d.js` says where each muscle lies.
 - The body is solid: hands, forearms and what they hold stay outside the body, feet and knees above the floor, and seats and pads are moved until they touch.
 - Feet and hands stay where they belong: both feet side by side, soles flat on the floor, box or plate, the top of the foot on the mat when kneeling. A planted foot never lifts or slides: the hips come lower instead. The options `rest`, `pin`, `way`, `plate`, `hop` and `climb` in `js/detail3d.js` say how a foot rests or moves.
