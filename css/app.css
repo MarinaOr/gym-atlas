@@ -433,6 +433,7 @@ h3.sub { font-size: 14px; margin: 4px 0 8px; }
 .up-sug b { color: var(--ok); }
 .use-sug { margin: 5px 0 0; display: flex; }
 .aim { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; margin-top: 6px; padding: 6px 9px; border-radius: 10px; background: var(--accent-soft); } .aim small { width: 100%; font-size: 11px; font-weight: 700; color: var(--muted); } .aim b { font-size: 15.5px; font-variant-numeric: tabular-nums; } .aim span { font-size: 12.5px; color: var(--muted); } .aim .btn { margin-left: auto; padding: 4px 9px; background: var(--card); }
+.aim .aim-rir, .aim .aim-why { width: 100%; order: 3; font-size: 12px; } .aim .aim-why { color: var(--text); }
 .goal-card { border: 1px solid var(--line); background: var(--card); border-radius: var(--r); padding: 10px 12px; margin-bottom: 12px; font-size: 13.5px; } .goal-card summary { display: flex; align-items: center; gap: 8px; cursor: pointer; } .goal-card summary svg { color: var(--accent); flex: none; } .goal-card p { margin: 8px 0 0; color: var(--muted); } .goal-card p b { color: var(--text); } .goal-card .back-btns { margin-top: 8px; }
 .setup-link { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; }
 .tag-btn { border: 0; cursor: pointer; }
