@@ -56,7 +56,7 @@ export function refreshLinks() {
       const c = CHALLENGE[id], st = db.challenges[id];
       if (!c || !st?.start) { unlink(date, id, false); continue; }                                        // the challenge was stopped: the exercises stay
       const mine = s.items.filter(it => it.ch === id);
-      if (mine.some(it => it.sets.some(x => x.done)) || Object.values(st.log).some(x => x.date === date)) continue;
+      if (mine.some(it => it.sets.some(x => x.done)) || Object.values(st.log).some(x => x.date === date && !x.skip) || Object.values(st.tries || {}).some(l => l.includes(date))) continue;
       const x = (ahead[id] ||= aheadOf(c, st, now, list.at(-1))).find(y => y.date === date);
       if (!x) { unlink(date, id, false); continue; }                                                         // it is over by then: ordinary exercises
       const P = planOf(c, st), want = P[x.i].k === 'do' ? P[x.i].tasks.filter(t => t.ex).map(t => taskItem(t, id)) : [];

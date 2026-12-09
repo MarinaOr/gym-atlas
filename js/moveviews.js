@@ -6,7 +6,7 @@ import { KINDS, AREA_NAME, POSE_LEVEL, areaOf, listOf, FLOWS, FLOW, flowMoves, f
 import { PARTS, partsOf, MAKE_KINDS, MAKE_MIN, compose, otherMove } from './sessions.js';
 import { studioOf } from './goals.js';
 import { refreshLinks, tickWorkout, challengesOn } from './agenda.js';
-import { CHALLENGES, CHALLENGE, taskText, unitText, statusOf, resultsOf } from './challenges.js';
+import { CHALLENGES, CHALLENGE, taskText, unitText, statusOf, resultsOf, daysLeft, jumpTargets } from './challenges.js';
 import { db, save, today, addDays, fmtDate, uid } from './store.js';
 import { startRest, stopRest, restNow, restFor, restText } from './rest.js';
 
@@ -193,12 +193,42 @@ export default function moveViews(H) {
   const rel = d => (d === today() ? 'today' : d === addDays(today(), 1) ? 'tomorrow' : `on ${fmtDate(d, { weekday: 'long' })}`);
   const pic = (c, cls = '') => `<div class="fig-box ${cls}">${thumb(EX[c.pic] || MOVE[c.pic])}</div>`;
   const open = (st, S) => S.i !== null && (S.isDue || st.early === S.i);
+  const leftText = (c, S) => { const n = daysLeft(S, today()); return `${n} day${n === 1 ? '' : 's'} left ${c.goal}`; };
+  // the training day finished today that hasn't been rated yet
+  const toRate = (st, S) => Object.keys(st.log).map(Number).filter(k => !st.log[k].skip && !st.log[k].feel && st.log[k].date === today() && S.P[k]?.k === 'do').pop();
+  // the progress bar with the days left, and what changed the length
+  function progressHTML(c, st, S) {
+    const n = daysLeft(S, today()), notes = [S.skipped ? `jumped over ${S.skipped} day${S.skipped === 1 ? '' : 's'}` : '', S.again ? `${S.again} day${S.again === 1 ? '' : 's'} done again` : ''].filter(Boolean);
+    return `<div class="ch-prog"><div class="ch-left"><b>${st.done ? 'Done' : n}</b><span>${st.done ? 'all days of the plan' : `day${n === 1 ? '' : 's'} left ${esc(c.goal)}`}</span></div>
+      <div class="progress lg"><span class="${st.done ? 'full' : ''}" style="width:${S.pct * 100}%"></span></div>
+      <p class="small muted">${st.done ? `${S.work} days` : `Day ${S.i + 1} of ${S.P.length} · about ${fmtDate(S.end, { day: 'numeric', month: 'short' })}`}${notes.length ? ` · ${notes.join(', ')}` : ''}</p></div>`;
+  }
+  const rateHTML = (st, S, k) => `<div class="ch-rate"><p class="small"><b>How was day ${k + 1}?</b> The plan follows you.</p><div class="ch-rate-b">
+      <button class="btn" data-act="ch-feel" data-v="easy" data-i="${k}">😎 Too easy</button><button class="btn" data-act="ch-feel" data-v="ok" data-i="${k}">👍 Right</button><button class="btn" data-act="ch-feel" data-v="hard" data-i="${k}">😮‍💨 Too hard</button></div></div>`;
+  // jump ahead from day S.i: the days between are counted, without training
+  function jumpSheet(id) {
+    const c = CHALLENGE[id], st = db.challenges[id], S = statusOf(c, st, today()), to = S.i === null ? [] : jumpTargets(S);
+    if (!to.length) return toast('Nothing to jump to before the next test');
+    const trained = S.doneToday;
+    sheet(`${sheetHead('Jump ahead')}<div class="sheet-body menu"><p class="small muted" style="margin:0 2px 4px">Pick the first day that looks hard enough for you. ${S.P[to[to.length - 1]].k === 'test' ? 'The test is as far as you can jump: it sets your next targets.' : ''}</p>
+      ${to.map(k => `<button class="opt" data-k="${k}"><span class="ic ch-jn">${k + 1}</span><div><b>Day ${k + 1}${S.P[k].k === 'test' ? ': test' : ''}</b><span>${esc(dayText(c, S.P[k]))}</span></div></button>`).join('')}</div>`, (el, close) => el.addEventListener('click', e => {
+      const b = e.target.closest('[data-k]');
+      if (!b) return;
+      close();
+      const k = Number(b.dataset.k);
+      for (let m = S.i; m < k; m++) if (S.P[m].k !== 'rest' && !st.log[m]) st.log[m] = { date: today(), skip: true };
+      if (st.part?.i < k) delete st.part;
+      if (trained) delete st.early; else st.early = k;
+      save(); refreshLinks(); redraw(id);
+      toast(`Jumped to day ${k + 1}. ${daysLeft(statusOf(c, st, today()), today())} days left now`);
+    }));
+  }
 
   function chCard(c) {
     const st = db.challenges[c.id], S = st?.start ? statusOf(c, st, today()) : null;
     const sub = !S ? `${c.days} days · about ${c.min} min · ${c.level}` : st.done ? `Done on ${fmtDate(st.done)}` : open(st, S) ? `Day ${S.i + 1}: ${dayText(c, S.P[S.i])}` : `${S.doneToday ? 'Done for today' : 'Rest day'}. Next ${rel(S.due)}`;
     return `<a class="ch-card ${S && !st.done ? 'on' : ''}" href="#/challenge/${c.id}">${pic(c)}<div class="t"><b>${c.emoji} ${esc(c.name)}</b><span>${esc(sub)}</span>
-      ${S ? `<div class="progress"><span class="${st.done ? 'full' : ''}" style="width:${S.pct * 100}%"></span></div>` : ''}</div>${st?.done ? '<span class="ch-emo">🏅</span>' : small(ICON.next, 18)}</a>`;
+      ${S ? `<div class="progress"><span class="${st.done ? 'full' : ''}" style="width:${S.pct * 100}%"></span></div>${st.done ? '' : `<span class="ch-left-s">${leftText(c, S)}</span>`}` : ''}</div>${st?.done ? '<span class="ch-emo">🏅</span>' : small(ICON.next, 18)}</a>`;
   }
   function challengesView() {
     setTop('Challenges', { back: true });
@@ -208,9 +238,9 @@ export default function moveViews(H) {
       ${['Strength', 'Flexibility', 'Balance', 'Body'].map(g => { const l = rest.filter(c => c.group === g); return l.length ? `<div class="group-title"><h2>${g}</h2></div>${l.map(chCard).join('')}` : ''; }).join('')}`;
   }
   const grid = (c, st, S) => `<div class="ch-grid" role="img" aria-label="${S.done} of ${S.work} days done">${S.P.map((D, i) => {
-    const dn = st.log[i], cls = dn ? 'done' : i === S.i ? 'now' : D.k;
-    return `<span class="${cls} ${D.k === 'test' ? 'is-test' : ''}">${dn ? small(ICON.check, 13) : D.k === 'rest' ? '·' : D.k === 'test' ? '★' : i + 1}</span>`;
-  }).join('')}</div><p class="note ch-key"><span><i class="k done"></i> done</span><span><i class="k now"></i> next</span><span>· rest</span>${c.tests.length ? '<span>★ test</span>' : ''}</p>`;
+    const dn = st.log[i], cls = dn?.skip ? 'skip' : dn ? 'done' : i === S.i ? 'now' : D.k;
+    return `<span class="${cls} ${D.k === 'test' ? 'is-test' : ''}">${dn?.skip ? '»' : dn ? small(ICON.check, 13) : D.k === 'rest' ? '·' : D.k === 'test' ? '★' : i + 1}</span>`;
+  }).join('')}</div><p class="note ch-key"><span><i class="k done"></i> done</span><span><i class="k now"></i> next</span>${Object.values(st.log).some(x => x.skip) ? '<span>» jumped</span>' : ''}<span>· rest</span>${c.tests.length ? '<span>★ test</span>' : ''}</p>`;
   const result = (c, v) => `${v}${unitText(c.test.unit)}`;
   function resultsHTML(c, st) {
     const R = resultsOf(c, st);
@@ -262,18 +292,22 @@ export default function moveViews(H) {
     let main;
     if (st.done) main = `<section class="hero-card is-done"><span class="eyebrow">Challenge complete</span><h2>🏅 You did it!</h2><p class="muted small">${S.work} days done, finished on ${fmtDate(st.done)}.</p><button class="btn block" data-act="ch-again">Do it again</button></section>`;
     else if (!open(st, S)) {
+      const k = toRate(st, S), again = S.tries > 0;
       main = `<section class="hero-card empty-card"><span class="eyebrow">${S.doneToday ? 'Done for today' : 'Rest day'}</span><h2>${S.doneToday ? 'See you ' + rel(S.due) : 'Recover today'}</h2>
-        <p class="muted small">Next ${rel(S.due)}, day ${S.i + 1}: ${esc(dayText(c, S.P[S.i]))}. ${S.due > addDays(today(), 1) ? 'Rest days are part of the plan.' : ''}</p>${c.group === 'Strength' ? '' : '<button class="btn block" data-act="ch-early">Do it now anyway</button>'}</section>`;
+        <p class="muted small">${again ? `Day ${S.i + 1} again ${rel(S.due)}: ${esc(dayText(c, S.P[S.i]))}. The same targets once more, they will feel easier.` : `Next ${rel(S.due)}, day ${S.i + 1}: ${esc(dayText(c, S.P[S.i]))}.`} ${S.due > addDays(today(), 1) ? 'Rest days are part of the plan.' : ''}</p>
+        ${k !== undefined ? rateHTML(st, S, k) : ''}${c.group === 'Strength' || k !== undefined ? '' : '<button class="btn block" data-act="ch-early">Do it now anyway</button>'}</section>`;
     } else {
       const D = S.P[S.i], inside = challengesOn(today()).find(x => x.c === c)?.inside;
       main = `<section class="sec ch-today"><div class="sec-h"><h2>Day ${S.i + 1}${D.k === 'test' ? ': test' : ''}</h2><span class="small muted">${D.k === 'test' ? 'Warm up first' : `${S.work - S.done} to go`}</span></div>
         ${S.late ? `<div class="fit-note">${small(ICON.info, 18)}<span>Good to see you back. Do one set less today if it feels hard.</span></div>` : ''}
         ${inside ? `<div class="fit-note ok">${small(ICON.dumbbell, 18)}<span>This day is in your workout. Tick the sets <a class="in-link" href="#/day/${today()}">there</a> or here, they count in both.</span></div>` : ''}
-        ${D.k === 'test' ? `${testHTML(c)}<button class="btn primary block lg" data-act="ch-test">${small(ICON.check, 16)} Save the result</button>` : D.tasks.map((t, k) => taskHTML(c, st, S, t, k)).join('')}</section>`;
+        ${S.tries ? `<div class="fit-note ok">${small(ICON.info, 18)}<span>Day ${S.i + 1} once more${S.tries > 1 ? ` (time ${S.tries + 1})` : ''}. Same targets: it counts when you get through it.</span></div>` : ''}
+        ${D.k === 'test' ? `${testHTML(c)}<button class="btn primary block lg" data-act="ch-test">${small(ICON.check, 16)} Save the result</button>` : D.tasks.map((t, k) => taskHTML(c, st, S, t, k)).join('')}
+        ${D.k === 'do' && jumpTargets(S).length ? `<button class="link-btn ch-jump" data-act="ch-jump">${small(ICON.next, 15)} Too easy? Jump ahead</button>` : ''}</section>`;
     }
     view.innerHTML = `${head}${main}
       ${st.done ? '' : `<div class="btn-row two-btns" style="margin:10px 0"><a class="btn" href="#/week">${small(ICON.spark)} Fit it into my week</a><a class="btn" href="#/arrange">${small(ICON.cal)} Move its days</a></div>`}
-      <section class="sec"><div class="sec-h"><h2>Progress</h2><span class="small muted">${S.done} of ${S.work} days${st.done ? '' : ` · ready about ${fmtDate(S.end, { day: 'numeric', month: 'short' })}`}</span></div>${grid(c, st, S)}</section>
+      <section class="sec"><div class="sec-h"><h2>Progress</h2><span class="small muted">${S.done} of ${S.work} days</span></div>${progressHTML(c, st, S)}${grid(c, st, S)}</section>
       ${resultsHTML(c, st)}${about}${bar}`;
   }
   const redraw = id => { if (location.hash === `#/challenge/${id}`) keepScroll(() => challengeView(id)); };
@@ -402,6 +436,20 @@ export default function moveViews(H) {
       toast('Started. It can go into your workouts too', ['Plan my week', '#/week']);
     },
     'ch-again'() { const id = here(), st = db.challenges[id], R = resultsOf(CHALLENGE[id], st); db.challenges[id] = { past: [...(st.past || []), { start: st.start, done: st.done, res: R.map(x => x[1]) }] }; save(); challengeView(id); window.scrollTo(0, 0); },
+    'ch-jump'() { jumpSheet(here()); },
+    'ch-feel'(b) {
+      const id = here(), c = CHALLENGE[id], st = db.challenges[id], i = Number(b.dataset.i), v = b.dataset.v, L = st.log[i];
+      if (!L) return;
+      if (v === 'hard') {             // done again: the log becomes a try, and day i comes back after its rest
+        st.tries = { ...st.tries, [i]: [...(st.tries?.[i] || []), L.date] };
+        delete st.log[i]; delete st.done; delete st.early; delete st.part;
+        save(); refreshLinks(); redraw(id);
+        const S = statusOf(c, st, today());
+        return toast(`Day ${i + 1} comes again ${rel(S.due)}. ${daysLeft(S, today())} days left now`, ['Undo', () => { st.tries[i] = st.tries[i].filter(d => d !== L.date); if (!st.tries[i].length) delete st.tries[i]; st.log[i] = { ...L, feel: 'ok' }; save(); refreshLinks(); redraw(id); }]);
+      }
+      L.feel = v; save(); redraw(id);
+      if (v === 'easy') jumpSheet(id);
+    },
     'ch-early'() { const id = here(), st = db.challenges[id]; st.early = statusOf(CHALLENGE[id], st, today()).i; save(); redraw(id); },
     'ch-set'(b) { const id = here(), k = Number(b.dataset.k), j = Number(b.dataset.j), on = b.classList.contains('on'); setCount(id, k, on ? j : j + 1); },
     'ch-hold'(b) {
@@ -414,15 +462,19 @@ export default function moveViews(H) {
     'ch-test'() { const id = here(), c = CHALLENGE[id], v = value(c); if (v === null) return; stopWatch(); finishDay(id, statusOf(c, db.challenges[id], today()).i, v); },
     'ch-more'() {
       const id = here(), c = CHALLENGE[id], st = db.challenges[id], S = statusOf(c, st, today());
-      const last = Math.max(-1, ...Object.keys(st.log).map(Number));
+      const last = Math.max(-1, ...Object.keys(st.log).map(Number)), jump = st.log[last]?.skip;
       sheet(`${sheetHead(esc(c.name))}<div class="sheet-body menu">
-        ${last >= 0 ? `<button class="opt" data-m="undo"><span class="ic">${ICON.back}</span><div><b>Undo day ${last + 1}</b><span>When you ticked it by mistake</span></div></button>` : ''}
+        ${last >= 0 ? `<button class="opt" data-m="undo"><span class="ic">${ICON.back}</span><div><b>${jump ? `Undo the jump to day ${(S.i ?? last + 1) + 1}` : `Undo day ${last + 1}`}</b><span>${jump ? 'Go back to the days you jumped over' : 'When you ticked it by mistake'}</span></div></button>` : ''}
         ${open(st, S) && !st.done ? `<button class="opt" data-m="skip"><span class="ic">${ICON.next}</span><div><b>Count day ${S.i + 1} as done</b><span>When you did something similar${S.P[S.i].k === 'test' ? ', or skip the test' : ''}</span></div></button>` : ''}
         <button class="opt danger" data-m="stop"><span class="ic">${ICON.trash}</span><div><b>Stop the challenge</b><span>Deletes its progress</span></div></button></div>`, (el, close) => el.addEventListener('click', e => {
         const a = e.target.closest('[data-m]')?.dataset.m;
         if (!a) return;
         close();
-        if (a === 'undo') { delete st.log[last]; delete st.done; delete st.part; st.early = last; save(); refreshLinks(); redraw(id); }
+        if (a === 'undo') {
+          let to = last;
+          if (jump) for (const k of Object.keys(st.log).map(Number)) if (st.log[k].skip && st.log[k].date === st.log[last].date) { delete st.log[k]; to = Math.min(to, k); }
+          delete st.log[last]; delete st.done; delete st.part; st.early = to; save(); refreshLinks(); redraw(id);
+        }
         if (a === 'skip') finishDay(id, S.i);
         if (a === 'stop' && confirm(`Stop "${c.name}" and delete its progress?`)) { if (restNow()?.ch === id) stopRest(); if (st.past?.length) db.challenges[id] = { past: st.past }; else delete db.challenges[id]; save(); refreshLinks(); challengeView(id); window.scrollTo(0, 0); }
       }));
