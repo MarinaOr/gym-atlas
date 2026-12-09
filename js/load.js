@@ -7,7 +7,7 @@
 //  Break:    nothing is lost in about 3 weeks. After that the weight drops with the length of the break, unless
 //            other training kept the same muscles working. Coming back goes faster than the first time.
 import { EX, MUSCLES } from './data.js';
-import { db, today, parseISO, unit, disp, parseReps, isTimed, effectiveBW, roundTo, stepOf, levelBasis, myLevel, profileLevel, sessionDates, performed } from './store.js';
+import { db, today, parseISO, unit, disp, parseReps, isTimed, effectiveBW, roundTo, stepOf, levelBasis, myLevel, profileLevel, sessionDates, performed, latestBody } from './store.js';
 import { minOf } from './bars.js';
 import { activitiesOn, activityEffect } from './energy.js';
 
@@ -218,6 +218,7 @@ const pct = v => `${Math.round(v * 100)}%`;
 // The suggestion for one exercise: { kg, last, fill, up, down, back, why }
 //  kg: suggested weight. last: top weight last time (null without a log). fill: what to put in the boxes.
 export function suggest(ex, { before, focus, reps, level = myLevel(ex) } = {}) {
+  if (ex.rec?.assist) return assistSuggest(ex, { before, reps, level });
   const base = fromLog(ex, { before, focus, reps, level });
   // A changed level moves the weight once: only while the latest session is from before the change.
   if (base.last == null || !ex.rec.std) return base;
@@ -323,6 +324,73 @@ function comeback(S, ref) {
   return 0;
 }
 
+// ---------- assisted machines ----------
+// The weight on the stack is help: you lift your body weight minus the help, so less help is harder.
+// Start: your body weight minus what you can pull for the target reps, taken from the lat pulldown (your log, or its
+// starting estimate), with a 10% margin because hanging free is harder than sitting under a thigh pad (this app's
+// margin). Then one step less help at a time, after the top of the rep range on every set in two sessions in a row.
+export const isAssist = ex => !!ex?.rec?.assist;
+export const massKg = () => Number(latestBody()?.weight || db.profile.bw) || 70;
+const PULL_SHARE = 0.9;
+const helpRound = (ex, kg) => (kg < stepOf(ex, 0) / 2 ? 0 : Math.min(roundTo(ex, massKg() * 0.85), roundTo(ex, kg)));
+// What you can pull for these reps: { kg, log } (log: from your lat pulldowns, not only the estimate)
+function pullFor(ex, { before, reps, level }) {
+  const pd = EX['lat-pulldown'], r = reps && !isTimed(reps) ? reps : ex.reps;
+  const logged = sessionsOf(pd, before).some(x => x.top > 0);
+  const kg = logged ? suggest(pd, { before, reps: r }).kg : startWeight(pd, { before, reps: r, level })?.kg;
+  return { kg: (kg || 0) * PULL_SHARE, log: logged };
+}
+// The help used in a session: the least help among the sets done (the hardest sets), with their reps
+function helpSessions(ex, before) {
+  return sessionsOf(ex, before).map(x => {
+    const sets = x.sets.filter(q => Number(q.w) > 0);
+    if (!sets.length) return null;
+    const help = Math.min(...sets.map(q => Number(q.w))), r = sets.filter(q => Math.abs(q.w - help) < 0.01).map(q => q.r || 0);
+    return { ...x, help, r, avg: r.reduce((a, b) => a + b, 0) / r.length };
+  }).filter(Boolean);
+}
+function assistSuggest(ex, { before, reps, level }) {
+  const ref = refDay(before), bw = massKg(), S = helpSessions(ex, before), x = S[0];
+  const [lo, hi] = parseReps(reps || ex.reps);
+  if (!x) {
+    const pull = pullFor(ex, { before, reps, level }), kg = helpRound(ex, bw - pull.kg);
+    return { kg, last: null, fill: kg, ids: pull.log ? ['lat-pulldown'] : [], assist: true, bw, pull: pull.kg, why: 'starting estimate' };
+  }
+  const help = x.help, step = stepOf(ex, help), off = days(x.date, ref);
+  const res = o => ({ kg: help, last: help, fill: o.kg ?? help, date: x.date, up: false, down: false, assist: true, bw, ...o });
+  // after a break: more help, by what you would lose of the weight you pull
+  const loss = lossSince(ex, x.date, ref);
+  if (loss >= 0.03) {
+    const kg = Math.max(help, helpRound(ex, bw - (bw - help) * (1 - loss)));
+    return res({ kg, back: true, why: kg > help ? `last time was ${span(off)} ago (${kgText(help)} of help)` : `last time was ${span(off)} ago. Keep the help, but do fewer reps today` });
+  }
+  if (!lo) return res({ why: 'try to beat last time' });
+  const same = []; for (const s of S) { if (Math.abs(s.help - help) > 0.01) break; same.push(s); }
+  const bonus = s => (s.feel === 'easy' ? 2 : 0);
+  const hit = s => s.feel !== 'hard' && s.r.every(r => r + bonus(s) >= hi);
+  const missed = s => s.r.filter(r => r < lo).length > s.r.length / 2;
+  // too hard: more help
+  if (missed(x)) {
+    const badly = x.avg < lo * 0.6;
+    if (badly || (same[1] && missed(same[1]))) {
+      const kg = helpRound(ex, help + step * (badly ? 2 : 1));
+      return res({ kg, down: true, why: badly ? `you were far from ${lo} reps last time` : `you missed ${lo} reps twice in a row` });
+    }
+    return res({ why: `get ${lo} reps on every set. One weaker day is normal` });
+  }
+  const less = helpRound(ex, help - step);
+  const next = less > 0 ? kgText(less) : 'no help';
+  // much too easy in the first sessions: the start was only an estimate, so two steps
+  if (S.length <= 3 && x.feel !== 'hard' && Math.min(...x.r) >= hi + 3) {
+    const kg = helpRound(ex, help - 2 * step);
+    return res({ kg, up: true, free: true, fill: help, why: `you did ${Math.min(...x.r)} reps or more, so you need less help` });
+  }
+  const n = (() => { let c = 0; for (const s of same) { if (!hit(s)) break; c++; } return c; })();
+  if (n >= (x.feel === 'easy' ? 1 : 2)) return res({ kg: less, up: true, fill: help, why: less > 0 ? `you did ${hi} reps on every set${n > 1 ? `, ${n} sessions in a row` : ' and it felt easy'}` : `you did ${hi} reps on every set with very little help. Try a few pull-ups without help` });
+  if (n === 1) return res({ why: `${hi} reps on every set once more, then ${next}` });
+  return res({ why: `${hi} reps on every set, two sessions in a row, then ${next}` });
+}
+
 // Bodyweight and band exercises: reps first, then a harder version
 export function bodyweightTip(ex, { before, focus, reps } = {}) {
   const S = sessionsOf(ex, before, ex.focus ? focus : undefined), x = S[0], [lo, hi] = parseReps(reps || ex.reps);
@@ -330,6 +398,6 @@ export function bodyweightTip(ex, { before, focus, reps } = {}) {
   const ref = refDay(before), loss = lossSince(ex, x.date, ref), u = isTimed(reps || ex.reps) ? (/\bm\b/.test(reps || ex.reps) ? ' m' : ' s') : ' reps';
   if (loss >= 0.03) return { r: Math.max(1, Math.round(x.avg * (1 - 1.5 * loss))), back: true, text: `Last time was ${span(days(x.date, ref))} ago. Start with about ${Math.max(1, Math.round(x.avg * (1 - 1.5 * loss)))}${u} and stop before it gets very hard.` };
   const full = s => s.feel !== 'hard' && s.sets.every(q => (q.r || 0) + (s.feel === 'easy' ? 2 : 0) >= hi);
-  if (full(x) && S[1] && full(S[1])) return { up: true, text: ex.rec.band ? `You did ${hi}${u} on every set twice. Take the next stronger band.` : idOf(ex) === 'assisted-pull-up' ? `You did ${hi} reps on every set twice. Take one step less help.` : `You did ${hi}${u} on every set twice. Make it harder: ${ex.rec.note}` };
+  if (full(x) && S[1] && full(S[1])) return { up: true, text: ex.rec.band ? `You did ${hi}${u} on every set twice. Take the next stronger band.` : `You did ${hi}${u} on every set twice. Make it harder: ${ex.rec.note}` };
   return { text: `Goal: ${hi}${u} on every set, two sessions in a row. Then make it harder.` };
 }

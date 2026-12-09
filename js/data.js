@@ -1951,7 +1951,7 @@ export const EXERCISES = [
   {
     id: 'assisted-pull-up', name: 'Assisted Pull-Up Machine', eq: ['machine'], level: 'Beginner',
     pri: ['lats'], sec: ['biceps', 'traps_mid', 'delt_rear'], reps: '3 × 8–12',
-    rec: { bw: true, note: 'Choose enough assistance to do 8–12 clean reps. More weight on the stack = more help; lower it over time.' },
+    rec: { assist: true, per: 'stack', note: 'The weight on the stack is help: more weight makes it easier. Start with enough for 8–12 clean reps and lower it a step at a time.' },
     steps: [
       'Set the assistance weight, kneel on the pad and grab the handles slightly wider than your shoulders.',
       'Start from straight arms with your shoulders pulled down.',

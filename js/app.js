@@ -29,7 +29,7 @@ import { goalShape, targetsOn, otherReps, forGoal, aimFor, spare, repsText, effo
 import { focusOf, setFocus, weekSets, areaSets, suggestFocus } from './focus.js';
 import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, countedActs, activityKcal, activityEffect, dayEffect, flowKcal, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
-  db, save, replaceAll, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
+  db, save, replaceAll, stepOf, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, PER_LABEL,
   lastPerf, history, e1rm, fmtSet, getSession, ensureSession, newItem, applyTemplate,
   effectiveBW, latestBody, leanMass, addBody, roundTo, setLevel, LEVELS, profileLevel, myLevel, likeOf,
@@ -450,12 +450,21 @@ function barBox(ex, kg, cls = '') {
   const b = barFor(ex), p = b.fixed ? null : platesFor(kg, b.kg);
   return `<button class="bar-box ${cls}" data-act="bar-info" data-id="${ex.id}" data-kg="${kg}">${barPic(b.id, p?.list || [], !!p?.list.length)}<span><b>${fmtW(kg)}</b> = ${loadText(ex, kg, true)}</span><em>${small(ICON.edit, 13)} ${esc(b.name)}</em></button>`;
 }
+function assistRecHTML(ex, last) {
+  const sg = suggest(ex, { reps: last?.reps }), lastRow = last ? `<div class="rec-row small"><span class="muted">Last time · ${fmtDate(last.date)}</span><span>${last.sets.map(setFmt(ex)).join(', ')}</span></div>` : '';
+  const head = sg.last == null
+    ? `<div class="muted small">Starting help</div><div class="rec-big">${fmtW(sg.kg)} <small>on the stack</small></div><div class="small">Your ${fmtW(sg.bw)} minus the ≈ ${fmtW(Math.round(sg.pull))} you can pull for ${ex.reps.split('×').pop().trim()} reps${sg.ids?.length ? ', from your lat pulldowns' : ', estimated like the lat pulldown'}.</div>`
+    : `<div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(sg.kg)} <small>of help</small></div>${sg.why ? `<div class="small muted">${cap1(sg.why)}.</div>` : ''}`;
+  return `<div class="rec-row"><div>${head}</div></div>${lastRow}
+    <div class="pace"><b>Less help over time</b><p>More weight on the stack makes it easier. You lift about ${fmtW(Math.max(0, sg.bw - sg.kg))} of your body weight now. Once you reach the top of the range on every set in two sessions in a row, take one step less help (${fmtW(stepOf(ex, sg.kg))}). Missed reps twice, or a break, bring a step back.</p></div>`;
+}
 function recHTML(ex, last, fid = '') {
   const r = ex.rec;
   const target = ex.reps.split('×').pop().trim();
   const lastRow = last ? `<div class="rec-row small"><span class="muted">Last time · ${fmtDate(last.date)}</span><span>${last.sets.map(setFmt(ex)).join(', ')}</span></div>` : '';
   if (r.cardio) return `<div class="rec-big">${target}</div><p class="muted small">${r.note}</p>${lastRow}`;
   const tip = bodyweightTip(ex, { focus: fid, reps: last?.reps }), tipRow = tip ? `<p class="small ${tip.up ? 'up-sug' : ''}">${tip.text}</p>` : '';
+  if (r.assist) return assistRecHTML(ex, last);
   if (r.bw) return `<div class="rec-big">Bodyweight</div><p class="muted small">Target: ${ex.reps}. ${r.note}</p>${tipRow}${lastRow}`;
   if (r.band) return `<div class="rec-big">${bandRec(ex)}</div><p class="muted small">Target: ${ex.reps}. Pick a band that makes the last 3–4 reps hard.</p>${tipRow}${lastRow}`;
   const T = targetsOn(today()), it = { ex: ex.id, focus: fid, reps: last?.reps || goalShape(ex.id, fid, today()).reps, sets: last?.sets || [{}, {}, {}] };
@@ -723,13 +732,22 @@ function itemDefaults(date, it) {
   return { ex, last, sg, bw, w, tip, r: tip?.back ? tip.r : sg.back || sg.moved ? lo : last?.sets[0]?.r ?? lo ?? null };
 }
 const same = arr => arr.every(v => v === arr[0]);
+// Assisted machines: the weight is help, so less is harder
+function assistLine(sg) {
+  const use = `<button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`;
+  if (sg.last == null) return `Starting help: <b>${fmtW(sg.kg)}</b> on the stack. That is your ${fmtW(sg.bw)} minus the ≈ ${fmtW(Math.round(sg.pull))} you can pull${sg.ids?.length ? `, from your ${orList(sg.ids)}` : ''}. Too easy? Take less help; too hard, more.`;
+  if (sg.back) return `<span class="back-sug">${sg.kg === sg.last ? 'Same help' : `More help today: <b>${fmtW(sg.kg)}</b>`}. ${cap1(sg.why)}.</span>`;
+  if (sg.up) return `<span class="up-sug">↓ Ready for less help: <b>${fmtW(sg.kg)}</b>: ${sg.why}</span>${use}`;
+  if (sg.down) return `<span class="down-sug">↑ Take more help: <b>${fmtW(sg.kg)}</b>: ${sg.why}</span>${use}`;
+  return `Same help as last time (<b>${fmtW(sg.last)}</b>). ${cap1(sg.why)}.`;
+}
 function itemHTML(date, it, idx) {
   if (!EX[it.ex]) return '';
   const { ex, last, sg, bw, w: defW, r: defR, cardio, tip } = itemDefaults(date, it);
   const d = withFocus(ex, it.focus);
   const timed = !cardio && (isTimed(it.reps) || isTimed(ex.reps));
   const fmtS = setFmt(ex);
-  const wLbl = cardio ? 'Distance' : 'Weight', rLbl = cardio ? 'Minutes' : timed ? 'Seconds' : 'Reps';
+  const wLbl = cardio ? 'Distance' : ex.rec.assist ? 'Help' : 'Weight', rLbl = cardio ? 'Minutes' : timed ? 'Seconds' : 'Reps';
   const curW = it.sets.map(s => s.w ?? defW), curR = it.sets.map(s => s.r ?? defR);
   // One row for all sets; the individual sets show only when expanded with +, or by themselves
   // when they no longer share the same values or only some of them are done.
@@ -751,6 +769,7 @@ function itemHTML(date, it, idx) {
   }).join('');
   const sugLine = n && nDone === n ? '' : it.ch ? `<span class="ch-badge">${CHALLENGE[it.ch]?.emoji || ''} ${esc(CHALLENGE[it.ch]?.name || 'Challenge')}</span> Tick it once, it counts in both.` : cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}. Go a little longer or a little further.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
     : bw ? (tip ? `<span class="${tip.up ? 'up-sug' : tip.back ? 'back-sug' : ''}">${tip.text}</span>` : ex.rec.band ? `Suggested: ${bandRec(ex)}` : 'Bodyweight. Log any added weight.')
+    : sg.assist ? assistLine(sg)
     : sg.back || sg.moved ? `<span class="back-sug">${sg.kg === sg.last ? 'Same weight' : sg.kg < sg.last ? `Lighter today: <b>${fmtW(sg.kg)}</b>` : `Heavier today: <b>${fmtW(sg.kg)}</b>`}. ${cap1(sg.why)}.</span>`
     : sg.up ? `<span class="up-sug">↑ Ready to increase to <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
     : sg.down ? `<span class="down-sug">↓ Try <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
@@ -769,7 +788,7 @@ function itemHTML(date, it, idx) {
         <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Your level: ${myLevel(ex)}, change">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button>`}
         ${MS.link(ex, it.focus, !!mySet)}${it.ch || nDone === n || getSession(date)?.done ? '' : `<button class="setup-link" data-act="day-swap" aria-label="Swap ${ex.name} for a similar exercise">${small(ICON.swap, 13)} Swap</button>`}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div></div>
     ${mySet}${barBox(ex, curW[Math.max(0, at)], 'sm')}
-    <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
+    <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : ex.rec.assist ? `Help ${unit()}` : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     ${!cardio && n && nDone === n ? `<div class="feel"><span>How many more ${timed ? 'could you do' : 'reps could you do'}?</span><div class="seg">${[['hard', timed ? 'None' : '0–1'], ['ok', timed ? 'A little' : '2–3'], ['easy', timed ? 'A lot' : '4 or more']].map(([v, l]) => `<button data-act="feel" data-v="${v}" class="${it.feel === v ? 'on' : ''}" aria-pressed="${it.feel === v}">${l}</button>`).join('')}</div></div>` : ''}
     ${at >= 0 && !cardio && date === today() ? `<button class="btn block next-set" data-act="next-set">${small(ICON.check, 15)} Set ${at + 1} of ${n} done${rest && at + 1 < n && db.profile.rest !== false ? ', start the rest' : ''}</button>` : ''}
     <div class="item-foot">
@@ -1102,7 +1121,7 @@ function rampUp(date, s) {
     if (out.length >= 2) break;
     if (!EX[it.ex]) continue;
     const { ex, w } = itemDefaults(date, it);
-    if (!w || ex.rec.bw || ex.rec.band || !['bar', 'stack', 'each', 'one'].includes(ex.rec.per)) continue;
+    if (!w || ex.rec.bw || ex.rec.band || ex.rec.assist || !['bar', 'stack', 'each', 'one'].includes(ex.rec.per)) continue;
     const sets = [];
     for (const [f, reps] of [[0.5, 10], [0.75, 5]]) {
       const kg = Math.max(minOf(ex), roundTo(ex, w * f));
@@ -1965,11 +1984,11 @@ function statsView() {
       ${notTrained.length ? `<p class="note">Not trained in this period: ${notTrained.join(', ')}.</p>` : ''}</section>` : ''}
     <section class="sec"><h2>Progression</h2>
       ${S.progress.length ? S.progress.slice(0, 8).map(p => `<a class="prog" href="#/ex/${p.id}">
-          <div class="prog-t"><b>${EX[p.id].name}</b><span>${fmtW(p.first)} → ${fmtW(p.last)} · best estimated 1-rep max ${fmtW(p.best)}</span></div>
+          <div class="prog-t"><b>${EX[p.id].name}</b><span>${EX[p.id].rec.assist ? `help ${fmtW(p.first)} → ${fmtW(p.last)}` : `${fmtW(p.first)} → ${fmtW(p.last)} · best estimated 1-rep max ${fmtW(p.best)}`}</span></div>
           <div class="prog-spark">${chartSVG(p.points.map(x => ({ y: x.top })), () => '')}</div>
           <span class="prog-ch ${p.change > 0 ? 'up' : p.change < 0 ? 'down' : ''}">${p.change > 0 ? '+' : ''}${Math.round(p.change * 100)}%</span></a>`).join('')
         : `<p class="small muted" style="margin:0">Log the same exercise on two or more days${period === 'week' ? ' (or pick a longer period)' : ''} to see your progress.</p>`}</section>
-    ${S.prs.length ? `<section class="sec"><h2>Personal records 🏆</h2>${S.prs.slice(0, 6).map(r => `<div class="hist-item"><span><b>${EX[r.id].name}</b><br><span class="muted small">${fmtDate(r.date)}</span></span><span>${fmtW(r.kg)} <span class="muted small">(was ${fmtW(r.prev)})</span></span></div>`).join('')}</section>` : ''}
+    ${S.prs.length ? `<section class="sec"><h2>Personal records 🏆</h2>${S.prs.slice(0, 6).map(r => `<div class="hist-item"><span><b>${EX[r.id].name}</b><br><span class="muted small">${fmtDate(r.date)}</span></span><span>${EX[r.id].rec.assist ? 'help ' : ''}${fmtW(r.kg)} <span class="muted small">(was ${fmtW(r.prev)})</span></span></div>`).join('')}</section>` : ''}
     ${S.exercises.length ? `<section class="sec"><h2>Most-used exercises</h2>
       ${bars(S.exercises.slice(0, 8).map(x => ({ label: EX[x.id].name, v: x.sets, text: `${x.sessions}× · ${x.sets} sets` })), Math.max(1, ...S.exercises.map(x => x.sets)), 'wide')}</section>` : ''}`;
   }
