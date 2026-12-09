@@ -23,6 +23,7 @@ import './form.js';
 import { stats, PERIODS } from './stats.js';
 import { workoutTime, fmtRange } from './timing.js';
 import { initRest, startRest, stopRest, restAdd, restSync, restNow, restInfo, restFor, restText } from './rest.js';
+import { initHold, startHold, stopHold, holdDone, isHold } from './hold.js';
 import { BARS, barsFor, usesBar, barFor, barKg, minOf, platesFor, loadText, barPic } from './bars.js';
 import { GOALS, GOAL_IDS, goalsOf, mixText, coreFit, coreFitText, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, cardioMax, MAX_FOCUS, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
 import { buildWeek, pickCardioDays, shapeFor, orderFor } from './weekplan.js';
@@ -791,7 +792,9 @@ function itemHTML(date, it, idx) {
     ${mySet}${barBox(ex, curW[Math.max(0, at)], 'sm')}
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : ex.rec.assist ? `Help ${unit()}` : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     ${!cardio && n && nDone === n ? `<div class="feel"><span>How many more ${timed ? 'could you do' : 'reps could you do'}?</span><div class="seg">${[['hard', timed ? 'None' : '0–1'], ['ok', timed ? 'A little' : '2–3'], ['easy', timed ? 'A lot' : '4 or more']].map(([v, l]) => `<button data-act="feel" data-v="${v}" class="${it.feel === v ? 'on' : ''}" aria-pressed="${it.feel === v}">${l}</button>`).join('')}</div></div>` : ''}
-    ${at >= 0 && !cardio && date === today() ? `<button class="btn block next-set" data-act="next-set">${small(ICON.check, 15)} Set ${at + 1} of ${n} done${rest && at + 1 < n && db.profile.rest !== false ? ', start the rest' : ''}</button>` : ''}
+    ${at >= 0 && !cardio && date === today() ? (isHold(it.reps || ex.reps)
+      ? `<button class="btn block next-set hold-go" data-act="hold-set">${small(ICON.play, 15)} Start set ${at + 1} of ${n} · ${curR[at] ?? parseReps(it.reps)[0]} s${/each|per side/i.test(it.reps || ex.reps) ? ' each side' : ''}</button>`
+      : `<button class="btn block next-set" data-act="next-set">${small(ICON.check, 15)} Set ${at + 1} of ${n} done${rest && at + 1 < n && db.profile.rest !== false ? ', start the rest' : ''}</button>`) : ''}
     <div class="item-foot">
       <button class="btn sm" data-act="add-set">${small(ICON.plus, 15)} Set</button>
       <button class="btn sm" data-act="rm-set">${small(ICON.minus, 15)} Set</button>
@@ -1041,11 +1044,39 @@ function nextSet(R) {
     const i = (from + k) % s.items.length, it = s.items[i], j = it.sets.findIndex(x => !x.done);
     if (j < 0 || !EX[it.ex]) continue;
     const d = itemDefaults(R.date, it), set = { w: it.sets[j].w ?? d.w, r: it.sets[j].r ?? d.r };
-    return { i, j, change: i !== from, swap: i !== from && !it.ch, pic: thumb(withFocus(EX[it.ex], it.focus)), label: EX[it.ex].name, sub: `Set ${j + 1} of ${it.sets.length}${set.r != null ? ' · ' + setFmt(EX[it.ex])(set) : ''}` };
+    return { i, j, change: i !== from, hold: isHold(it.reps || EX[it.ex].reps), swap: i !== from && !it.ch, pic: thumb(withFocus(EX[it.ex], it.focus)), label: EX[it.ex].name, sub: `Set ${j + 1} of ${it.sets.length}${set.r == null ? '' : isHold(it.reps || EX[it.ex].reps) ? ` · ${set.r} s${Number(set.w) > 0 ? ` +${fmtW(set.w)}` : ''}` : ' · ' + setFmt(EX[it.ex])(set)}` };
   }
   return null;
 }
 // Tick one set, with the numbers on screen or, on another screen, the suggested ones; then rest
+// A hold (dead hang, plank…): the timer counts the seconds of the set, then ticks it off with the time held
+function holdSet(date, i) {
+  const s = getSession(date), it = s?.items[i], ex = it && EX[it.ex];
+  if (!ex) return;
+  const j = it.sets.findIndex(x => !x.done);
+  if (j < 0) return;
+  const d = itemDefaults(date, it), reps = it.reps || ex.reps;
+  const sec = Number(it.sets[j].r ?? d.r) || parseReps(reps)[0] || 30;
+  startHold({ label: esc(ex.name), sub: `Set ${j + 1} of ${it.sets.length}`, sec, each: /each|per side/i.test(reps), onDone: held => {
+    const k = it.sets[j].done ? it.sets.findIndex(x => !x.done) : j;      // ticked by hand meanwhile: the next one
+    if (k < 0) return;
+    it.sets[k].r = held; it.sets[k].w ??= d.w;
+    tickSet(date, i, k);
+    toast(`${ex.name}: ${held} s`);
+  } });
+}
+// From the rest countdown: the next exercise starts. A hold starts its timer; otherwise the countdown closes and the
+// exercise comes into view, ready to be done.
+function restGo() {
+  const R = restNow(), n = R && nextSet(R);
+  if (!n) return;
+  if (R.ch) { stopRest(); if (n.href) location.hash = n.href; return; }
+  if (n.hold) { holdSet(R.date, n.i); return; }
+  stopRest();
+  const show = () => view.querySelector(`.item[data-idx="${n.i}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  if (location.hash === `#/day/${R.date}` || (curDate === R.date && location.hash.startsWith('#/day/'))) show();
+  else { location.hash = `#/day/${R.date}`; setTimeout(show, 150); }
+}
 function tickSet(date, i, j) {
   const s = getSession(date), it = s.items[i], here = location.hash.startsWith('#/day/') && curDate === date, box = here && view.querySelector(`.item[data-idx="${i}"]`);
   const row = box && (box.querySelector(`.set-row[data-i="${j}"]`) || box.querySelector('.set-row.all'));
@@ -2420,6 +2451,10 @@ const ACT = {
   'next-set'(b) { const i = curItem(b), it = getSession(curDate).items[i]; tickSet(curDate, i, it.sets.findIndex(s => !s.done)); },
   'rest-set'() { const R = restNow(), n = R && nextSet(R); if (n) R.ch ? X.setCount(R.ch, n.i, n.j + 1) : tickSet(R.date, n.i, n.j); },
   'rest-add'(b) { restAdd(Number(b.dataset.v)); },
+  'rest-go'() { restGo(); },
+  'hold-set'(b) { holdSet(curDate, curItem(b)); },
+  'hold-done'() { holdDone(); },
+  'hold-cancel'() { stopHold(); },
   'rest-stop'() { stopRest(); },
   'rest-info'() { restInfo(sheet, sheetHead); },
   'bar-info'(b) { barSheet(EX[b.dataset.id], Number(b.dataset.kg)); },
@@ -3155,7 +3190,8 @@ const NAV = (() => {
 const navSave = () => { try { sessionStorage.setItem('gymatlas.nav', JSON.stringify({ stack: NAV.stack })); } catch { /* private mode */ } };
 window.history.replaceState({ d: NAV.depth }, '', NAV.stack[NAV.depth]);
 navSave();
-initRest({ next: nextSet, beep, icons: { x: ICON.x, swap: ICON.swap, check: small(ICON.check, 15) } });
+initRest({ next: nextSet, beep, icons: { x: ICON.x, swap: ICON.swap, check: small(ICON.check, 15), play: small(ICON.play, 15) } });
+initHold({ beep, icons: { check: small(ICON.check, 15) } });
 // Show another screen in place of this one, without adding a back step.
 function navReplace(hash) {
   NAV.stack[NAV.depth] = hash;

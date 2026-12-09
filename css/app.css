@@ -534,6 +534,13 @@ body.following { padding-bottom: 150px; }
 .fb-btns { display: flex; gap: 8px; margin-top: 10px; }
 .fb-btns .btn { flex: 1; padding: 9px 6px; }
 .fb-btns .btn svg { width: 14px; height: 14px; }
+/* hold timer in a workout (hold.js): the same look, on every screen */
+.hold-bar { z-index: 41; }
+.hold-bar .fb-btns em { font-style: normal; }
+.hold-bar .fb-clock.go { background: conic-gradient(var(--ok) calc(var(--p) * 360deg), var(--bg) 0); }
+body.holding main { padding-bottom: calc(var(--nav-h) + 160px + env(safe-area-inset-bottom)); }
+.holding .rest-bar, .holding .cta { display: none; }
+.next-set.hold-go { border-color: var(--ok-line); color: var(--ok); }
 .rt-card .rt-anim { max-height: 46vh; }
 @media (min-width: 640px) {
   .rt-card { display: grid; grid-template-columns: minmax(0, 44%) 1fr; align-items: start; }
