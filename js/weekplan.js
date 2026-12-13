@@ -37,6 +37,39 @@ const FOCUS_SPLITS = {
 };
 const FULL = new Set(['fullA', 'fullB', 'fullC', 'fullLower', 'fullUpper']);
 
+// What a workout is called: its day type, and what else takes a big part of it, e.g. the pull-up challenge on a
+// glutes & quads day: "Back + glutes & quads" when the back gets the most sets, "Glutes & quads + back" when less.
+// Challenge sets count in full here: they take as much of the workout as any other set.
+const LABEL = { back: 'back', chest: 'chest', shoulders: 'shoulders', biceps: 'arms', triceps: 'arms', glutes: 'glutes', quads: 'quads', hamstrings: 'hamstrings', calves: 'calves', thighs: 'inner & outer thigh' };
+const cap1 = t => t[0].toUpperCase() + t.slice(1);
+export function workoutName(type, items, suffix = '') {
+  const base = DAY_TYPES[type][0], LOW = ['glutes', 'quads', 'hamstrings', 'thighs', 'calves'], low = DAY_TYPES[type][1].filter(g => g !== 'core'), half = low.every(g => LOW.includes(g)) ? LOW : low.every(g => !LOW.includes(g)) ? Object.keys(LABEL).filter(g => !LOW.includes(g)) : [];
+  const mine = new Set([...DAY_TYPES[type][1], ...half]);      // a glutes & hamstrings day with a squat is still a legs day
+  const lifts = items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio).map(it => ({ ...it, ch: undefined, sets: Array.isArray(it.sets) ? it.sets.length : it.sets }));
+  const g = groupSets(lifts), other = {};
+  let inside = 0, out = 0;
+  for (const [k, v] of Object.entries(g)) {
+    if (mine.has(k) || FULL.has(type)) inside += v;
+    else if (LABEL[k]) { out += v; other[LABEL[k]] = (other[LABEL[k]] || 0) + v; }
+  }
+  if (out < Math.max(5, inside * 0.6)) return base + suffix;
+  const more = Object.entries(other).sort((a, b) => b[1] - a[1])[0][0];
+  return out > inside ? `${cap1(more)} + ${base.toLowerCase()}${suffix}` : `${base}${suffix} + ${more}`;
+}
+// A saved workout whose name the plan gave it: the name for what is in it now, or null (a name of your own stays)
+export function renameWorkout(s) {
+  const parts = String(s?.name || '').split(' + ');
+  if (!s?.items?.length || parts.length > 2) return null;
+  for (const p of parts) {
+    const suffix = (p.match(/ [ABC]$/) || [''])[0], bare = p.slice(0, p.length - suffix.length).toLowerCase();
+    const type = Object.keys(DAY_TYPES).find(t => DAY_TYPES[t][0].toLowerCase() === bare);
+    if (!type) continue;
+    const name = workoutName(type, s.items, suffix);
+    return name === s.name ? null : name;
+  }
+  return null;
+}
+
 // The smaller areas fit in wherever the rest of that half of the body is trained; without this, "grow calves" or
 // "grow arms" had no day to go to in a full-body week.
 const SMALL = { calves: ['lower', 'legs', 'gq', 'gh'], thighs: ['lower', 'legs', 'gq', 'gh'], biceps: ['upper', 'pull'], triceps: ['upper', 'push'], core: Object.keys(DAY_TYPES) };
@@ -389,10 +422,10 @@ export function buildWeek({ T, start, today, existing, equip = null, seed = 1, m
   const plan = weekdays.map((wd, i) => {
     const date = addDays(start, wd), type = split[i], base = DAY_TYPES[type][0];
     seen[base] = (seen[base] || 0) + 1;
-    const name = base + (count[base] > 1 ? ` ${'ABC'[seen[base] - 1]}` : '');
-    if (keep[i]) return { date, type, name, keep: true };
+    const suffix = count[base] > 1 ? ` ${'ABC'[seen[base] - 1]}` : '';
+    if (keep[i]) return { date, type, name: base + suffix, keep: true };
     const items = orderFor(lifts[wd].map(x => ({ ...x.o.shaped, sets: x.sets })), T), c = C.per ? cardioItem(C.per, equip, seed + i) : null;
-    return { date, type, name, items: c ? [...items, c] : items };
+    return { date, type, name: workoutName(type, items, suffix), items: c ? [...items, c] : items };
   });
   for (const wd of fitDays) if (!free.includes(addDays(start, wd))) plan.push({ date: addDays(start, wd), type: 'cardio', name: 'Cardio', keep: true });
   free.forEach((date, j) => {

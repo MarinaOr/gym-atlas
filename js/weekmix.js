@@ -63,7 +63,7 @@ export function mixWeek({ T, start, today, addDays, build, challenges = [], exis
         if (!d.lift && !d.cardio && !d.act && !mix[d.date].ch.length) { used++; cost += strong ? 2 : 0.8; }       // a day off
         if (strong) {
           const hit = mine.reduce((s, g) => s + (d.g[g] || 0), 0);
-          cost += d.fresh ? (core ? -2 : hit >= 3 ? -3.5 : 0.5) : d.lift ? 1 : 0;
+          cost += d.fresh ? (core ? -2 : hit >= 3 ? -3.5 : 1.5) : d.lift ? 1 : 0;       // next to a workout for other muscles: on its own, see apart
           // the same muscles hard the day before or after, in another workout
           if (!core) for (const x of D) if (x.lift && Math.abs(dates.indexOf(x.date) - dates.indexOf(d.date)) === 1 && mine.some(g => (x.g[g] || 0) >= 5)) cost += 2.5;
         } else if (d.lift) cost += part === 'any' || d.part === part || d.part === 'full' ? -2 : -0.5;
@@ -72,8 +72,10 @@ export function mixWeek({ T, start, today, addDays, build, challenges = [], exis
       if (cost < bc - 1e-9) { bc = cost; best = pick; }
     }
     on[c.id] = [...new Set([...(st.on || []).filter(d => d < first), ...before, ...best.map(d => d.date), ...(st.on || []).filter(d => d > end)])].sort();
+    // a workout that trains none of its muscles keeps its time for its own exercises (the goal), and the challenge is done on its own that day
+    const apart = d => strong && !core && d.fresh && !d.has.has(c.id) && mine.reduce((s, g) => s + (d.g[g] || 0), 0) < 3;        // a little from a deadlift doesn't count
     best.forEach((d, n) => {
-      const i = todo[n], day = P[i], ex = day.tasks.filter(t => t.ex), inside = (d.fresh || d.has.has(c.id)) && day.k === 'do' && ex.length > 0;
+      const i = todo[n], day = P[i], ex = day.tasks.filter(t => t.ex), inside = (d.fresh || d.has.has(c.id)) && day.k === 'do' && ex.length > 0 && !apart(d);
       mix[d.date].ch.push({ id: c.id, i, k: day.k, in: inside });
       if (inside && d.fresh) (fixed[d.date] ||= []).push(...ex.filter(t => !(fixed[d.date] || []).some(x => x.ex === t.ex)).map(t => taskItem(t, c.id)));
       addSets(sets[d.date] ||= {}, taskSets(day.tasks.filter(t => !inside || !t.ex)));

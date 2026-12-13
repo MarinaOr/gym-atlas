@@ -27,7 +27,7 @@ import { initRest, startRest, stopRest, restAdd, restSync, restNow, restInfo, re
 import { initHold, startHold, stopHold, holdDone, isHold } from './hold.js';
 import { BARS, barsFor, usesBar, barFor, barKg, minOf, platesFor, loadText, barPic } from './bars.js';
 import { GOALS, GOAL_IDS, goalsOf, mixText, coreFit, coreFitText, DAY_NAMES, SESSION_MINUTES, targetsFor, criteria, cardioMax, MAX_FOCUS, AREAS as BODY_AREAS, AREA_LEVELS, AREA_PRESETS, areasFor, areaSummary, areaTargetText } from './goals.js';
-import { buildWeek, pickCardioDays, shapeFor, orderFor } from './weekplan.js';
+import { buildWeek, pickCardioDays, shapeFor, orderFor, renameWorkout } from './weekplan.js';
 import { goalShape, targetsOn, otherReps, forGoal, aimFor, spare, spareText, repsText, effortText } from './aim.js';
 import { focusOf, setFocus, weekSets, areaSets, suggestFocus } from './focus.js';
 import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, countedActs, activityKcal, activityEffect, dayEffect, flowKcal, planKcal, doneKcal, exerciseKcal, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
@@ -35,7 +35,7 @@ import {
   db, save, replaceAll, stepOf, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, PER_LABEL,
   lastPerf, history, e1rm, fmtSet, getSession, ensureSession, newItem, applyTemplate,
-  effectiveBW, latestBody, leanMass, addBody, roundTo, LEVELS, profileLevel, likeOf,
+  effectiveBW, latestBody, leanMass, addBody, roundTo, LEVELS, profileLevel, likeOf, beforeSave,
 } from './store.js';
 import { suggest, startWeight, repsWith, bandRec, bodyweightTip, plan as loadPlan, layoff, kindOfLift, PACE, everyText, LOAD_SOURCES } from './load.js';
 
@@ -177,8 +177,17 @@ const small = (icon, s = 16) => icon.replace('<svg', `<svg width="${s}" height="
 
 let anim = null;
 let pendingInstall = null;
-const scrollMem = {};
+// Where each screen was left: { y, idx, off } (idx: the exercise at the top of a workout, off: how far down it was).
+// Kept in sessionStorage too, because a phone often closes the app in the background while you are away.
+const scrollMem = (() => { try { return JSON.parse(sessionStorage.getItem('gymatlas.scroll')) || {}; } catch { return {}; } })();
 let lastHash = location.hash;
+function rememberScroll(hash) {
+  const topH = $('#top')?.offsetHeight || 0, el = [...view.querySelectorAll('.item[data-idx]')].find(x => x.getBoundingClientRect().bottom > topH + 8);
+  scrollMem[hash] = { y: window.scrollY, ...(el ? { idx: el.dataset.idx, off: el.getBoundingClientRect().top } : {}) };
+  try { sessionStorage.setItem('gymatlas.scroll', JSON.stringify(scrollMem)); } catch { /* private mode */ }
+}
+addEventListener('pagehide', () => rememberScroll(location.hash));
+document.addEventListener('visibilitychange', () => { if (document.hidden) rememberScroll(location.hash); });
 
 // ---------- shell ----------
 // Main tabs show the profile button on the right; inner pages show a back button on the left.
@@ -221,7 +230,7 @@ const keepScroll = fn => { const y = window.scrollY; fn(); window.scrollTo(0, y)
 
 if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';   // route() sets the scroll, not the browser
 function route() {
-  scrollMem[lastHash] = window.scrollY;
+  rememberScroll(lastHash);
   lastHash = location.hash;
   anim?.stop(); anim = null;
   stopFollow(); X.stopWatch();
@@ -251,7 +260,27 @@ function route() {
   else if (r === 'ex') libraryView();
   else todayView();
   // an exercise always opens at the top, on the video; other screens go back to where they were left
-  window.scrollTo({ top: r === 'ex' && a ? 0 : scrollMem[location.hash] || 0, behavior: 'instant' });
+  restoreScroll(r === 'ex' && a ? null : scrollMem[location.hash]);
+}
+// Pictures that are still loading make a screen shorter at first, so the place you left can't be reached yet:
+// the screen goes there again while it grows, for up to 2.5 s, and stops as soon as you touch or scroll it yourself.
+// A workout goes back to the exercise that was at the top, even when the sets above it have changed in the meantime.
+let unhold = null;
+function restoreScroll(m) {
+  unhold?.();
+  const el = m?.idx != null ? view.querySelector(`.item[data-idx="${m.idx}"]`) : null;
+  const want = () => Math.max(0, Math.round(el?.isConnected ? el.getBoundingClientRect().top + window.scrollY - m.off : typeof m === 'number' ? m : m?.y || 0));
+  const to = y => window.scrollTo({ top: y, left: 0, behavior: 'instant' });
+  let y = want();
+  to(y);
+  if (!y) { requestAnimationFrame(() => { if (window.scrollY) to(0); }); return; }       // the top stays the top
+  const go = () => { y = want(); if (Math.abs(window.scrollY - y) >= 2) to(y); if (Math.abs(window.scrollY - y) < 2 && document.readyState === 'complete' && ![...view.querySelectorAll('img')].some(i => !i.complete)) stop(); };
+  const ro = new ResizeObserver(go), stop = () => { ro.disconnect(); clearTimeout(timer); for (const e of ['touchstart', 'wheel', 'keydown', 'pointerdown']) window.removeEventListener(e, stop); if (unhold === stop) unhold = null; };
+  const timer = setTimeout(stop, 2500);
+  ro.observe(document.body);
+  for (const e of ['touchstart', 'wheel', 'keydown', 'pointerdown']) window.addEventListener(e, stop, { passive: true });
+  view.querySelectorAll('img').forEach(i => { if (!i.complete) i.addEventListener('load', go, { once: true }); });
+  unhold = stop;
 }
 
 // ---------- today (home) ----------
@@ -736,6 +765,10 @@ const FEWER = {
   moved: () => 'Fewer reps because the rep target changed.',
   down: () => 'Lighter weight: build up from the bottom of the range.',
 };
+
+// A workout the plan named keeps a name that fits what is in it: the pull-up challenge on a legs day makes it
+// "Back + glutes & quads". Only today and later, and never a name you typed yourself.
+beforeSave.push(D => { const t = today(); for (const [d, s] of Object.entries(D.sessions || {})) if (d >= t && !s.done && !s.ownName) { const n = renameWorkout(s); if (n) s.name = n; } });
 
 // ---------- day ----------
 // Default values for every set of an item: the suggested weight (last time's, with progression,
@@ -3271,7 +3304,7 @@ view.addEventListener('change', e => {
 view.addEventListener('change', refreshKcal);
 view.addEventListener('input', e => {
   if (e.target.id === 'anim-pos') { anim?.seek(Number(e.target.value) / 1000); setPlayIcon(false); return; }
-  if (e.target.id === 'day-name') { getSession(curDate).name = e.target.value; save(); }
+  if (e.target.id === 'day-name') { const x = getSession(curDate); x.name = e.target.value; x.ownName = true; save(); }
   if (e.target.id === 'plan-name') { getTemplate(e.target.dataset.plan).name = e.target.value; save(); }
   if (e.target.id === 'gen-name') GEN.name = e.target.value;
 });
@@ -3312,6 +3345,7 @@ const NAV = (() => {
 const navSave = () => { try { sessionStorage.setItem('gymatlas.nav', JSON.stringify({ stack: NAV.stack })); } catch { /* private mode */ } };
 window.history.replaceState({ d: NAV.depth }, '', NAV.stack[NAV.depth]);
 navSave();
+save();                // names of planned workouts that no longer fit what is in them (see beforeSave)
 initRest({ next: nextSet, beep, icons: { x: ICON.x, swap: ICON.swap, check: small(ICON.check, 15), play: small(ICON.play, 15) } });
 initHold({ beep, icons: { check: small(ICON.check, 15) } });
 // Show another screen in place of this one, without adding a back step.
