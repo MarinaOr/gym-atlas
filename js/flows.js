@@ -35,7 +35,7 @@ export const FLOWS = [
   { id: 'full', kind: 'flex', name: 'Full-body stretch', sub: 'Legs, hips, back and shoulders', moves: ['fl-down-dog', 'fl-half-split', 'fl-pigeon', 'fl-seated-fold', 'fl-twist', 'fl-puppy', 'st-childs-pose'] },
   { id: 'relax', kind: 'flex', name: 'Relaxed back', sub: 'Slow and easy, for the evening', moves: ['wu-cat-cow', 'mo-thread-needle', 'fl-twist', 'st-figure-4', 'st-knees-chest', 'st-childs-pose'] },
   { id: 'toes', kind: 'flex', name: 'Touch your toes', sub: 'Back of the legs', moves: ['wu-leg-swings', 'mo-roll-down', 'fl-strap', 'fl-half-split', 'fl-seated-fold'] },
-  { id: 'split-1', kind: 'flex', name: 'Splits: the base', sub: 'Back of the legs and front of the hips', moves: ['wu-leg-swings', 'fl-lizard', 'fl-strap', 'fl-half-split', 'fl-couch'] },
+  { id: 'split-1', kind: 'flex', name: 'Splits: the base', sub: 'Back of the legs and front of the hips', moves: ['wu-leg-swings', 'fl-strap', 'fl-lizard', 'fl-half-split', 'fl-couch'] },
   { id: 'waist', kind: 'mobility', name: 'Waist and deep core', sub: 'Holds your belly in and your trunk steady', moves: ['co-vacuum', 'co-dead-bug', 'co-bird-dog', 'co-side-plank', 'co-plank'] },
   { id: 'balance', kind: 'pose', name: 'Balance', sub: 'Three positions on one leg', moves: ['mo-90-90', 'po-tree', 'po-warrior-3', 'st-quad', 'po-dancer'] },
   { id: 'bridge-1', kind: 'pose', name: 'Bridge: shoulders first', sub: 'Opens shoulders, chest and hips', moves: ['fl-wrist', 'wu-cat-cow', 'fl-puppy', 'st-cobra', 'fl-couch'] },

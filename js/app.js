@@ -1299,7 +1299,7 @@ function party(emoji, title, sub, more = null) {
 // ---------- warm-up & stretching ----------
 const routineMoves = (s, kind) => { const l = routine(s.items, kind), more = (s.extra?.[kind] || []).map(id => MOVE[id]).filter(m => m && !l.includes(m)); return more.length ? arrangeMoves([...l, ...more], kind) : l; };
 const linksOf = (s, kind) => s?.link?.[kind] || {};
-// "One side, then the other": the two moves of a combination
+// "One side, then the other": the moves of a combination
 const comboNote = b => `<div class="rt-combo-h">${small(ICON.repeat, 14)} <span><b>Combination${b.combo.own ? '' : `: ${esc(b.combo.name)}`}</b> · first side: ${b.moves.map(m => esc(m.name)).join(' → ')}, then the same on the other side</span></div>`;
 const ROUTINE_OPEN = {}; // "kind|date" -> open/closed chosen by the user
 function routineHTML(date, s, kind) {
@@ -1374,7 +1374,8 @@ function routineView(date, kind) {
         <div class="rt-actions"><button class="btn sm" data-act="follow-one" data-i="${i}">${small(ICON.play, 14)} ${fmtClock(m.sec)}</button>
           <button class="chk ${done[m.id] ? 'on' : ''}" data-act="rt-done" data-id="${m.id}" aria-label="Mark ${esc(m.name)} done">${ICON.check}</button></div>
       </div></article>`; }).join('');
-      const linkBtn = flow || !b.key ? '' : `<button class="link-btn rt-link" data-act="rt-link" data-key="${b.key}" data-on="${b.combo ? 0 : 1}">${small(ICON.repeat, 14)} ${b.combo ? 'Do these one after the other instead' : 'Combine with the next: one side, then the other'}</button>`;
+      const lb = (key, on, text) => `<button class="link-btn rt-link" data-act="rt-link" data-key="${key}" data-on="${on}">${small(ICON.repeat, 14)} ${text}</button>`;
+      const linkBtn = flow ? '' : `${b.combo ? lb(b.keys.join(','), 0, 'Do these one after the other instead') : ''}${b.key ? lb(b.key, 1, b.combo ? 'Add the next move to this combination' : 'Combine with the next: one side, then the other') : ''}`;
       return b.combo ? `<div class="rt-combo">${comboNote(b)}${cards}${linkBtn}</div>` : cards + linkBtn;
     }).join('')}
     <a class="btn block" style="margin-top:6px" href="${flow ? (flow.own ? '#/plans/yoga/mine' : '#/plans/yoga/ready') : `#/day/${date}`}">${flow ? 'More sessions' : kind === 'warmup' ? 'Go to the workout' : 'Back to the workout'}</a>
@@ -2735,7 +2736,8 @@ const ACT = {
   'rt-link'(b) {
     const [date, kind] = rtHere(), s = getSession(date);
     if (!s) return;
-    s.link = s.link || {}; (s.link[kind] = s.link[kind] || {})[b.dataset.key] = b.dataset.on === '1';
+    s.link = s.link || {}; s.link[kind] = s.link[kind] || {};
+    for (const k of b.dataset.key.split(',')) s.link[kind][k] = b.dataset.on === '1';
     save(); stopFollow(); keepScroll(() => routineView(date, kind));
   },
   'rt-done'(b) {
