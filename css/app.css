@@ -323,6 +323,10 @@ h3.sub { font-size: 14px; margin: 4px 0 8px; }
 .set-row.all { background: var(--accent-soft); border-radius: 12px; padding: 5px 0 5px 6px; }
 .set-row.all .lbl { grid-column: span 2; font-size: 12.5px; font-weight: 700; color: var(--accent); }
 .set-row input.dflt { color: var(--muted); }
+.set-row .in { position: relative; display: block; min-width: 0; }
+.set-row .in .aim-tag { display: none; position: absolute; top: -7px; right: -4px; min-width: 20px; padding: 1px 5px; border-radius: 99px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.set-row .in.off input { border-color: var(--bad-line); color: var(--bad); background: var(--bad-soft); }
+.set-row .in.off .aim-tag { display: block; }
 
 /* ---------- plans / generator ---------- */
 .plan-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

@@ -758,19 +758,24 @@ function itemHTML(date, it, idx) {
   // One row for all sets; the individual sets show only when expanded with +, or by themselves
   // when they no longer share the same values or only some of them are done.
   const n = it.sets.length, nDone = it.sets.filter(s => s.done).length;
-  const open = OPEN_SETS.has(`${date}|${idx}`) || !same(curW) || !same(curR) || (nDone > 0 && nDone < n);
+  // Today's suggestion lives in the set boxes: a box turns red when what is in it differs from the suggestion,
+  // with the suggested number in its corner (a tap fills it in).
+  const T = targetsOn(date), aim = n && nDone === n ? null : aimFor(it, { last, sg, tip, bw });
+  const aimW = aim?.kg != null && !bw ? disp(aim.kg) : null, aimR = aim?.reps || null;
+  const box = (input, v, cur, f, i) => (v == null ? input : `<span class="in ${Number(cur) !== Number(v) ? 'off' : ''}" data-aim="${v}">${input}<button class="aim-tag" data-act="aim-fill" data-f="${f}" data-i="${i}" data-v="${v}" aria-label="Suggested ${v}, use it" title="Suggested today">${v}</button></span>`);
+  const open = OPEN_SETS.has(`${date}|${idx}`) || !same(curW) || !same(curR) || (nDone > 0 && nDone < n) || (aimR && !same(aimR));
   const allRow = `<div class="set-row all ${nDone === n ? 'done' : ''}">
       <button class="exp" data-act="toggle-sets" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} individual sets">${open ? '−' : '+'}</button>
       <span class="lbl">${n} ${it.circ ? 'round' : 'set'}${n > 1 ? 's' : ''}${last ? `<small>last ${fmtS(last.sets[0])}</small>` : ''}</span>
-      <input data-f="aw" type="number" inputmode="decimal" step="any" min="0" value="${same(curW) ? disp(curW[0]) : ''}" placeholder="${same(curW) ? (cardio ? distUnit() : '') : 'mixed'}" aria-label="${wLbl} for all sets">
-      <input data-f="ar" type="number" inputmode="numeric" min="0" value="${same(curR) && curR[0] != null ? curR[0] : ''}" placeholder="${same(curR) ? (cardio ? 'min' : '') : 'mixed'}" aria-label="${rLbl} for all sets">
+      ${box(`<input data-f="aw" type="number" inputmode="decimal" step="any" min="0" value="${same(curW) ? disp(curW[0]) : ''}" placeholder="${same(curW) ? (cardio ? distUnit() : '') : 'mixed'}" aria-label="${wLbl} for all sets">`, nDone ? null : aimW, same(curW) ? disp(curW[0]) : '', 'w', 'all')}
+      ${box(`<input data-f="ar" type="number" inputmode="numeric" min="0" value="${same(curR) && curR[0] != null ? curR[0] : ''}" placeholder="${same(curR) ? (cardio ? 'min' : '') : 'mixed'}" aria-label="${rLbl} for all sets">`, nDone || !aimR || !same(aimR) ? null : aimR[0], same(curR) ? curR[0] : '', 'r', 'all')}
       <button class="chk" data-act="all-done" aria-label="Mark all sets done">${ICON.check}</button></div>`;
   const rows = !open ? '' : it.sets.map((s, i) => {
     const ls = last?.sets[i];
     return `<div class="set-row ${s.done ? 'done' : ''}" data-i="${i}">
       <span class="n">${i + 1}</span><span class="last">${ls ? fmtS(ls) : '—'}</span>
-      <input data-f="w" class="${s.w == null ? 'dflt' : ''}" type="number" inputmode="decimal" step="any" min="0" value="${disp(curW[i])}" aria-label="${wLbl} set ${i + 1}">
-      <input data-f="r" class="${s.r == null ? 'dflt' : ''}" type="number" inputmode="numeric" min="0" value="${curR[i] ?? ''}" aria-label="${rLbl} set ${i + 1}">
+      ${box(`<input data-f="w" class="${s.w == null ? 'dflt' : ''}" type="number" inputmode="decimal" step="any" min="0" value="${disp(curW[i])}" aria-label="${wLbl} set ${i + 1}">`, s.done ? null : aimW, disp(curW[i]), 'w', i)}
+      ${box(`<input data-f="r" class="${s.r == null ? 'dflt' : ''}" type="number" inputmode="numeric" min="0" value="${curR[i] ?? ''}" aria-label="${rLbl} set ${i + 1}">`, s.done || !aimR ? null : aimR[i], curR[i] ?? '', 'r', i)}
       <button class="chk" data-act="set-done" aria-label="Mark set ${i + 1} done">${ICON.check}</button></div>`;
   }).join('');
   const sugLine = n && nDone === n ? '' : it.ch ? `<span class="ch-badge">${CHALLENGE[it.ch]?.emoji || ''} ${esc(CHALLENGE[it.ch]?.name || 'Challenge')}</span> Tick it once, it counts in both.` : cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}. Go a little longer or a little further.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
@@ -781,8 +786,6 @@ function itemHTML(date, it, idx) {
     : sg.down ? `<span class="down-sug">↓ Try <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
     : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). ${cap1(sg.why)}.`
     : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>${sg.ids?.length ? `, based on your ${orList(sg.ids)}` : ''}. If the first set is much too easy or hard, change it.` : '';
-  const T = targetsOn(date), aim = n && nDone === n ? null : aimFor(it, { last, sg, tip, bw }), u = timed ? (/\bm\b/.test(it.reps) ? ' m' : ' s') : '';
-  const aimLine = !aim ? '' : `<div class="aim"><small>Aim today</small><b>${aim.kg ? `${fmtW(aim.kg)} × ` : ''}${aim.reps ? repsText(aim.reps) + u : esc(aim.range)}${aim.kg || u || (!aim.reps && /[a-z]/.test(aim.range)) ? '' : ' reps'}</b>${aim.fewer ? `<span class="aim-why">${FEWER[aim.fewer](sg)}</span>` : ''}${timed ? '' : `<span class="aim-rir">${spareText(it, T)}</span>`}${aim.reps && !sg.up && !sg.down && it.sets.some((x, i) => !x.done && (x.r ?? defR) !== aim.reps[i]) ? `<button class="btn sm" data-act="use-aim">Fill in</button>` : ''}</div>`;
   const at = it.sets.findIndex(s => !s.done), rest = restFor(it), mySet = MS.line(ex, it.focus, n && nDone === n);
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
@@ -801,7 +804,7 @@ function itemHTML(date, it, idx) {
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${W.mark(ex.id)}${focusSel}
         <div class="meta">${C ? `Each round <b>${esc(it.reps)}</b>` : `Target <b>${it.sets.length} × ${esc(it.reps)}</b>${rest ? ` · <button class="rest-in" data-act="rest-info">rest ${restText(rest)}</button>` : ''}`} · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
-        ${aimLine}${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
+        ${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
         <div class="links">${MS.link(ex, it.focus, !!mySet)}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div>
       <div class="item-tools"><button class="icon-btn sm" data-act="move-item" aria-label="Move ${esc(ex.name)}" title="Move">${small(ICON.updown, 19)}</button>${it.ch || nDone === n || getSession(date)?.done ? '' : `<button class="icon-btn sm" data-act="day-swap" aria-label="Swap ${esc(ex.name)} for a similar exercise" title="Swap">${small(ICON.swap, 19)}</button>`}</div></div>
     ${mySet}${barBox(ex, curW[Math.max(0, at)], 'sm')}
@@ -1023,6 +1026,8 @@ function syncAllRow(itemEl) {
     const inp = all.querySelector(`[data-f="${af}"]`);
     inp.value = same(vals) ? vals[0] : '';
     inp.placeholder = same(vals) ? '' : 'mixed';
+    const w = inp.closest('.in');
+    if (w) w.classList.toggle('off', Number(inp.value) !== Number(w.dataset.aim));
   }
 }
 function markSetDone(date, it, i, row) {
@@ -2641,9 +2646,13 @@ const ACT = {
       <h3>Studies behind it</h3><ul class="src">${LOAD_SOURCES.map(([t, d, u]) => `<li><b>${t}.</b> ${d} <a href="${u}" target="_blank" rel="noopener">Open</a></li>`).join('')}</ul>
       <p class="note">The studies give the direction and the range. The exact numbers per exercise are this app's own, tested on simulated training logs. This is not medical advice: after an injury, illness or pregnancy, ask your doctor or physiotherapist first.</p></div>`);
   },
-  'use-aim'(b) {
-    const idx = curItem(b), it = getSession(curDate).items[idx], a = aimFor(it, itemDefaults(curDate, it));
-    it.sets.forEach((x, i) => { if (!x.done && a?.reps) { if (a.kg) x.w = a.kg; x.r = a.reps[i]; x.auto = true; } });
+  // A tap on the suggested number in the corner of a red box
+  'aim-fill'(b) {
+    const idx = curItem(b), it = getSession(curDate).items[idx], v = Number(b.dataset.v), f = b.dataset.f;
+    it.sets.forEach((x, i) => {
+      if (x.done || (b.dataset.i !== 'all' && i !== Number(b.dataset.i))) return;
+      if (f === 'w') x.w = toKg(v); else { x.r = v; x.auto = true; }
+    });
     save(); refreshItem(idx);
   },
   'day-swap'(b) { swapItem(curDate, curItem(b)); },
@@ -3181,6 +3190,8 @@ view.addEventListener('change', e => {
     if (t.dataset.f === 'w') set.w = toKg(t.value);
     else { set.r = t.value === '' ? null : Math.round(Number(t.value)); delete set.auto; }
     t.classList.remove('dflt');
+    const w = t.closest('.in');
+    if (w) w.classList.toggle('off', Number(t.value) !== Number(w.dataset.aim));
     save();
     syncAllRow(t.closest('.item'));
     const it = getSession(curDate).items[idx], at = Math.max(0, it.sets.findIndex(s => !s.done)), bar = t.closest('.item').querySelector('.bar-box');
