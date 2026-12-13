@@ -35,7 +35,7 @@ import {
   db, save, replaceAll, stepOf, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, PER_LABEL,
   lastPerf, history, e1rm, fmtSet, getSession, ensureSession, newItem, applyTemplate,
-  effectiveBW, latestBody, leanMass, addBody, roundTo, setLevel, LEVELS, profileLevel, myLevel, likeOf,
+  effectiveBW, latestBody, leanMass, addBody, roundTo, LEVELS, profileLevel, likeOf,
 } from './store.js';
 import { suggest, startWeight, repsWith, bandRec, bodyweightTip, plan as loadPlan, layoff, kindOfLift, PACE, everyText, LOAD_SOURCES } from './load.js';
 
@@ -486,7 +486,7 @@ function recHTML(ex, last, fid = '') {
   }
   h += barBox(ex, now?.kg || base.kg);
   h += paceHTML(ex, now?.kg || base.kg, last?.reps);
-  h += `<button class="btn block" style="margin-top:10px" data-act="set-level" data-id="${ex.id}">Your level: ${myLevel(ex)}. Compare weights</button>${now?.last != null ? '' : `<p class="note">${basisNote()}${base.ids.length ? ` Then it is adjusted to what you lifted in ${orList(base.ids)}.` : ''} <a href="#/me" style="color:var(--accent)">Edit profile</a>. Stop with about 2 reps left; if you could do many more, go up in the next set.</p>`}
+  h += `${now?.last != null ? '' : `<p class="note">${basisNote()}${base.ids.length ? ` Then it is adjusted to what you lifted in ${orList(base.ids)}.` : ''} <a href="#/me" style="color:var(--accent)">Edit profile</a>. Stop with about 2 reps left; if you could do many more, go up in the next set.</p>`}
     <button class="link-btn" data-act="load-info">How weights and reps are chosen ${small(ICON.info, 14)}</button>`;
   return h;
 }
@@ -552,15 +552,6 @@ function handlesSheet(ex, fid) {
   sheet(`${sheetHead(`${list.length > 1 ? 'Handles' : 'Handle'} for ${ex.name}`)}<div class="sheet-body handles">
     <p class="note" style="margin-top:0">${grips && list.length > 1 ? 'Tap a grip to use it. ' : ''}Handles hang on a hook next to the cable machine. Clip one on with the carabiner, pull once to check that it is closed, and start light with a handle you don't know. For every handle: grip it firmly but don't crush it, close your thumb, and keep your wrist straight.</p>
     ${list.map(one).join('')}</div>`);
-}
-// Shown when the exercise is harder to learn than the user's experience level.
-function levelNotice(ex, fid) {
-  if (!tooHard(ex.id)) return '';
-  const u = userLevel();
-  const alts = alternatives({ ex: ex.id, focus: fid }, [], u).filter(o => levelOf(o.ex) <= u && o.ex !== ex.id).slice(0, 3);
-  return `<div class="lvl-warn"><b>Harder than your level</b>
-    <span>This is a <b>${HARD_NAME[ex.level].toLowerCase()}</b> exercise to learn and your level here is <b>${myLevel(ex)}</b>. If you do it, start with a very light weight and focus on technique${alts.length ? ', or begin with an easier option that works the same muscles:' : '.'}</span>
-    ${alts.length ? `<div class="alt-links">${alts.map(o => `<a href="${exHref(o.ex, o.focus)}">${EX[o.ex].name}${o.focus ? ` (${esc(focusLabel(EX[o.ex], o.focus))})` : ''}</a>`).join('')}</div>` : ''}</div>`;
 }
 // Correct and wrong position next to each other
 // The right and the wrong way side by side, one pair for each common mistake. A tap makes the pair bigger.
@@ -644,11 +635,10 @@ function exerciseView(id, fid = '') {
   view.innerHTML = `
     ${heroHTML(d)}
     <div class="ex-head"><h1>${ex.name}</h1>
-      <div>${fid ? `<span class="tag lvl">${esc(focusTag(ex, fid))}</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<button class="tag lvl tag-btn" data-act="set-level" data-id="${ex.id}">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button><span class="tag">${HARD_NAME[ex.level]} to learn</span><span class="tag">${ex.reps}</span></div></div>
+      <div>${fid ? `<span class="tag lvl">${esc(focusTag(ex, fid))}</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<span class="tag">${HARD_NAME[ex.level]} to learn</span><span class="tag">${ex.reps}</span></div></div>
     ${L ? `<div class="from-bar">${small(ICON.clipboard, 18)}<span><b>In ${esc(L.name)}</b>${Array.isArray(L.it.sets) ? L.it.sets.length : L.it.sets} × ${esc(L.it.reps)}${ex.focus ? `. The ${focusWord(ex).toLowerCase()} you choose here is saved there.` : ''}</span></div>` : ''}
     ${W.likeHTML(id)}
     ${howHTML(ex)}
-    ${levelNotice(ex, fid)}
     ${(f => (f ? `<div class="fit-note ${f.good ? 'ok' : ''}">${small(f.good ? ICON.okc : ICON.info, 18)}<span>${f.text}</span></div>` : ''))(coreFitText(goalsOf(db.profile), ex.id))}
     ${ex.focus ? focusSection(ex, fid) : ''}
     ${holdHTML(ex, fid)}
@@ -809,11 +799,10 @@ function itemHTML(date, it, idx) {
   })();
   return `<div class="item ${n && nDone === n ? 'complete' : ''} ${C ? 'in-circ' : ''} ${cFirst ? 'circ-first' : ''} ${cLast ? 'circ-last' : ''} ${C && idx === cNow ? 'circ-now' : ''}" data-idx="${idx}">${cHead}${C ? `<div class="circ-tag"><span>${CL.indexOf(idx) + 1} of ${CL.length}</span>${idx === cNow ? '<b>Now</b>' : ''}</div>` : ''}
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
-      <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${W.mark(ex.id)}${it.ch ? '' : levelBadge(ex.id)}${focusSel}
+      <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${W.mark(ex.id)}${focusSel}
         <div class="meta">${C ? `Each round <b>${esc(it.reps)}</b>` : `Target <b>${it.sets.length} × ${esc(it.reps)}</b>${rest ? ` · <button class="rest-in" data-act="rest-info">rest ${restText(rest)}</button>` : ''}`} · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
         ${aimLine}${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
-        <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Your level: ${myLevel(ex)}, change">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button>`}
-        ${MS.link(ex, it.focus, !!mySet)}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div>
+        <div class="links">${MS.link(ex, it.focus, !!mySet)}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div>
       <div class="item-tools"><button class="icon-btn sm" data-act="move-item" aria-label="Move ${esc(ex.name)}" title="Move">${small(ICON.updown, 19)}</button>${it.ch || nDone === n || getSession(date)?.done ? '' : `<button class="icon-btn sm" data-act="day-swap" aria-label="Swap ${esc(ex.name)} for a similar exercise" title="Swap">${small(ICON.swap, 19)}</button>`}</div></div>
     ${mySet}${barBox(ex, curW[Math.max(0, at)], 'sm')}
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : ex.rec.assist ? `Help ${unit()}` : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
@@ -2690,39 +2679,6 @@ const ACT = {
       target.done = false;
       save();
       toast(`Copied to ${fmtDate(d)}`, ['Open', `#/day/${d}`]);
-    });
-  },
-  // The three levels, each with the weight it would suggest: from the log when there is one, otherwise the estimate
-  'set-level'(b) {
-    const ex = EX[b.dataset.id], own = db.mine[ex.id], now = myLevel(ex), prof = LEVELS[profileLevel()];
-    const row = b.closest('.item'), it = row ? getSession(curDate).items[Number(row.dataset.idx)] : null;
-    const before = it ? curDate : '9999-12-31', fid = it ? it.focus || '' : location.hash.split('/')[3] || '';
-    const last = lastPerf(ex.id, before, ex.focus ? fid : undefined);
-    const opts = [['Beginner', 'Hard for me: it is new, or I struggle with strength, technique or mobility'], ['Intermediate', 'I know it well, but it still takes effort'], ['Advanced', 'Easy for me: I control it well, also with a lot of weight']];
-    const weightFor = l => {
-      if (ex.rec.cardio) return '';
-      if (ex.rec.band) return bandRec(ex, l);
-      if (ex.rec.bw) return '';
-      return fmtW(suggest(ex, { before, focus: fid, reps: it?.reps || last?.reps, level: l }).kg);
-    };
-    const lastTop = Math.max(0, ...(last?.sets || []).map(x => x.w || 0));
-    const basis = ex.rec.cardio ? '' : ex.rec.bw ? 'This is a bodyweight exercise, so there is no weight to suggest. If it is hard, do fewer reps; if it is easy, add reps or a light weight.'
-      : ex.rec.band ? 'A higher level means a heavier band.'
-      : lastTop ? `You already have a log, so these are your next weights, counted from your last time: <b>${fmtW(lastTop)}</b> on ${fmtDate(last.date)}.`
-      : 'You have not logged this one yet, so these are starting weights for your body at each level.';
-    sheet(`${sheetHead('Your level in this exercise')}<div class="sheet-body"><p class="note" style="margin-top:0">How well can you do the ${esc(ex.name)}? ${basis}</p>
-      ${opts.map(([l, d]) => `<button class="opt ${now === l ? 'on' : ''}" data-lv="${l}"><div style="flex:1"><b>${l}${now === l ? ' ✓' : ''}</b><span>${d}</span></div>${weightFor(l) ? `<b class="lv-kg">${weightFor(l)}</b>` : ''}</button>`).join('')}
-      <p class="note">Without a choice here, the app uses the level from your profile (${prof}). ${HARD_NAME[ex.level] === 'Easy' ? 'This exercise is easy to learn.' : `This exercise is ${HARD_NAME[ex.level].toLowerCase()} to learn: below ${ex.level} it is marked and left out of suggested plans.`}</p>
-      ${own ? `<button class="btn block ghost" data-lv="">Use the level from my profile (${prof})</button>` : ''}</div>`, (el, close) => {
-      el.addEventListener('click', e => {
-        const o = e.target.closest('[data-lv]');
-        if (!o) return;
-        const l = o.dataset.lv || prof;
-        setLevel(ex.id, l === prof ? '' : l);
-        const w = weightFor(l);
-        close(); keepScroll(() => (it ? dayView(curDate) : exerciseView(ex.id, fid)));
-        toast(`Your level: ${l}${w ? ` · suggested ${w}` : ''}`);
-      });
     });
   },
   'stats-period'(b) { db.profile.statsPeriod = b.dataset.v; save(); statsView(); },
