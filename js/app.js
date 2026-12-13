@@ -619,22 +619,25 @@ function indexFollow() {
   document.documentElement.style.setProperty('--top-h', `${topH()}px`);
   document.documentElement.style.setProperty('--idx-h', `${nav.offsetHeight}px`);
   const chips = [...nav.querySelectorAll('.chip')], secs = chips.map(c => document.getElementById(c.dataset.to));
-  // The part you are reading is the last one whose title is above the upper third of the screen under the index.
-  // After a tap on a chip, that chip stays marked until you scroll yourself.
-  let picked = -1;
+  // The part you are reading is the last one whose title is above the upper third of the screen under the index; at the
+  // very bottom of the page, the last one whose title is on screen (the short last parts never get that high).
+  // A tap on a chip marks that chip while the page glides there; any scrolling after that marks by position again,
+  // wherever the finger starts (also on the index itself).
+  let picked = -1, gliding = 0;
+  const settle = ms => { clearTimeout(gliding); gliding = setTimeout(() => { gliding = 0; }, ms); };
   const mark = () => {
-    if (!nav.isConnected) { removeEventListener('scroll', mark); ['touchstart', 'wheel', 'keydown'].forEach(t => removeEventListener(t, free)); return; }
+    if (!nav.isConnected) { removeEventListener('scroll', onScroll); return; }
     const under = nav.getBoundingClientRect().bottom, y = under + (innerHeight - under) / 3;
+    const bottom = scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
     let i = -1;
-    secs.forEach((s, k) => { if (s && s.getBoundingClientRect().top <= y) i = k; });
+    secs.forEach((s, k) => { if (!s?.isConnected) return; const t = s.getBoundingClientRect().top; if (t <= y || (bottom && t < innerHeight - 40)) i = k; });
     if (picked >= 0) i = picked;
     chips.forEach((c, k) => c.classList.toggle('on', k === i));
     if (i >= 0 && nav.getBoundingClientRect().top <= topH() + 1) { const c = chips[i]; if (c.offsetLeft < nav.scrollLeft || c.offsetLeft + c.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = c.offsetLeft - 14; }
   };
-  const free = e => { if (!e.target.closest?.('.ex-index') && picked >= 0) { picked = -1; mark(); } };
-  nav.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { picked = chips.indexOf(c); mark(); } });
-  addEventListener('scroll', mark, { passive: true });
-  ['touchstart', 'wheel', 'keydown'].forEach(t => addEventListener(t, free, { passive: true }));
+  const onScroll = () => { if (gliding) settle(150); else picked = -1; mark(); };
+  nav.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { picked = chips.indexOf(c); settle(400); mark(); } });
+  addEventListener('scroll', onScroll, { passive: true });
   mark();
 }
 function exSectionsHTML(parts) {
