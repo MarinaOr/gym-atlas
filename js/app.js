@@ -1185,35 +1185,16 @@ const linksOf = (s, kind) => s?.link?.[kind] || {};
 // "One side, then the other": the two moves of a combination
 const comboNote = b => `<div class="rt-combo-h">${small(ICON.repeat, 14)} <span><b>Combination${b.combo.own ? '' : `: ${esc(b.combo.name)}`}</b> · first side: ${b.moves.map(m => esc(m.name)).join(' → ')}, then the same on the other side</span></div>`;
 const ROUTINE_OPEN = {}; // "kind|date" -> open/closed chosen by the user
-// Lighter sets before the first heavy lifts: about 50% x 10 and 75% x 5 of the day's working weight.
-function rampUp(date, s) {
-  const out = [];
-  for (const it of s.items) {
-    if (out.length >= 2) break;
-    if (!EX[it.ex]) continue;
-    const { ex, w } = itemDefaults(date, it);
-    if (!w || ex.rec.bw || ex.rec.band || ex.rec.assist || !['bar', 'stack', 'each', 'one'].includes(ex.rec.per)) continue;
-    const sets = [];
-    for (const [f, reps] of [[0.5, 10], [0.75, 5]]) {
-      const kg = Math.max(minOf(ex), roundTo(ex, w * f));
-      if (kg < w && (!sets.length || kg > sets[sets.length - 1].kg)) sets.push({ kg, reps });
-    }
-    if (sets.length) out.push({ ex, sets });
-  }
-  return out;
-}
-const rampLoad = (ex, kg) => { if (!usesBar(ex) || barFor(ex).fixed) return ''; const p = platesFor(kg, barFor(ex).kg); return p.list.length ? ` (${p.list.join(' + ')} per side)` : ' (empty bar)'; };
 function routineHTML(date, s, kind) {
   const moves = routineMoves(s, kind);
   if (!moves.length) return '';
   const done = s.routine?.[kind] || {};
-  const ramp = kind === 'warmup' ? rampUp(date, s) : [];
-  const ids = [...moves.map(m => m.id), ...ramp.map(r => 'ramp:' + r.ex.id)];
+  const ids = moves.map(m => m.id);
   const nDone = ids.filter(id => done[id]).length;
   // folded by default so the workout itself stays near the top; the play button starts it in one tap
   const open = ROUTINE_OPEN[kind + '|' + date] ?? false;
   const complete = nDone === ids.length;
-  const mins = totalMin(moves) + ramp.length * 2;
+  const mins = totalMin(moves);
   const row = (id, fig, title, sub, info, own) => `<div class="rt ${done[id] ? 'done' : ''}">
       <button class="fig-box rt-fig" ${info ? `data-act="move-info" data-id="${info}"` : 'tabindex="-1"'}>${fig}</button>
       <button class="rt-t" ${info ? `data-act="move-info" data-id="${info}"` : 'tabindex="-1"'}><b>${title}</b><span>${sub}</span></button>
@@ -1228,7 +1209,6 @@ function routineHTML(date, s, kind) {
       ${complete ? '' : `<a class="rt-play" href="#/routine/${date}/${kind}" aria-label="Follow the ${kind === 'warmup' ? 'warm-up' : 'stretching'} with a timer">${ICON.play}</a>`}</div>
     ${open ? `<div class="routine-list">
       ${blocks(moves, linksOf(s, kind)).map(b => { const rows = b.moves.map(m => row(m.id, thumb(m), m.name, m.dose, m.id, s.extra?.[kind]?.includes(m.id))).join(''); return b.combo ? `<div class="rt-combo">${comboNote(b)}${rows}</div>` : rows; }).join('')}
-      ${ramp.map(r => row('ramp:' + r.ex.id, thumb(r.ex), `Ramp-up sets: ${r.ex.name}`, `${r.sets.map(x => `${x.reps} × ${fmtW(x.kg)}${rampLoad(r.ex, x.kg)}`).join(' · ')} · then your working sets`, '')).join('')}
       <p class="note" style="margin:4px 2px 0">Picked for the muscles in today's workout, in an order that ${kind === 'warmup' ? 'raises the pulse, then moves you on the floor, then standing' : 'goes from standing down to lying, so you never have to get up'}. Tap a move to see how to do it.</p>
     </div>` : ''}</section>`;
 }
@@ -1241,12 +1221,11 @@ const routineAnims = [];
 // What the page shows: a routine of a workout ('warmup', 'stretch') or a guided one ('flow:<id>')
 const rtHere = () => { const [r, a, b] = location.hash.slice(2).split('/'); return r === 'flow' ? [today(), 'flow:' + a] : r === 'move' ? [today(), 'flow:one-' + a] : [a, b === 'stretch' ? 'stretch' : 'warmup']; };
 function routineData(date, kind) {
-  if (kind.startsWith('flow:')) { const f = FLOW[kind.slice(5)]; return f ? { flow: f, moves: flowMoves(f), ramp: [], done: flowDone(f.id, date) } : null; }
+  if (kind.startsWith('flow:')) { const f = FLOW[kind.slice(5)]; return f ? { flow: f, moves: flowMoves(f), done: flowDone(f.id, date) } : null; }
   const s = getSession(date);
   if (!s) return null;
   const moves = routineMoves(s, kind);
-  const ramp = kind === 'warmup' ? rampUp(date, s) : [];
-  return { s, moves, ramp, done: s.routine?.[kind] || {}, links: linksOf(s, kind) };
+  return { s, moves, done: s.routine?.[kind] || {}, links: linksOf(s, kind) };
 }
 function routineView(date, kind) {
   const R = routineData(date, kind);
@@ -1254,13 +1233,13 @@ function routineView(date, kind) {
   if (!R && kind.startsWith('flow:')) { location.hash = '#/plans'; return; }
   setTop(title, { back: flow ? true : `#/day/${date}` });
   if (!R || !R.moves.length) { view.innerHTML = `<div class="empty"><p>No workout on this day, so there is no ${title.toLowerCase()} to show.</p><a class="btn" href="#/day/${date}">Back to the day</a></div>`; return; }
-  const { moves, ramp, done } = R;
+  const { moves, done } = R;
   const nDone = moves.filter(m => done[m.id]).length;
-  const mins = flow ? flowMin(flow) : totalMin(moves) + ramp.length * 2;
+  const mins = flow ? flowMin(flow) : totalMin(moves);
   view.innerHTML = `
     ${flow && isSession(flow) && !flow.own ? `<div class="ses-bar"><div class="seg">${(flow.pose ? [10, ...LENGTHS] : LENGTHS).map(m => `<button data-act="ses-go" data-v="${sessionId(flow.group, m, flow.level)}" class="${m === flow.min ? 'on' : ''}">${m}${m === flow.min ? ' min' : ''}</button>`).join('')}</div><div class="seg">${['Easy', 'Medium', 'Hard'].map((l, i) => `<button data-act="ses-go" data-v="${sessionId(flow.group, flow.min, i + 1)}" class="${flow.level === i + 1 ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="rt-page-head ${flow ? 'stretch' : kind}">
-      <div><b>${esc(title)} · about ${mins} min</b><span>${moves.length} move${moves.length === 1 ? '' : 's'}${ramp.length ? ` + ramp-up sets` : ''} · ${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
+      <div><b>${esc(title)} · about ${mins} min</b><span>${moves.length} move${moves.length === 1 ? '' : 's'} · ${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
       <div class="rt-progress"><span style="width:${(nDone / moves.length) * 100}%"></span></div>
       <button class="btn primary block" data-act="follow-start">${ICON.play} ${nDone && nDone < moves.length ? 'Continue' : 'Start'} follow-along</button>
       ${flow && !flow.one ? `<button class="btn block" style="margin-top:8px" data-act="flow-plan" data-id="${flow.id}">${small(ICON.cal)} Plan it on a day</button>` : ''}
@@ -1281,13 +1260,6 @@ function routineView(date, kind) {
       const linkBtn = flow || !b.key ? '' : `<button class="link-btn rt-link" data-act="rt-link" data-key="${b.key}" data-on="${b.combo ? 0 : 1}">${small(ICON.repeat, 14)} ${b.combo ? 'Do these one after the other instead' : 'Combine with the next: one side, then the other'}</button>`;
       return b.combo ? `<div class="rt-combo">${comboNote(b)}${cards}${linkBtn}</div>` : cards + linkBtn;
     }).join('')}
-    ${ramp.map(r => `<article class="rt-card ramp ${done['ramp:' + r.ex.id] ? 'done' : ''}">
-      <div class="fig-box rt-anim">${thumb(r.ex)}</div>
-      <div class="rt-body"><div class="rt-title"><span class="rt-n">↗</span><b>Ramp-up sets: ${r.ex.name}</b></div>
-        <p class="small" style="margin:4px 0">${r.sets.map(x => `${x.reps} reps × ${fmtW(x.kg)}${rampLoad(r.ex, x.kg)}`).join(' · ')}, then your working sets.</p>
-        <p class="small muted" style="margin:0 0 8px">Lighter sets of your first heavy exercise so the muscles and joints are ready.</p>
-        <div class="rt-actions"><span></span><button class="chk ${done['ramp:' + r.ex.id] ? 'on' : ''}" data-act="rt-done" data-id="ramp:${r.ex.id}" aria-label="Mark ramp-up sets done">${ICON.check}</button></div>
-      </div></article>`).join('')}
     <a class="btn block" style="margin-top:6px" href="${flow ? (flow.own ? '#/plans/yoga/mine' : '#/plans/yoga/ready') : `#/day/${date}`}">${flow ? 'More sessions' : kind === 'warmup' ? 'Go to the workout' : 'Back to the workout'}</a>
     <div class="follow-bar" id="follow-bar" hidden></div>`;
   routineAnims.splice(0).forEach(a => a.stop());
@@ -1303,7 +1275,7 @@ function setRoutineDone(date, kind, id, on) {
     const d = s.routine[kind] = s.routine[kind] || {};
     d[id] = on; save();
   }
-  const card = id.startsWith('ramp:') ? null : document.getElementById('rt-' + id);
+  const card = document.getElementById('rt-' + id);
   if (card) { card.classList.toggle('done', on); card.querySelector('[data-act="rt-done"]')?.classList.toggle('on', on); }
   const R = routineData(date, kind), bar = view.querySelector('.rt-progress span');
   if (bar && R) bar.style.width = `${(R.moves.filter(m => R.done[m.id]).length / R.moves.length) * 100}%`;
@@ -1415,7 +1387,7 @@ function routinePreview(items) {
   if (!w.length) return '';
   return `<div class="sec small" style="margin-top:10px"><b>Warm-up</b> <span class="muted">(about ${totalMin(w)} min)</span>: ${w.map(m => m.name).join(', ')}<br>
     <b>Stretching</b> <span class="muted">(about ${totalMin(s)} min)</span>: ${s.map(m => m.name).join(', ')}
-    <div class="note" style="margin-top:4px">Added automatically on the workout day, with ramp-up sets for the first heavy lifts.</div></div>`;
+    <div class="note" style="margin-top:4px">Added automatically on the workout day, with bodyweight moves like your first lifts at the end of the warm-up.</div></div>`;
 }
 
 // ---------- plan & week checks ----------

@@ -2,6 +2,7 @@
 import { EX, MUSCLES, withFocus } from './data.js';
 import { FLEX_MOVES } from './flex.js';
 import { STUDIO_MOVES } from './pilates.js';
+import { patternOf } from './moves.js';
 
 const STAND = { P: [110, 80], t: -90, A1: [114, 158], A2: [110, 158], W1: ['S', 3, 53] };
 const SUPINE = { P: [118, 152], t: 181, h: 4, A1: [160, 158], A2: [156, 158] };
@@ -112,6 +113,8 @@ export const MOVES = [
   { id: 'wu-squat', kind: 'warmup', use: 'bw-squat', name: 'Bodyweight squats', dose: '10 reps', sec: 45, steps: ['Feet shoulder-width, sit down and back as low as is comfortable.', 'Reach your arms forward for balance and stand back up.', 'Go a little deeper each rep.'] },
   { id: 'wu-bridge', kind: 'warmup', use: 'glute-bridge', name: 'Glute bridge (activation)', dose: '12 reps, 2 s squeeze', sec: 50, steps: ['Lie on your back, knees bent, feet flat.', 'Lift your hips and squeeze your glutes hard for 2 seconds.', 'Lower slowly. This "switches on" the glutes before heavy work.'] },
   { id: 'wu-band-walk', kind: 'warmup', use: 'band-walk', name: 'Banded side steps', dose: '10 steps each way', sec: 45, steps: ['Mini band above the knees, quarter squat.', 'Step sideways keeping tension on the band.', 'Go 10 steps one way, then back.'] },
+  { id: 'wu-push-up', kind: 'warmup', use: 'push-up', name: 'Push-ups (easy)', dose: '8 reps', sec: 40, steps: ['Hands a little wider than your shoulders, on the floor or on a bench to make it easier.', 'Lower your chest slowly with your body in one line, then push back up.', 'Stop well before it gets hard: this only gets the chest, shoulders and arms ready.'] },
+  { id: 'wu-donkey', kind: 'warmup', use: 'donkey-kick', name: 'Donkey kicks (activation)', dose: '10 each leg', sec: 60, steps: ['On hands and knees, pull your belly in.', 'Push one bent leg up until the thigh is level with your back, and squeeze the glute.', 'Lower slowly. Do all reps, then change legs.'] },
   { id: 'wu-dead-bug', kind: 'warmup', use: 'dead-bug', name: 'Dead bug', dose: '6 each side', sec: 50, steps: ['Lie on your back, arms up, hips and knees at 90°.', 'Lower the opposite arm and leg slowly while keeping your lower back on the floor.', 'Return and switch sides.'] },
 
   // ---------------- STRETCHES ----------------
@@ -319,17 +322,24 @@ const STRETCH = {
   triceps: ['st-triceps'],
   core: ['st-cobra', 'st-side-bend'],
 };
+// The movement of the first lifts, done with the body's own weight: it takes the place of light warm-up sets
+const PREP = {
+  squat: 'wu-squat', 'knee-ext': 'wu-squat', lunge: 'mo-lunge-turn', hinge: 'wu-inchworm', bridge: 'wu-bridge', kickback: 'wu-donkey',
+  abduct: 'wu-band-walk', adduct: 'wu-side-swings', 'leg-curl': 'wu-leg-swings', calf: 'wu-jacks',
+  'h-press': 'wu-push-up', fly: 'wu-push-up', 'v-pull': 'wu-pull-apart', row: 'wu-pull-apart', 'rear-delt': 'wu-pull-apart',
+  'v-press': 'mo-wall-slide', raise: 'wu-arm-circles', triceps: 'wu-push-up',
+};
 const LOWER = new Set(['glutes', 'quads', 'hamstrings', 'thighs', 'calves']);
 
 // The order of a warm-up, after the RAMP idea (Jeffreys 2007): 1 raise the pulse, 2 mobility and activation
-// on the floor, 3 dynamic drills standing, 4 movements like the workout's; then the ramp-up sets.
+// on the floor, 3 dynamic drills standing, 4 the movements of the first lifts with the body's own weight.
 // So you go down to the floor once and come up once.
 const PHASE = {
   'wu-cardio': 1, 'wu-jacks': 1,
   // on the floor: on your back, on your side, sitting, on hands and knees, in a plank, then up
-  'wu-dead-bug': 2.1, 'wu-bridge': 2.1, 'wu-roller-thoracic': 2.1, 'mo-open-book': 2.2, 'mo-90-90': 2.3, 'wu-cat-cow': 2.4, 'mo-thread-needle': 2.4, 'wu-scap-push-up': 2.5,
+  'wu-dead-bug': 2.1, 'wu-bridge': 2.1, 'wu-donkey': 2.4, 'wu-roller-thoracic': 2.1, 'mo-open-book': 2.2, 'mo-90-90': 2.3, 'wu-cat-cow': 2.4, 'mo-thread-needle': 2.4, 'wu-scap-push-up': 2.5,
   'wu-leg-swings': 3, 'wu-side-swings': 3, 'wu-arm-circles': 3, 'wu-pull-apart': 3, 'mo-wall-slide': 3, 'mo-ankle-wall': 3, 'wu-band-walk': 3, 'mo-lunge-turn': 3,
-  'wu-squat': 4, 'mo-cossack': 4, 'wu-inchworm': 4,
+  'wu-squat': 4, 'mo-cossack': 4, 'wu-inchworm': 4, 'wu-push-up': 4.1,
 };
 // The order of the stretching: standing first, then kneeling or on hands and knees, sitting, face down, and lying
 // on your back to end calm. You go down step by step and never have to get up again.
@@ -417,6 +427,8 @@ export function routine(items, kind) {
   if (kind === 'warmup') {
     const cardio = !!EX[items[0]?.ex]?.rec.cardio;
     if (!cardio) take('wu-cardio');
+    // the first two lifts, done first without weight
+    items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio).slice(0, 2).forEach(it => take(PREP[patternOf(it.ex)]));
     const lower = main.filter(g => LOWER.has(g)).length, upper = main.length - lower;
     // the most-worked group gets two drills, the next ones one each
     main.slice(0, 4).forEach((g, i) => (WARM[g] || []).filter(id => ok(id) && !picks.includes(id)).slice(0, i === 0 ? 2 : 1).forEach(take));
