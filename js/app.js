@@ -745,7 +745,7 @@ function assistLine(sg) {
   if (sg.back) return `<span class="back-sug">${sg.kg === sg.last ? 'Same help' : `More help today: <b>${fmtW(sg.kg)}</b>`}. ${cap1(sg.why)}.</span>`;
   if (sg.up) return `<span class="up-sug">↓ Ready for less help: <b>${fmtW(sg.kg)}</b>: ${sg.why}</span>${use}`;
   if (sg.down) return `<span class="down-sug">↑ Take more help: <b>${fmtW(sg.kg)}</b>: ${sg.why}</span>${use}`;
-  return `Same help as last time (<b>${fmtW(sg.last)}</b>). ${cap1(sg.why)}.`;
+  return '';
 }
 function itemHTML(date, it, idx) {
   if (!EX[it.ex]) return '';
@@ -784,7 +784,7 @@ function itemHTML(date, it, idx) {
     : sg.back || sg.moved ? `<span class="back-sug">${sg.kg === sg.last ? 'Same weight' : sg.kg < sg.last ? `Lighter today: <b>${fmtW(sg.kg)}</b>` : `Heavier today: <b>${fmtW(sg.kg)}</b>`}. ${cap1(sg.why)}.</span>`
     : sg.up ? `<span class="up-sug">↑ Ready to increase to <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
     : sg.down ? `<span class="down-sug">↓ Try <b>${fmtW(sg.kg)}</b>: ${sg.why}</span><button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`
-    : sg.last != null ? `Same as last time (<b>${fmtW(sg.last)}</b>). ${cap1(sg.why)}.`
+    : sg.last != null ? ''
     : sg.kg != null ? `Starting estimate: <b>${fmtW(sg.kg)}</b>${sg.ids?.length ? `, based on your ${orList(sg.ids)}` : ''}. If the first set is much too easy or hard, change it.` : '';
   const at = it.sets.findIndex(s => !s.done), rest = restFor(it), mySet = MS.line(ex, it.focus, n && nDone === n);
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
