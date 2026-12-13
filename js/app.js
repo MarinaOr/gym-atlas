@@ -867,11 +867,11 @@ function itemHTML(date, it, idx) {
   // the whole circuit at a glance: one row per exercise, one dot per round
   const cHead = !cFirst ? '' : (() => {
     const done = cNow == null;
-    const dots = it => Array.from({ length: cAll }, (_, r) => `<i class="${it.sets[r]?.done ? 'on' : r === cRound && !done ? 'cur' : ''} ${r >= it.sets.length ? 'none' : ''}"></i>`).join('');
     return `<div class="circ-head"><span class="circ-ic">${small(ICON.repeat, 18)}</span><div class="circ-t"><b>${esc(C.name)}</b><span>${done ? `All ${cAll} rounds done` : `Round ${cRound + 1} of ${cAll}`} · ${CL.length} exercises · rest ${C.rest || 60} s after each round</span></div>
       <div class="circ-btns"><button class="btn sm" data-act="circ-round" data-v="-1" aria-label="One round less">−</button><button class="btn sm" data-act="circ-round" data-v="1" aria-label="One round more">+</button><button class="icon-btn" data-act="circ-menu" aria-label="More about this circuit">${ICON.more}</button></div></div>
-      <div class="circ-grid" role="list">${CL.map((k, n) => `<button class="cg-row ${k === cNow ? 'now' : ''} ${items[k].sets.every(x => x.done) ? 'fin' : ''}" role="listitem" data-act="circ-go" data-i="${k}"><span class="cg-n">${n + 1}</span><span class="cg-name"><b>${esc(EX[items[k].ex]?.name || '')}</b><small>${esc(items[k].reps)}${k === cNow ? ' · now' : ''}</small></span><span class="cg-dots" aria-label="${items[k].sets.filter(x => x.done).length} of ${items[k].sets.length} rounds done">${dots(items[k])}</span></button>`).join('')}</div>
-      ${done ? '' : `<button class="btn primary block cf-go" data-act="cf-open" data-id="${C.id}">${small(ICON.play, 16)} Follow the circuit</button>`}`;
+      ${circMatrix(date, getSession(date), C.id, false)}
+      <p class="note cf-tip">Tap a box when that exercise is done in that round; tap it again to take it back.</p>
+      ${done ? '' : `<button class="btn block cf-go" data-act="cf-open" data-id="${C.id}">${small(ICON.grow, 16)} Only the circuit, full screen</button>`}`;
   })();
   return `<div class="item ${n && nDone === n ? 'complete' : ''} ${C ? 'in-circ' : ''} ${cFirst ? 'circ-first' : ''} ${cLast ? 'circ-last' : ''} ${C && idx === cNow ? 'circ-now' : ''}" data-idx="${idx}">${cHead}${C ? `<div class="circ-tag"><span>${CL.indexOf(idx) + 1} of ${CL.length}</span>${idx === cNow ? '<b>Now</b>' : ''}</div>` : ''}
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
@@ -919,28 +919,40 @@ function goalHTML(date, s) {
 // Minutes of the practice or long stretches after the workout, in place of its own stretching
 const afterMin = date => W.afterRows(date).reduce((n, x) => n + flowMin(x.f), 0);
 let curDate = null;
-// ---------- following a circuit ----------
-// Only the circuit, as a grid: one row per exercise, one column per round. A tap on a box ticks that exercise in that
-// round (a tap on a ticked one takes it back); the countdown after it runs as usual: a short change, the rest after a round.
-let follow = null;          // { date, id }
-function followHTML(date, s, id) {
-  const L = members(s.items, id), C = s.items[L[0]].circ, items = s.items, R = Math.max(...L.map(k => items[k].sets.length)), round = roundOf(items, id);
+// The circuit as a grid: one row per exercise, one column per round. A tap on a box ticks that exercise in that round
+// (a tap on a ticked one takes it back). In the workout a tap on an exercise goes to its card; while following, it
+// opens its weight and reps.
+function circMatrix(date, s, id, following) {
+  const L = members(s.items, id), items = s.items, R = Math.max(...L.map(k => items[k].sets.length)), round = roundOf(items, id);
   const now = L.find(k => items[k].sets.filter(x => x.done).length === round && items[k].sets.length > round), done = now == null;
   const what = (it, d) => { const x = it.sets.find(y => !y.done) || it.sets[it.sets.length - 1], w = x.w ?? d.w, r = x.r ?? d.r, hold = isHold(it.reps || EX[it.ex].reps);
     return `${r != null ? `${r}${hold ? ' s' : ' reps'}` : esc(it.reps)}${d.cardio ? '' : d.bw ? (w ? ` · +${fmtW(w)}` : '') : w != null ? ` · ${fmtW(w)}` : ' · set the weight'}`; };
-  const cell = (it, k, j) => {
+  // each box shows its reps and weight: what is planned for that round, or what was done once ticked
+  const cell = (it, k, j, d) => {
     const x = it.sets[j];
     if (!x) return '<span class="cf-cell none"></span>';
-    const hold = isHold(it.reps || EX[it.ex].reps), lbl = `${esc(EX[it.ex].name)}, round ${j + 1}`;
-    return `<button class="cf-cell ${x.done ? 'on' : k === now && j === round ? 'cur' : ''}" data-act="cf-tick" data-i="${k}" data-j="${j}" aria-pressed="${!!x.done}" aria-label="${lbl}${x.done ? ', done' : ''}">${x.done ? `${small(ICON.check, 18)}<small>${x.r ?? ''}${x.r != null && hold ? ' s' : ''}</small>` : k === now && j === round ? (hold ? small(ICON.play, 16) : '<small>now</small>') : ''}</button>`;
+    const hold = isHold(it.reps || EX[it.ex].reps), r = x.r ?? d.r, w = x.w ?? d.w, cur = !x.done && k === now && j === round;
+    const rTxt = r == null ? '' : `${r}${d.cardio ? ' min' : hold ? ' s' : ''}`;
+    const wTxt = d.cardio ? (w ? `${disp(w)} ${distUnit()}` : '') : d.bw ? (w ? `+${disp(w)} ${unit()}` : '') : w != null ? `${disp(w)} ${unit()}` : '';
+    const lbl = `${esc(EX[it.ex].name)}, round ${j + 1}: ${rTxt}${hold || d.cardio ? '' : ' reps'}${wTxt ? `, ${wTxt}` : ''}`;
+    return `<button class="cf-cell ${x.done ? 'on' : cur ? 'cur' : ''}" data-act="cf-tick" data-i="${k}" data-j="${j}" aria-pressed="${!!x.done}" aria-label="${lbl}${x.done ? ', done' : ''}">${x.done ? `<i class="cf-ic">${small(ICON.check, 13)}</i>` : cur && hold ? `<i class="cf-ic">${small(ICON.play, 11)}</i>` : ''}<b>${rTxt}</b>${wTxt ? `<small>${wTxt}</small>` : ''}</button>`;
   };
+  return `<div class="cf-grid ${following ? '' : 'inline'}" style="--rounds:${R}" role="grid">
+      <span class="cf-corner"></span>${Array.from({ length: R }, (_, j) => `<span class="cf-r ${j === round && !done ? 'cur' : ''}">${following ? '' : 'R'}${j + 1}</span>`).join('')}
+      ${L.map(k => { const it = items[k], d = itemDefaults(date, it); return `<button class="cf-ex ${k === now ? 'now' : ''}" data-act="${following ? 'cf-ex' : 'circ-go'}" data-i="${k}"><span class="fig-box">${thumb(withFocus(EX[it.ex], it.focus))}</span><span class="cf-n"><b>${esc(EX[it.ex].name)}</b><small>${what(it, d)}</small></span></button>${Array.from({ length: R }, (_, j) => cell(it, k, j, d)).join('')}`; }).join('')}
+    </div>`;
+}
+// ---------- following a circuit ----------
+// Only the circuit, as the grid, without the rest of the workout; the countdown after each box runs as usual:
+// a short change, the rest after a round.
+let follow = null;          // { date, id }
+function followHTML(date, s, id) {
+  const L = members(s.items, id), C = s.items[L[0]].circ, items = s.items, R = Math.max(...L.map(k => items[k].sets.length)), round = roundOf(items, id);
+  const done = !L.some(k => items[k].sets.filter(x => x.done).length === round && items[k].sets.length > round);
   return `<div class="cf">
     <div class="cf-head"><span class="circ-ic">${small(ICON.repeat, 20)}</span><div class="cf-t"><b>${esc(C.name)}</b><span>${done ? `All ${R} rounds done 🎉` : `Round ${round + 1} of ${R}`} · rest ${C.rest || 60} s after each round</span></div>
       <button class="btn sm" data-act="cf-close">Full workout</button></div>
-    <div class="cf-grid" style="--rounds:${R}" role="grid">
-      <span class="cf-corner"></span>${Array.from({ length: R }, (_, j) => `<span class="cf-r ${j === round && !done ? 'cur' : ''}">${j + 1}</span>`).join('')}
-      ${L.map(k => { const it = items[k], d = itemDefaults(date, it); return `<button class="cf-ex ${k === now ? 'now' : ''}" data-act="cf-ex" data-i="${k}"><span class="fig-box">${thumb(withFocus(EX[it.ex], it.focus))}</span><span class="cf-n"><b>${esc(EX[it.ex].name)}</b><small>${what(it, d)}</small></span></button>${Array.from({ length: R }, (_, j) => cell(it, k, j)).join('')}`; }).join('')}
-    </div>
+    ${circMatrix(date, s, id, true)}
     <p class="note">Tap a box when that exercise is done in that round, tap it again to take it back. Tap an exercise to change its weight or reps. After each box the countdown starts: a short change, and the rest after a round.</p>
     <button class="btn block" data-act="cf-close">${ICON.back} Back to the full workout</button></div>`;
 }
