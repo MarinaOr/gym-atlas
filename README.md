@@ -42,7 +42,8 @@ An installable Android web app (PWA) for the gym:
 - **Workout calendar**: load a plan onto any day, generate one, or build a custom workout on the spot.
 - **Logging**: weight and reps are pre-filled with the suggestion or last time's numbers, the same for every set ("All sets" row), and you can change any set. Last time's values are shown set by set.
 - **Workout time**: every plan and workout shows how long it takes: the sets, 2–3 minutes of rest between sets, setting up each exercise, warm-up and stretching.
-- **Cardio** is logged as minutes and distance (km, or miles with lb) and counted separately in Stats.
+- **Cardio** is logged as minutes and distance (km, or miles with lb) and counted separately in Stats. Each cardio exercise has a level: **Light, Moderate, Hard or Very hard**, with what it means on that machine (treadmill: walking on the flat, brisk walk or a slight incline, a steep incline or a jog, running; bike and rower in watts; stairs, elliptical and jump rope by pace) and the talk test to tell them apart. kcal follow the level's MET (from about 3.5 for walking on the flat to 10.5 for running), a vigorous level (6 MET or more) counts double toward your weekly cardio, and the next workout starts at last time's level. On the treadmill a logged distance gives your speed, which can only raise it.
+- **Workout photos**: once a workout is under way or done, add pictures to it (the machine's screen at the end, a watch summary, you after the workout), also straight from the *Workout complete* card. They are made smaller and kept on the phone, open full size with a tap, and go in the backup file.
 - **Move exercises**: every exercise in a workout has a move icon in its top right corner, next to the swap icon: up one, down one, to the start or to the end. In a circuit it moves inside the circuit; other exercises step over a circuit as one block.
 - **Workout day**: finished exercises turn gray, a celebration pops up when the whole workout is done, press and hold an exercise for 2 seconds to move it, and copy a workout to another day (weights start from last time, with a hint when it is time to go up). After each exercise you can say how many more reps you had left.
 - **Machine setup tips** for 47 machine and cable exercises (seat, pads, handles, pulley height).
@@ -136,6 +137,8 @@ Sets are counted the way the volume studies count them: fully for the main muscl
 | `js/agenda.js`, `js/weekviews.js` | What is on a day next to the workout, the link between workouts and challenges, moving days; their screens |
 | `js/likes.js` | Favourites, and what stays or changes from week to week |
 | `js/energy.js` | Activities outside the plans and kcal estimates |
+| `js/cardio.js` | Cardio levels per machine (MET, what each level means, the talk test) |
+| `js/photos.js` | Workout photos: made smaller, kept in IndexedDB, in and out of backups |
 | `js/mobility.js` | Warm-up and stretching routines: the moves, their order and the combinations |
 | `js/circuits.js` | Circuits (rounds) and the ready-made core circuits |
 | `js/flex.js`, `js/flows.js` | Mobility, flexibility and position moves; guided routines |

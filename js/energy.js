@@ -10,6 +10,7 @@ import { FLOW, flowMin, flowMet, flowSets, flowStretch, isAfter } from './flows.
 import { CHALLENGE, planOf, taskItem } from './challenges.js';
 import { flowsOn, challengesOn, ownSession } from './agenda.js';
 import { taskSets } from './weekmix.js';
+import { levelMet, paceMet } from './cardio.js';
 
 // met: [easy, moderate, hard]. strength: the part of the time that is strength work by default.
 // areas: what that strength work trains by default. rate: sets credited per strength minute (see activityEffect).
@@ -111,9 +112,6 @@ export function workMet(it) {
 }
 // kcal for one rep (or one second of a hold) while the set is going on
 export const kcalPerRep = (it, kg = bodyKg()) => workMet(it) * kg * SEC_PER_REP / 3600;
-const CARDIO_MET = { treadmill: 4.8, 'stationary-bike': 6.8, elliptical: 5, 'rowing-machine': 5, 'stair-climber': 9.3, 'jump-rope': 11 }; // 17358, 01200, 02048, 02071, 02065, 02068
-// treadmill with a logged distance: the MET follows the speed (km/h)
-const paceMet = v => (v >= 11.2 ? 11 : v >= 9.6 ? 9.3 : v >= 8 ? 8.5 : v >= 7.2 ? 7.5 : v >= 6.4 ? 5.8 : v >= 5.6 ? 4.8 : 3);
 const km = w => (unit() === 'lb' ? w * 2.20462 * 1.609 : w);   // distances are stored like weights
 const mid = ([a, b]) => (a + b) / 2;
 
@@ -128,7 +126,9 @@ export function exerciseKcal(it, kg = bodyKg(), onlyDone = false) {
   if (ex.rec.cardio) {
     return sets.reduce((m, x) => {
       const min = Number(x.r) || mid(exerciseTime({ ...it, sets: 1 }));
-      const met = it.ex === 'treadmill' && x.w ? paceMet(km(x.w) / (min / 60)) : CARDIO_MET[it.ex] || 5;
+      // the level you chose (cardio.js); on the treadmill a logged distance gives the speed, which can only raise it
+      const pace = it.ex === 'treadmill' && x.w ? paceMet(km(x.w) / (min / 60)) : 0;
+      const met = it.lvl == null && pace ? pace : Math.max(levelMet(it), pace);
       return m + met * kg * (min / 60);
     }, 0);
   }
@@ -145,7 +145,7 @@ export const planKcal = (items, kg = bodyKg()) => items.reduce((s, it) => s + ex
 export function countedItems(date) {
   const s = db.sessions[date];
   if (!s?.items?.length) return [];
-  const plan = it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps, ...(it.ch ? { ch: it.ch } : {}) });
+  const plan = it => ({ ex: it.ex, focus: it.focus || '', sets: it.sets.length, reps: it.reps, ...(it.ch ? { ch: it.ch } : {}), ...(it.lvl != null ? { lvl: it.lvl } : {}) });
   if (date >= today() && !s.done) return s.items.map(plan);
   if (!s.items.some(it => it.sets.some(x => x.done))) return s.done ? s.items.map(plan) : [];
   return s.items.map(it => {
