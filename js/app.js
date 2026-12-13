@@ -927,15 +927,19 @@ function circMatrix(date, s, id, following) {
   const now = L.find(k => items[k].sets.filter(x => x.done).length === round && items[k].sets.length > round), done = now == null;
   const what = (it, d) => { const x = it.sets.find(y => !y.done) || it.sets[it.sets.length - 1], w = x.w ?? d.w, r = x.r ?? d.r, hold = isHold(it.reps || EX[it.ex].reps);
     return `${r != null ? `${r}${hold ? ' s' : ' reps'}` : esc(it.reps)}${d.cardio ? '' : d.bw ? (w ? ` · +${fmtW(w)}` : '') : w != null ? ` · ${fmtW(w)}` : ' · set the weight'}`; };
-  const cell = (it, k, j) => {
+  // each box shows its reps and weight: what is planned for that round, or what was done once ticked
+  const cell = (it, k, j, d) => {
     const x = it.sets[j];
     if (!x) return '<span class="cf-cell none"></span>';
-    const hold = isHold(it.reps || EX[it.ex].reps), lbl = `${esc(EX[it.ex].name)}, round ${j + 1}`;
-    return `<button class="cf-cell ${x.done ? 'on' : k === now && j === round ? 'cur' : ''}" data-act="cf-tick" data-i="${k}" data-j="${j}" aria-pressed="${!!x.done}" aria-label="${lbl}${x.done ? ', done' : ''}">${x.done ? `${small(ICON.check, 18)}<small>${x.r ?? ''}${x.r != null && hold ? ' s' : ''}</small>` : k === now && j === round ? (hold ? small(ICON.play, 16) : '<small>now</small>') : ''}</button>`;
+    const hold = isHold(it.reps || EX[it.ex].reps), r = x.r ?? d.r, w = x.w ?? d.w, cur = !x.done && k === now && j === round;
+    const rTxt = r == null ? '' : `${r}${d.cardio ? ' min' : hold ? ' s' : ''}`;
+    const wTxt = d.cardio ? (w ? `${disp(w)} ${distUnit()}` : '') : d.bw ? (w ? `+${disp(w)} ${unit()}` : '') : w != null ? `${disp(w)} ${unit()}` : '';
+    const lbl = `${esc(EX[it.ex].name)}, round ${j + 1}: ${rTxt}${hold || d.cardio ? '' : ' reps'}${wTxt ? `, ${wTxt}` : ''}`;
+    return `<button class="cf-cell ${x.done ? 'on' : cur ? 'cur' : ''}" data-act="cf-tick" data-i="${k}" data-j="${j}" aria-pressed="${!!x.done}" aria-label="${lbl}${x.done ? ', done' : ''}">${x.done ? `<i class="cf-ic">${small(ICON.check, 13)}</i>` : cur && hold ? `<i class="cf-ic">${small(ICON.play, 11)}</i>` : ''}<b>${rTxt}</b>${wTxt ? `<small>${wTxt}</small>` : ''}</button>`;
   };
   return `<div class="cf-grid ${following ? '' : 'inline'}" style="--rounds:${R}" role="grid">
       <span class="cf-corner"></span>${Array.from({ length: R }, (_, j) => `<span class="cf-r ${j === round && !done ? 'cur' : ''}">${following ? '' : 'R'}${j + 1}</span>`).join('')}
-      ${L.map(k => { const it = items[k], d = itemDefaults(date, it); return `<button class="cf-ex ${k === now ? 'now' : ''}" data-act="${following ? 'cf-ex' : 'circ-go'}" data-i="${k}"><span class="fig-box">${thumb(withFocus(EX[it.ex], it.focus))}</span><span class="cf-n"><b>${esc(EX[it.ex].name)}</b><small>${what(it, d)}</small></span></button>${Array.from({ length: R }, (_, j) => cell(it, k, j)).join('')}`; }).join('')}
+      ${L.map(k => { const it = items[k], d = itemDefaults(date, it); return `<button class="cf-ex ${k === now ? 'now' : ''}" data-act="${following ? 'cf-ex' : 'circ-go'}" data-i="${k}"><span class="fig-box">${thumb(withFocus(EX[it.ex], it.focus))}</span><span class="cf-n"><b>${esc(EX[it.ex].name)}</b><small>${what(it, d)}</small></span></button>${Array.from({ length: R }, (_, j) => cell(it, k, j, d)).join('')}`; }).join('')}
     </div>`;
 }
 // ---------- following a circuit ----------
