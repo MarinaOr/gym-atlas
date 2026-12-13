@@ -11,6 +11,7 @@ const clock = s => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart
 const PHASE = ['red', 'yellow', 'green', 'over'];
 const TEXT = { red: 'Rest', yellow: 'Almost there', green: 'Ready', over: 'Go' };
 const HINT = { red: 'Breathe, it is still too soon', yellow: 'Fine for a lighter set', green: 'Recovered: start when you like', over: 'Time for the next set' };
+const ROUND = { red: 'Breathe, the next round comes soon', yellow: 'Almost rested', green: 'Rested: start the next round', over: 'Time for the next round' };
 const CHANGE = { red: 'Go there and set it up', yellow: 'Set it up, almost rested', green: 'Rested: start when you like', over: 'Time to start' };
 let R = null;        // { date, i, ex, t: [red until, yellow until, end] in s, t0, extra }
 let H = null;        // what the app provides: next(R) -> { i, label, sub, change (another exercise), pic } | null, done(R), beep, icons
@@ -82,7 +83,7 @@ function draw() {
   b.classList.toggle('change', !!n.change);
   b.innerHTML = `<div class="rb-top">
       <button class="rb-clock" data-act="rest-info" aria-label="How long to rest"><b></b></button>
-      <div class="rb-t"><b>${n.change ? 'Change exercise' : TEXT[p]}</b><span>${(n.change ? CHANGE : HINT)[p]}</span></div>
+      <div class="rb-t"><b>${n.round ? (p === 'over' ? TEXT[p] : 'Rest after the round') : n.change ? 'Change exercise' : TEXT[p]}</b><span>${(n.round ? ROUND : n.change ? CHANGE : HINT)[p]}</span></div>
       <button class="btn sm" data-act="rest-add" data-v="-30" aria-label="30 seconds less">−30</button>
       <button class="btn sm" data-act="rest-add" data-v="30" aria-label="30 seconds more">+30</button>
       <button class="icon-btn" data-act="rest-stop" aria-label="Stop the countdown">${H.icons.x}</button></div>

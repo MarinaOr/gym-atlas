@@ -849,7 +849,8 @@ function itemHTML(date, it, idx) {
     const dots = it => Array.from({ length: cAll }, (_, r) => `<i class="${it.sets[r]?.done ? 'on' : r === cRound && !done ? 'cur' : ''} ${r >= it.sets.length ? 'none' : ''}"></i>`).join('');
     return `<div class="circ-head"><span class="circ-ic">${small(ICON.repeat, 18)}</span><div class="circ-t"><b>${esc(C.name)}</b><span>${done ? `All ${cAll} rounds done` : `Round ${cRound + 1} of ${cAll}`} · ${CL.length} exercises · rest ${C.rest || 60} s after each round</span></div>
       <div class="circ-btns"><button class="btn sm" data-act="circ-round" data-v="-1" aria-label="One round less">−</button><button class="btn sm" data-act="circ-round" data-v="1" aria-label="One round more">+</button><button class="icon-btn" data-act="circ-menu" aria-label="More about this circuit">${ICON.more}</button></div></div>
-      <div class="circ-grid" role="list">${CL.map((k, n) => `<button class="cg-row ${k === cNow ? 'now' : ''} ${items[k].sets.every(x => x.done) ? 'fin' : ''}" role="listitem" data-act="circ-go" data-i="${k}"><span class="cg-n">${n + 1}</span><span class="cg-name"><b>${esc(EX[items[k].ex]?.name || '')}</b><small>${esc(items[k].reps)}${k === cNow ? ' · now' : ''}</small></span><span class="cg-dots" aria-label="${items[k].sets.filter(x => x.done).length} of ${items[k].sets.length} rounds done">${dots(items[k])}</span></button>`).join('')}</div>`;
+      <div class="circ-grid" role="list">${CL.map((k, n) => `<button class="cg-row ${k === cNow ? 'now' : ''} ${items[k].sets.every(x => x.done) ? 'fin' : ''}" role="listitem" data-act="circ-go" data-i="${k}"><span class="cg-n">${n + 1}</span><span class="cg-name"><b>${esc(EX[items[k].ex]?.name || '')}</b><small>${esc(items[k].reps)}${k === cNow ? ' · now' : ''}</small></span><span class="cg-dots" aria-label="${items[k].sets.filter(x => x.done).length} of ${items[k].sets.length} rounds done">${dots(items[k])}</span></button>`).join('')}</div>
+      ${done ? '' : `<button class="btn primary block cf-go" data-act="cf-open" data-id="${C.id}">${small(ICON.play, 16)} Follow the circuit</button>`}`;
   })();
   return `<div class="item ${n && nDone === n ? 'complete' : ''} ${C ? 'in-circ' : ''} ${cFirst ? 'circ-first' : ''} ${cLast ? 'circ-last' : ''} ${C && idx === cNow ? 'circ-now' : ''}" data-idx="${idx}">${cHead}${C ? `<div class="circ-tag"><span>${CL.indexOf(idx) + 1} of ${CL.length}</span>${idx === cNow ? '<b>Now</b>' : ''}</div>` : ''}
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
@@ -896,6 +897,31 @@ function goalHTML(date, s) {
 // Minutes of the practice or long stretches after the workout, in place of its own stretching
 const afterMin = date => W.afterRows(date).reduce((n, x) => n + flowMin(x.f), 0);
 let curDate = null;
+// ---------- following a circuit ----------
+// Only the circuit, as a grid: one row per exercise, one column per round. A tap on a box ticks that exercise in that
+// round (a tap on a ticked one takes it back); the countdown after it runs as usual: a short change, the rest after a round.
+let follow = null;          // { date, id }
+function followHTML(date, s, id) {
+  const L = members(s.items, id), C = s.items[L[0]].circ, items = s.items, R = Math.max(...L.map(k => items[k].sets.length)), round = roundOf(items, id);
+  const now = L.find(k => items[k].sets.filter(x => x.done).length === round && items[k].sets.length > round), done = now == null;
+  const what = (it, d) => { const x = it.sets.find(y => !y.done) || it.sets[it.sets.length - 1], w = x.w ?? d.w, r = x.r ?? d.r, hold = isHold(it.reps || EX[it.ex].reps);
+    return `${r != null ? `${r}${hold ? ' s' : ' reps'}` : esc(it.reps)}${d.cardio ? '' : d.bw ? (w ? ` · +${fmtW(w)}` : '') : w != null ? ` · ${fmtW(w)}` : ' · set the weight'}`; };
+  const cell = (it, k, j) => {
+    const x = it.sets[j];
+    if (!x) return '<span class="cf-cell none"></span>';
+    const hold = isHold(it.reps || EX[it.ex].reps), lbl = `${esc(EX[it.ex].name)}, round ${j + 1}`;
+    return `<button class="cf-cell ${x.done ? 'on' : k === now && j === round ? 'cur' : ''}" data-act="cf-tick" data-i="${k}" data-j="${j}" aria-pressed="${!!x.done}" aria-label="${lbl}${x.done ? ', done' : ''}">${x.done ? `${small(ICON.check, 18)}<small>${x.r ?? ''}${x.r != null && hold ? ' s' : ''}</small>` : k === now && j === round ? (hold ? small(ICON.play, 16) : '<small>now</small>') : ''}</button>`;
+  };
+  return `<div class="cf">
+    <div class="cf-head"><span class="circ-ic">${small(ICON.repeat, 20)}</span><div class="cf-t"><b>${esc(C.name)}</b><span>${done ? `All ${R} rounds done 🎉` : `Round ${round + 1} of ${R}`} · rest ${C.rest || 60} s after each round</span></div>
+      <button class="btn sm" data-act="cf-close">Full workout</button></div>
+    <div class="cf-grid" style="--rounds:${R}" role="grid">
+      <span class="cf-corner"></span>${Array.from({ length: R }, (_, j) => `<span class="cf-r ${j === round && !done ? 'cur' : ''}">${j + 1}</span>`).join('')}
+      ${L.map(k => { const it = items[k], d = itemDefaults(date, it); return `<button class="cf-ex ${k === now ? 'now' : ''}" data-act="cf-ex" data-i="${k}"><span class="fig-box">${thumb(withFocus(EX[it.ex], it.focus))}</span><span class="cf-n"><b>${esc(EX[it.ex].name)}</b><small>${what(it, d)}</small></span></button>${Array.from({ length: R }, (_, j) => cell(it, k, j)).join('')}`; }).join('')}
+    </div>
+    <p class="note">Tap a box when that exercise is done in that round, tap it again to take it back. Tap an exercise to change its weight or reps. After each box the countdown starts: a short change, and the rest after a round.</p>
+    <button class="btn block" data-act="cf-close">${ICON.back} Back to the full workout</button></div>`;
+}
 const OPEN_SETS = new Set(); // exercises whose individual sets are expanded ("date|index")
 function dayView(date) {
   curDate = date;
@@ -915,6 +941,8 @@ function dayView(date) {
     return;
   }
   if (tidy(s.items)) save();
+  if (follow && (follow.date !== date || !members(s.items, follow.id).length)) follow = null;
+  if (follow) { view.innerHTML = followHTML(date, s, follow.id); return; }
   const allDone = s.items.every(it => it.sets.every(x => x.done));
   view.innerHTML = `${nav}
     ${s.done ? `<div class="done-banner"><span>${small(ICON.okc, 18)} Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
@@ -1063,6 +1091,7 @@ function weekKcalHTML(start, T) {
     ${T.goals.some(g => ['lose', 'define', 'waist'].includes(g)) ? `<p class="note">For scale: the ACSM links about 1,200–2,000 kcal of exercise a week with not gaining weight, and about 2,000 or more with losing it. Food still matters most. <a class="fi-src" href="https://www.unm.edu/~lkravitz/Article%20folder/RegainUNM.html" target="_blank" rel="noopener">Source: Kravitz, review of ACSM 2009</a></p>` : ''}</div>`;
 }
 function refreshItem(idx) {
+  if (follow) { keepScroll(() => dayView(curDate)); return; }
   const s = getSession(curDate);
   const c = s?.items[idx]?.circ;
   if (c) { for (const k of members(s.items, c.id)) { const el = view.querySelector(`.item[data-idx="${k}"]`); if (el) el.outerHTML = itemHTML(curDate, s.items[k], k); } return; }      // the whole circuit: its tracker and "now" change too
@@ -1121,7 +1150,7 @@ function nextSet(R) {
     const i = order.find(k => s.items[k].sets.filter(x => x.done).length === round && s.items[k].sets.length > round);
     if (i != null) {
       const it = s.items[i], j = it.sets.findIndex(x => !x.done), d = itemDefaults(R.date, it), set = { w: it.sets[j].w ?? d.w, r: it.sets[j].r ?? d.r }, hold = isHold(it.reps || EX[it.ex].reps);
-      return { i, j, change: true, hold, swap: false, pic: thumb(withFocus(EX[it.ex], it.focus)), label: EX[it.ex].name, sub: `${esc(c.name)} · round ${j + 1} of ${it.sets.length}${set.r == null ? '' : hold ? ` · ${set.r} s` : ` · ${set.r} reps`}` };
+      return { i, j, change: true, round: L.indexOf(i) <= here, hold, swap: false, pic: thumb(withFocus(EX[it.ex], it.focus)), label: EX[it.ex].name, sub: `${esc(c.name)} · round ${j + 1} of ${it.sets.length}${set.r == null ? '' : hold ? ` · ${set.r} s` : ` · ${set.r} reps`}` };
     }
   }
   for (let k = 0; k < s.items.length; k++) {
@@ -2436,6 +2465,7 @@ const curItem = b => Number(b.closest('.item')?.dataset.idx);
 const ACT = {
   // the arrow at the top: one step back when that is where it leads, otherwise straight to the parent screen
   back(b) {
+    if (follow && location.hash.startsWith('#/day/')) { ACT['cf-close'](); return; }
     const to = b.dataset.to;
     if (NAV.depth > 0 && (!to || NAV.stack[NAV.depth - 1] === to)) window.history.back();
     else navReplace(to || '#/today');
@@ -2532,6 +2562,32 @@ const ACT = {
         close();
         if (o.dataset.circ === 'own') pickExercises('Exercises for the circuit', ids => { if (ids.length) put(() => ownCircuit(ids, newItem)); });
         else put(() => circuitItems(CIRCUIT[o.dataset.circ], newItem));
+      });
+    });
+  },
+  'cf-open'(b) { follow = { date: curDate, id: b.dataset.id }; dayView(curDate); window.scrollTo(0, 0); },
+  'cf-close'() { const id = follow?.id; follow = null; dayView(curDate); const k = members(getSession(curDate).items, id)[0]; view.querySelector(`.item[data-idx="${k}"]`)?.scrollIntoView({ block: 'start' }); },
+  'cf-tick'(b) {
+    const s = getSession(curDate), i = Number(b.dataset.i), j = Number(b.dataset.j), it = s.items[i], x = it?.sets[j];
+    if (!x) return;
+    if (x.done) { x.done = false; if (s.done) s.done = false; save(); syncCh(); if (restNow()?.i === i) stopRest(); keepScroll(() => dayView(curDate)); return; }
+    if (isHold(it.reps || EX[it.ex].reps) && j === it.sets.findIndex(y => !y.done)) { holdSet(curDate, i); return; }      // a hold: its timer first
+    tickSet(curDate, i, j);
+  },
+  // weight and reps for the rounds still to do
+  'cf-ex'(b) {
+    const s = getSession(curDate), i = Number(b.dataset.i), it = s.items[i], ex = EX[it.ex], d = itemDefaults(curDate, it), x = it.sets.find(y => !y.done) || it.sets[0], hold = isHold(it.reps || ex.reps);
+    const w = x.w ?? d.w, r = x.r ?? d.r;
+    sheet(`${sheetHead(esc(ex.name))}<div class="sheet-body">
+      <p class="note" style="margin-top:0">For the rounds still to do. Each round: ${esc(it.reps)}.</p>
+      ${d.cardio ? '' : `<div class="field"><label for="cf-w">${d.bw ? `Extra weight (${unit()})` : `Weight (${unit()})`}</label><input id="cf-w" type="number" inputmode="decimal" step="any" min="0" value="${w == null ? '' : disp(w)}"></div>`}
+      <div class="field"><label for="cf-r">${hold ? 'Seconds' : 'Reps'}</label><input id="cf-r" type="number" inputmode="numeric" min="0" value="${r ?? ''}"></div>
+      <button class="btn primary block" data-s="ok">Save</button>
+      <a class="btn block" style="margin-top:8px" href="${exHref(ex.id, it.focus)}">${small(ICON.info, 16)} How to do it</a></div>`, (el, close) => {
+      el.querySelector('[data-s="ok"]').addEventListener('click', () => {
+        const wv = el.querySelector('#cf-w')?.value, rv = el.querySelector('#cf-r').value;
+        for (const y of it.sets) if (!y.done) { if (wv != null && wv !== '') y.w = toKg(wv); if (rv !== '') y.r = Math.round(Number(rv)); }
+        save(); close(); keepScroll(() => dayView(curDate));
       });
     });
   },
