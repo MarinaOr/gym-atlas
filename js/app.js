@@ -137,6 +137,9 @@ const ICON = {
   trash: I('<path d="M4 7h16M10 11v6M14 11v6M9 7V4.5h6V7M6 7l1 12.5a1.5 1.5 0 0 0 1.5 1.5h7a1.5 1.5 0 0 0 1.5-1.5L18 7"/>'),
   up: I('<path d="m6 15 6-6 6 6"/>'),
   down: I('<path d="m6 9 6 6 6-6"/>'),
+  updown: I('<path d="m8 9 4-4 4 4M8 15l4 4 4-4"/>'),
+  top: I('<path d="M6 4h12M7 14l5-5 5 5M12 9v11"/>'),
+  bottom: I('<path d="M6 20h12M7 10l5 5 5-5M12 15V4"/>'),
   close: I('<path d="M6 6l12 12M18 6 6 18"/>'),
   cal: I('<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>'),
   swap: I('<path d="M4 8h13l-4-4M20 16H7l4 4"/>'),
@@ -794,18 +797,24 @@ function itemHTML(date, it, idx) {
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
   const C = it.circ, CL = C ? members(getSession(date).items, C.id) : [], cFirst = C && CL[0] === idx, cLast = C && CL[CL.length - 1] === idx;
+  const items = getSession(date).items, cRound = C ? roundOf(items, C.id) : 0, cAll = C ? Math.max(...CL.map(k => items[k].sets.length)) : 0;
+  const cNow = C ? CL.find(k => items[k].sets.filter(x => x.done).length === cRound && items[k].sets.length > cRound) : null;
+  // the whole circuit at a glance: one row per exercise, one dot per round
   const cHead = !cFirst ? '' : (() => {
-    const items = getSession(date).items, r = roundOf(items, C.id), all = Math.max(...CL.map(k => items[k].sets.length)), done = CL.every(k => items[k].sets.every(x => x.done));
-    return `<div class="circ-head"><span class="circ-ic">${small(ICON.repeat || ICON.swap, 18)}</span><div class="circ-t"><b>${esc(C.name)}</b><span>${all} round${all > 1 ? 's' : ''} of ${CL.length} exercises · ${done ? 'done' : `round ${Math.min(r + 1, all)} of ${all}`} · rest ${C.rest || 60} s after each round</span></div>
-      <div class="circ-btns"><button class="btn sm" data-act="circ-round" data-v="-1" aria-label="One round less">−</button><button class="btn sm" data-act="circ-round" data-v="1" aria-label="One round more">+</button><button class="icon-btn" data-act="circ-menu" aria-label="More about this circuit">${ICON.more}</button></div></div>`;
+    const done = cNow == null;
+    const dots = it => Array.from({ length: cAll }, (_, r) => `<i class="${it.sets[r]?.done ? 'on' : r === cRound && !done ? 'cur' : ''} ${r >= it.sets.length ? 'none' : ''}"></i>`).join('');
+    return `<div class="circ-head"><span class="circ-ic">${small(ICON.repeat, 18)}</span><div class="circ-t"><b>${esc(C.name)}</b><span>${done ? `All ${cAll} rounds done` : `Round ${cRound + 1} of ${cAll}`} · ${CL.length} exercises · rest ${C.rest || 60} s after each round</span></div>
+      <div class="circ-btns"><button class="btn sm" data-act="circ-round" data-v="-1" aria-label="One round less">−</button><button class="btn sm" data-act="circ-round" data-v="1" aria-label="One round more">+</button><button class="icon-btn" data-act="circ-menu" aria-label="More about this circuit">${ICON.more}</button></div></div>
+      <div class="circ-grid" role="list">${CL.map((k, n) => `<button class="cg-row ${k === cNow ? 'now' : ''} ${items[k].sets.every(x => x.done) ? 'fin' : ''}" role="listitem" data-act="circ-go" data-i="${k}"><span class="cg-n">${n + 1}</span><span class="cg-name"><b>${esc(EX[items[k].ex]?.name || '')}</b><small>${esc(items[k].reps)}${k === cNow ? ' · now' : ''}</small></span><span class="cg-dots" aria-label="${items[k].sets.filter(x => x.done).length} of ${items[k].sets.length} rounds done">${dots(items[k])}</span></button>`).join('')}</div>`;
   })();
-  return `<div class="item ${n && nDone === n ? 'complete' : ''} ${C ? 'in-circ' : ''} ${cFirst ? 'circ-first' : ''} ${cLast ? 'circ-last' : ''}" data-idx="${idx}">${cHead}
+  return `<div class="item ${n && nDone === n ? 'complete' : ''} ${C ? 'in-circ' : ''} ${cFirst ? 'circ-first' : ''} ${cLast ? 'circ-last' : ''} ${C && idx === cNow ? 'circ-now' : ''}" data-idx="${idx}">${cHead}${C ? `<div class="circ-tag"><span>${CL.indexOf(idx) + 1} of ${CL.length}</span>${idx === cNow ? '<b>Now</b>' : ''}</div>` : ''}
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${W.mark(ex.id)}${it.ch ? '' : levelBadge(ex.id)}${focusSel}
         <div class="meta">${C ? `Each round <b>${esc(it.reps)}</b>` : `Target <b>${it.sets.length} × ${esc(it.reps)}</b>${rest ? ` · <button class="rest-in" data-act="rest-info">rest ${restText(rest)}</button>` : ''}`} · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
         ${aimLine}${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
         <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Your level: ${myLevel(ex)}, change">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button>`}
-        ${MS.link(ex, it.focus, !!mySet)}${it.ch || nDone === n || getSession(date)?.done ? '' : `<button class="setup-link" data-act="day-swap" aria-label="Swap ${ex.name} for a similar exercise">${small(ICON.swap, 13)} Swap</button>`}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div></div>
+        ${MS.link(ex, it.focus, !!mySet)}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div>
+      <div class="item-tools"><button class="icon-btn sm" data-act="move-item" aria-label="Move ${esc(ex.name)}" title="Move">${small(ICON.updown, 19)}</button>${it.ch || nDone === n || getSession(date)?.done ? '' : `<button class="icon-btn sm" data-act="day-swap" aria-label="Swap ${esc(ex.name)} for a similar exercise" title="Swap">${small(ICON.swap, 19)}</button>`}</div></div>
     ${mySet}${barBox(ex, curW[Math.max(0, at)], 'sm')}
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : ex.rec.assist ? `Help ${unit()}` : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     ${!cardio && n && nDone === n ? `<div class="feel"><span>How many more ${timed ? 'could you do' : 'reps could you do'}?</span><div class="seg">${[['hard', timed ? 'None' : '0–1'], ['ok', timed ? 'A little' : '2–3'], ['easy', timed ? 'A lot' : '4 or more']].map(([v, l]) => `<button data-act="feel" data-v="${v}" class="${it.feel === v ? 'on' : ''}" aria-pressed="${it.feel === v}">${l}</button>`).join('')}</div></div>` : ''}
@@ -1012,6 +1021,8 @@ function weekKcalHTML(start, T) {
 }
 function refreshItem(idx) {
   const s = getSession(curDate);
+  const c = s?.items[idx]?.circ;
+  if (c) { for (const k of members(s.items, c.id)) { const el = view.querySelector(`.item[data-idx="${k}"]`); if (el) el.outerHTML = itemHTML(curDate, s.items[k], k); } return; }      // the whole circuit: its tracker and "now" change too
   const el = view.querySelector(`.item[data-idx="${idx}"]`);
   if (el) el.outerHTML = itemHTML(curDate, s.items[idx], idx);
 }
@@ -2477,6 +2488,8 @@ const ACT = {
       });
     });
   },
+  'circ-go'(b) { view.querySelector(`.item[data-idx="${b.dataset.i}"]`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+  'move-item'(b) { moveSheet2(curItem(b), false); },
   'circ-round'(b) {
     const s = getSession(curDate), c = s.items[curItem(b)].circ, L = members(s.items, c.id), v = Number(b.dataset.v);
     for (const k of L) {
@@ -2491,6 +2504,7 @@ const ACT = {
     sheet(`${sheetHead(esc(c.name))}<div class="sheet-body menu">
       <label class="sw-row"><span>Rest after each round</span><select data-crest>${[30, 45, 60, 75, 90, 120].map(v => `<option value="${v}" ${v === (c.rest || 60) ? 'selected' : ''}>${v} s</option>`).join('')}</select></label>
       <button class="opt" data-c="add"><span class="ic">${ICON.plus}</span><div><b>Add an exercise</b><span>At the end of each round</span></div></button>
+      <button class="opt" data-c="move"><span class="ic">${ICON.updown}</span><div><b>Move the circuit</b><span>Up, down, to the start or the end of the workout</span></div></button>
       <button class="opt" data-c="split"><span class="ic">${ICON.swap}</span><div><b>Do them one by one</b><span>All sets of each exercise, with the usual rests</span></div></button>
       <button class="opt" data-c="rm"><span class="ic">${ICON.trash}</span><div><b>Remove the circuit</b><span>Takes its exercises out of this workout</span></div></button></div>`, (el, close) => {
       el.querySelector('[data-crest]').addEventListener('change', e => { for (const k of L()) s.items[k].circ.rest = Number(e.target.value); c.rest = Number(e.target.value); save(); keepScroll(() => dayView(curDate)); });
@@ -2498,6 +2512,7 @@ const ACT = {
         const o = e.target.closest('[data-c]');
         if (!o) return;
         close();
+        if (o.dataset.c === 'move') { moveSheet2(L()[0], true); return; }
         if (o.dataset.c === 'add') pickExercises(`Add to ${esc(c.name)}`, ids => {
           const at = L().pop() + 1, n = s.items[at - 1].sets.length;
           s.items.splice(at, 0, ...ids.map(id => ({ ...newItem(id, n), circ: { ...c } })));
@@ -3039,6 +3054,43 @@ function addToPlan(id, ids) {
   const t = getTemplate(id);
   for (const ex of ids) t.items.push({ ex, focus: '', ...goalShape(ex, '', today()) });
   save(); planView(id);
+}
+
+// ---------- move with buttons ----------
+// The workout as blocks: an exercise on its own, or all exercises of a circuit together
+const unitsOf = items => { const out = []; for (const [i, it] of items.entries()) { const last = out[out.length - 1]; if (it.circ && last && items[last[0]].circ?.id === it.circ.id) last.push(i); else out.push([i]); } return out; };
+// whole: move the circuit of item i as one block. An exercise of a circuit moves inside its circuit;
+// any other exercise moves past a circuit in one step.
+function moveItem(i, where, whole) {
+  const s = getSession(curDate), it = s.items[i], inC = it.circ && !whole;
+  const list = inC ? members(s.items, it.circ.id).map(k => [k]) : unitsOf(s.items);
+  const at = list.findIndex(u => u.includes(i)), to = where === 'top' ? 0 : where === 'bottom' ? list.length - 1 : at + (where === 'up' ? -1 : 1);
+  if (to < 0 || to >= list.length || to === at) return false;
+  const units = list.map(u => u.map(k => s.items[k]));
+  units.splice(to, 0, units.splice(at, 1)[0]);
+  if (inC) { const L = members(s.items, it.circ.id), flat = units.flat(); L.forEach((k, n) => { s.items[k] = flat[n]; }); }
+  else s.items.splice(0, s.items.length, ...units.flat());
+  for (const k of [...OPEN_SETS]) if (k.startsWith(curDate + '|')) OPEN_SETS.delete(k);
+  save();
+  return s.items.indexOf(it);
+}
+function moveSheet2(i, whole) {
+  const s = getSession(curDate), it = s.items[i], inC = it.circ && !whole;
+  const list = inC ? members(s.items, it.circ.id).map(k => [k]) : unitsOf(s.items), at = list.findIndex(u => u.includes(i)), n = list.length;
+  const name = whole ? esc(it.circ.name) : esc(EX[it.ex].name), where = inC ? 'of the circuit' : 'of the workout';
+  const opts = [['top', ICON.top, 'To the start', `First ${where}`], ['up', ICON.up, 'Up one', ''], ['down', ICON.down, 'Down one', ''], ['bottom', ICON.bottom, 'To the end', `Last ${where}`]];
+  sheet(`${sheetHead(`Move ${name}`)}<div class="sheet-body menu"><p class="note" style="margin-top:0">Now ${at + 1} of ${n} ${where}.</p>
+    ${opts.map(([v, ic, l, sub]) => `<button class="opt" data-mv="${v}" ${(v === 'top' || v === 'up') && at === 0 || (v === 'bottom' || v === 'down') && at === n - 1 ? 'disabled' : ''}><span class="ic">${ic}</span><div><b>${l}</b>${sub ? `<span>${sub}</span>` : ''}</div></button>`).join('')}</div>`, (el, close) => {
+    el.addEventListener('click', e => {
+      const o = e.target.closest('[data-mv]');
+      if (!o || o.disabled) return;
+      close();
+      const k = moveItem(i, o.dataset.mv, whole);
+      if (k === false) return;
+      dayView(curDate);
+      setTimeout(() => { const box = view.querySelector(`.item[data-idx="${whole ? members(getSession(curDate).items, it.circ.id)[0] : k}"]`); box?.scrollIntoView({ block: 'center', behavior: 'smooth' }); box?.classList.add('moved'); }, 60);
+    });
+  });
 }
 
 // ---------- drag to reorder ----------
