@@ -30,7 +30,9 @@ function load() {
   return DEFAULT();
 }
 export const db = load();
-export function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+// beforeSave: functions that tidy up db each time it is saved (see app.js: workout names follow what is in them)
+export const beforeSave = [];
+export function save() { for (const f of beforeSave) f(db); localStorage.setItem(KEY, JSON.stringify(db)); }
 export function replaceAll(data) {
   const d = { ...DEFAULT(), ...data, profile: { ...DEFAULT().profile, ...(data.profile || {}) } };
   for (const k of Object.keys(db)) delete db[k];
