@@ -16,6 +16,8 @@ import { CHALLENGE, activeChallenges, planOf, taskItem } from './challenges.js';
 import { mixWeek } from './weekmix.js';
 import { prefFor, varied } from './likes.js';
 import { evaluate, evaluateWeek, cardioMinutes } from './plancheck.js';
+import { LEVELS as EFFORT, levelsOf, levelOf as cardioLevel } from './cardio.js';
+import { addPhoto, removePhoto, showPhotos, photoURL, photoBackup, restorePhotos } from './photos.js';
 import './setup.js';
 import setupViews, { parseHeight, showLen, readLen, okLeg, fmtHeight } from './mysetup.js';
 import { patternName } from './moves.js';
@@ -124,6 +126,7 @@ const levelBadge = exId => (tooHard(exId) ? `<span class="lvl-badge" title="Hard
 const I = (d, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
 // One icon family: 24 px grid, 2 px rounded strokes (same style as the bottom bar).
 const ICON = {
+  camera: I('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>'),
   back: I('<path d="m15 18-6-6 6-6"/>'),
   next: I('<path d="m9 18 6-6-6-6"/>'),
   play: I('<path d="M7 4.5v15a1 1 0 0 0 1.5.9l12-7.5a1 1 0 0 0 0-1.7l-12-7.5A1 1 0 0 0 7 4.5z" fill="currentColor"/>'),
@@ -798,6 +801,21 @@ function assistLine(sg) {
   if (sg.down) return `<span class="down-sug">↑ Take more help: <b>${fmtW(sg.kg)}</b>: ${sg.why}</span>${use}`;
   return '';
 }
+// How hard the cardio is: one level for the exercise, with what it means on this machine
+function levelHTML(it) {
+  const L = levelsOf(it.ex), k = cardioLevel(it), x = L[k], vig = x.met >= 6;
+  return `<div class="lvl"><div class="seg lvl-seg" role="group" aria-label="How hard">${EFFORT.map((l, i) => `<button data-act="cardio-lvl" data-v="${i}" class="${i === k ? 'on' : ''}" aria-pressed="${i === k}">${l.name}</button>`).join('')}</div>
+    <p class="lvl-how"><b>${esc(x.how)}</b>. Talk test: ${EFFORT[k].talk}. ≈ ${x.met} MET${it.lvl == null ? '' : vig ? ' · each minute counts double toward your weekly cardio' : ''}.</p>
+    <details class="lvl-all"><summary>What the levels mean on the ${esc(EX[it.ex].name.toLowerCase())}</summary><ul>${L.map((y, i) => `<li><b>${EFFORT[i].name}</b> · ${esc(y.how)} <span class="muted">(≈ ${y.met} MET)</span></li>`).join('')}</ul>
+      <p class="note">kcal and your weekly cardio minutes follow the level. ${it.ex === 'treadmill' ? 'Log the distance too and the speed is checked: a fast pace raises it. ' : ''}Not sure? Use the talk test.</p></details></div>`;
+}
+// A cardio exercise without a level starts at last time's
+function fillLevels(date, s) {
+  let n = 0;
+  if (s.done || date < today()) return 0;
+  for (const it of s.items) if (isCardio(it.ex) && it.lvl == null && !it.sets.some(x => x.done)) { const l = lastPerf(it.ex, date)?.lvl; if (l != null) { it.lvl = l; n++; } }
+  return n;
+}
 function itemHTML(date, it, idx) {
   if (!EX[it.ex]) return '';
   const { ex, last, sg, bw, w: defW, r: defR, cardio, tip } = itemDefaults(date, it);
@@ -829,7 +847,7 @@ function itemHTML(date, it, idx) {
       ${box(`<input data-f="r" class="${s.r == null ? 'dflt' : ''}" type="number" inputmode="numeric" min="0" value="${curR[i] ?? ''}" aria-label="${rLbl} set ${i + 1}">`, s.done || !aimR ? null : aimR[i], curR[i] ?? '', 'r', i)}
       <button class="chk" data-act="set-done" aria-label="Mark set ${i + 1} done">${ICON.check}</button></div>`;
   }).join('');
-  const sugLine = n && nDone === n ? '' : it.ch ? `<span class="ch-badge">${CHALLENGE[it.ch]?.emoji || ''} ${esc(CHALLENGE[it.ch]?.name || 'Challenge')}</span> Tick it once, it counts in both.` : cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}. Go a little longer or a little further.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
+  const sugLine = n && nDone === n ? '' : it.ch ? `<span class="ch-badge">${CHALLENGE[it.ch]?.emoji || ''} ${esc(CHALLENGE[it.ch]?.name || 'Challenge')}</span> Tick it once, it counts in both.` : cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}${last.lvl != null ? `, ${EFFORT[last.lvl].name.toLowerCase()}` : ''}. Go a little longer, a little further or a level up.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
     : bw ? (tip ? `<span class="${tip.up ? 'up-sug' : tip.back ? 'back-sug' : ''}">${tip.text}</span>` : ex.rec.band ? `Suggested: ${bandRec(ex)}` : 'Bodyweight. Log any added weight.')
     : sg.assist ? assistLine(sg)
     : sg.back || sg.moved ? `<span class="back-sug">${sg.kg === sg.last ? 'Same weight' : sg.kg < sg.last ? `Lighter today: <b>${fmtW(sg.kg)}</b>` : `Heavier today: <b>${fmtW(sg.kg)}</b>`}. ${cap1(sg.why)}.</span>`
@@ -860,6 +878,7 @@ function itemHTML(date, it, idx) {
         <div class="links">${MS.link(ex, it.focus, !!mySet)}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div>
       <div class="item-tools"><button class="icon-btn sm" data-act="move-item" aria-label="Move ${esc(ex.name)}" title="Move">${small(ICON.updown, 19)}</button>${it.ch || nDone === n || getSession(date)?.done ? '' : `<button class="icon-btn sm" data-act="day-swap" aria-label="Swap ${esc(ex.name)} for a similar exercise" title="Swap">${small(ICON.swap, 19)}</button>`}</div></div>
     ${mySet}${barBox(ex, curW[Math.max(0, at)], 'sm')}
+    ${cardio ? levelHTML(it) : ''}
     <div class="sets"><div class="set-row hdr"><span></span><span>${open ? 'Set · last' : ''}</span><span style="text-align:center">${cardio ? distUnit() : ex.rec.assist ? `Help ${unit()}` : `${bw ? '+' : ''}${unit()}`}</span><span style="text-align:center">${cardio ? 'Min' : timed ? 'Sec' : 'Reps'}</span><span></span></div>${allRow}${rows}</div>
     ${!cardio && n && nDone === n ? `<div class="feel"><span>How many more ${timed ? 'could you do' : 'reps could you do'}?</span><div class="seg">${[['hard', timed ? 'None' : '0–1'], ['ok', timed ? 'A little' : '2–3'], ['easy', timed ? 'A lot' : '4 or more']].map(([v, l]) => `<button data-act="feel" data-v="${v}" class="${it.feel === v ? 'on' : ''}" aria-pressed="${it.feel === v}">${l}</button>`).join('')}</div></div>` : ''}
     ${at >= 0 && !cardio && date === today() ? (isHold(it.reps || ex.reps)
@@ -940,12 +959,12 @@ function dayView(date) {
       <button class="opt" data-act="pick-ex"><span class="ic">${ICON.dumbbell}</span><div><b>Build a custom workout</b><span>Pick exercises from the library</span></div></button>`;
     return;
   }
-  if (tidy(s.items)) save();
+  if (tidy(s.items) | fillLevels(date, s)) save();
   if (follow && (follow.date !== date || !members(s.items, follow.id).length)) follow = null;
   if (follow) { view.innerHTML = followHTML(date, s, follow.id); return; }
   const allDone = s.items.every(it => it.sets.every(x => x.done));
   view.innerHTML = `${nav}
-    ${s.done ? `<div class="done-banner"><span>${small(ICON.okc, 18)} Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
+    ${s.done ? `<div class="done-banner"><span>${small(ICON.okc, 18)} Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>${photosHTML(s)}` : ''}
     <input class="name-in" id="day-name" value="${esc(s.name)}" aria-label="Workout name">
     <div id="day-sum">${daySummary(date)}</div>
     ${backHTML(date, s)}${goalHTML(date, s)}
@@ -956,8 +975,19 @@ function dayView(date) {
     ${W.afterHTML(date) || routineHTML(date, s, 'stretch')}
     <button class="btn block check-btn" data-act="day-check">${small(ICON.shield)} Check this workout</button>
     ${!s.done ? `<button class="btn ${allDone ? 'primary' : ''} block lg" style="margin-top:10px" data-act="toggle-done">${small(ICON.check)} Finish workout</button>` : ''}
+    ${s.done ? '' : photosHTML(s)}
     ${!s.done && !setsDone(s) ? `<button class="btn block" style="margin-top:8px" data-act="move-day" data-date="${date}">${small(ICON.cal)} Move to another day</button>${date < t ? '' : switchBtn(date)}` : ''}
     ${W.extrasHTML(date)}${activitiesHTML(date)}`;
+  showPhotos(view);
+}
+// Pictures of the workout once it is under way or done: the machine's screen, a watch summary...
+function photosHTML(s) {
+  const L = s.photos || [];
+  if (!L.length && !s.done && !setsDone(s)) return '';
+  return `<section class="sec day-photos" id="day-photos"><h2>Photos</h2>
+    ${L.length ? `<div class="ph-grid">${L.map(p => `<button class="ph" data-act="photo-view" data-id="${esc(p.id)}" aria-label="Open the photo"><img data-photo="${esc(p.id)}" alt="Workout photo"></button>`).join('')}</div>`
+      : `<p class="note">Keep a picture of what you did: the machine's screen at the end (time, distance, kcal), your watch's summary, or you after the workout. It stays on this phone.</p>`}
+    <label class="btn block ph-add">${small(ICON.camera, 17)} ${L.length ? 'Add another photo' : 'Add a photo'}<input type="file" id="photo-add" accept="image/*" multiple hidden></label></section>`;
 }
 const switchBtn = date => `<button class="btn block" style="margin:8px 0" data-act="switch-day" data-date="${date}">${small(ICON.swap)} Switch with another day</button>`;
 // Time, energy and sets for the day at a glance; "Details" explains both estimates.
@@ -1078,7 +1108,7 @@ function kcalInfo() {
     <p class="small">kcal = MET × your weight × hours. A MET says how many times more energy something takes than sitting still; the values come from the <a href="https://pacompendium.com/" target="_blank" rel="noopener" style="color:var(--accent)">2024 Compendium of Physical Activities</a>.</p>
     <ul class="cues"><li><b>Per exercise, from the reps.</b> Each set counts its reps (the ones you log, or the middle of the target) at about 3.5 s each, or the seconds of a hold. That time is counted at 8 MET for squats, hinges, lunges and hip thrusts, 6 MET for presses, rows and pull-ups, and 5 MET for single-joint and core moves. The rests and set-up count at 2.5 MET. A typical workout comes out at about 3.5 MET overall, the Compendium's value for weight training.</li>
     <li>So more reps or more sets means more kcal, and harder movements burn more per rep. The weight on the bar is not used.</li>
-    <li>Cardio uses the machine's MET; on the treadmill a logged distance sets the pace.</li>
+    <li>Cardio uses the level you pick on each machine: Light, Moderate, Hard or Very hard, each with its own MET (walking on the flat is about 3.5, up a steep incline about 8, running 10 or more). On the treadmill a logged distance gives your speed, which can raise it.</li>
     <li>Weight used: <b>${fmtW(bodyKg())}</b>${latestBody() ? ', from your latest scale measurement' : ', from your profile'}. Warm-up and stretching are left out. The numbers include what your body burns at rest.</li></ul>
     <p class="note">The split per exercise is this app's own estimate. It is the same for everyone of your weight; fitness, body composition and how long you really rest all change it, so use it to compare exercises, sessions and weeks rather than as an exact number.</p></div>`);
 }
@@ -1246,9 +1276,10 @@ function celebrate(s) {
   const vol = lifts.reduce((n, it) => n + it.sets.filter(x => x.done).reduce((m, x) => m + (x.w || 0) * (x.r || 0), 0), 0);
   const cmin = s.items.filter(it => isCardio(it.ex)).reduce((n, it) => n + it.sets.filter(x => x.done).reduce((m, x) => m + (x.r || 0), 0), 0);
   const ups = lifts.filter(it => { const last = lastPerf(it.ex, curDate, EX[it.ex]?.focus ? it.focus || '' : undefined); const top = Math.max(0, ...it.sets.map(x => x.w || 0)); return last && top > Math.max(0, ...last.sets.map(x => x.w || 0)); }).length;
-  party('🏆', 'Workout complete!', `${sets} sets${vol ? ` · ${disp(vol)} ${unit()} lifted` : ''}${cmin ? ` · ${cmin} min cardio` : ''} · ≈ ${fmtKcal(doneKcal(s))}${ups ? ` · 💪 heavier than last time on ${ups} exercise${ups > 1 ? 's' : ''}` : ''}`);
+  party('🏆', 'Workout complete!', `${sets} sets${vol ? ` · ${disp(vol)} ${unit()} lifted` : ''}${cmin ? ` · ${cmin} min cardio` : ''} · ≈ ${fmtKcal(doneKcal(s))}${ups ? ` · 💪 heavier than last time on ${ups} exercise${ups > 1 ? 's' : ''}` : ''}`,
+    { label: `${small(ICON.camera, 17)} Add a photo`, fn: () => $('#photo-add')?.click() });
 }
-function party(emoji, title, sub) {
+function party(emoji, title, sub, more = null) {
   document.querySelector('.celebrate')?.remove();
   const EMO = ['🎉', '💪', '🔥', '🏆', '⭐', '🥳', '👏', '✨'];
   const wrap = document.createElement('div');
@@ -1256,11 +1287,12 @@ function party(emoji, title, sub) {
   wrap.innerHTML = Array.from({ length: 34 }, () => `<span style="left:${Math.random() * 100}%;animation-delay:${(Math.random() * 0.9).toFixed(2)}s;animation-duration:${(2.2 + Math.random() * 1.6).toFixed(2)}s;font-size:${22 + Math.random() * 22 | 0}px">${EMO[Math.random() * EMO.length | 0]}</span>`).join('') +
     `<div class="cele-card"><div class="cele-big">${emoji}</div><b>${title}</b>
       <span>${sub}</span>
-      <button class="btn primary">Nice!</button></div>`;
+      <button class="btn primary">Nice!</button>${more ? `<button class="btn cele-more">${more.label}</button>` : ''}</div>`;
   document.body.append(wrap);
   navigator.vibrate?.([40, 60, 40]);
   const close = () => wrap.remove();
   wrap.querySelector('.btn').addEventListener('click', close);
+  wrap.querySelector('.cele-more')?.addEventListener('click', () => { close(); more.fn(); });
   setTimeout(close, 6000);
 }
 
@@ -2725,6 +2757,27 @@ const ACT = {
     const m = calMonth || today().slice(0, 7);
     weekSheet(weekStart(m === today().slice(0, 7) ? today() : m + '-01'));
   },
+  'photo-view'(b) {
+    const id = b.dataset.id, date = curDate;
+    sheet(`${sheetHead('Workout photo')}<div class="sheet-body"><img class="ph-big" alt="Workout photo" data-s="img"></div>
+      <div class="sheet-foot" style="display:flex;gap:8px"><button class="btn danger" data-s="del">${small(ICON.trash, 16)} Delete</button><button class="btn primary" style="flex:1" data-s="close">Done</button></div>`, (el, close) => {
+      photoURL(id).then(u => { if (u) el.querySelector('[data-s="img"]').src = u; });
+      el.querySelector('[data-s="del"]').addEventListener('click', async () => {
+        if (!confirm('Delete this photo?')) return;
+        const s = getSession(date);
+        s.photos = (s.photos || []).filter(p => p.id !== id);
+        if (!s.photos.length) delete s.photos;
+        save(); await removePhoto(id); close();
+        if (curDate === date && location.hash.startsWith('#/day/')) keepScroll(() => dayView(date));
+        toast('Photo deleted');
+      });
+    });
+  },
+  'cardio-lvl'(b) {
+    const idx = curItem(b), it = getSession(curDate).items[idx];
+    it.lvl = Number(b.dataset.v);
+    save(); refreshItem(idx); refreshKcal();
+  },
   'feel'(b) {
     const idx = curItem(b), it = getSession(curDate).items[idx];
     it.feel = it.feel === b.dataset.v ? '' : b.dataset.v;
@@ -2793,7 +2846,7 @@ const ACT = {
       const target = ensureSession(d, src.name);
       if (replace) { target.items = []; target.name = src.name; target.done = false; target.routine = {}; }
       const ids = {};
-      for (const it of src.items) target.items.push({ ...newItem(it.ex, it.sets.length, it.reps, it.focus || ''), ...(it.circ ? { circ: { ...it.circ, id: ids[it.circ.id] ||= uid() } } : {}) });
+      for (const it of src.items) target.items.push({ ...newItem(it.ex, it.sets.length, it.reps, it.focus || ''), ...(it.lvl != null ? { lvl: it.lvl } : {}), ...(it.circ ? { circ: { ...it.circ, id: ids[it.circ.id] ||= uid() } } : {}) });
       target.done = false;
       save();
       toast(`Copied to ${fmtDate(d)}`, ['Open', `#/day/${d}`]);
@@ -2842,6 +2895,7 @@ const ACT = {
   'toggle-done'() { const s = getSession(curDate); s.done = !s.done; save(); syncCh(); dayView(curDate); if (s.done) celebrate(s); },
   'clear-day'() {
     if (!confirm('Remove this workout and everything logged in it?')) return;
+    for (const p of getSession(curDate)?.photos || []) removePhoto(p.id);
     delete db.sessions[curDate]; save(); dayView(curDate);
   },
   'save-plan'() {
@@ -3104,8 +3158,11 @@ const ACT = {
     if (!confirm('Delete all imported scale measurements? Your workouts are not affected.')) return;
     db.body = []; save(); profileView();
   },
-  export() {
-    const blob = new Blob([JSON.stringify({ app: 'gym-atlas', version: 2, exported: new Date().toISOString(), ...db }, null, 2)], { type: 'application/json' });
+  async export() {
+    // the workout photos go in the file too
+    const ids = Object.values(db.sessions || {}).flatMap(s => (s.photos || []).map(p => p.id));
+    const photos = ids.length ? await photoBackup(ids) : {};
+    const blob = new Blob([JSON.stringify({ app: 'gym-atlas', version: 2, exported: new Date().toISOString(), ...db, ...(ids.length ? { photos } : {}) }, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `gym-atlas-backup-${today()}.json`;
@@ -3282,6 +3339,19 @@ document.addEventListener('click', e => {
 });
 view.addEventListener('change', e => {
   const t = e.target;
+  if (t.id === 'photo-add') {
+    const files = [...t.files], date = curDate;
+    t.value = '';
+    if (!files.length) return;
+    (async () => {
+      let n = 0;
+      for (const f of files) {
+        try { const p = await addPhoto(f), s = getSession(date); (s.photos = s.photos || []).push(p); save(); n++; } catch (err) { toast(esc(err.message || 'Could not add that photo')); }
+      }
+      if (n) { if (curDate === date && location.hash.startsWith('#/day/')) keepScroll(() => dayView(date)); toast(n > 1 ? `${n} photos added` : 'Photo added'); }
+    })();
+    return;
+  }
   if (t.dataset.pf === 'amin') { const a = wkDay(t.closest('[data-wkd]').dataset.wkd).act; a.min = Math.max(5, Math.min(600, Math.round(Number(t.value) || a.min))); WK.edited = true; wkRedraw(); return; }
   if (t.dataset.wk === 'redo') { if (WK.edited && !confirm('This makes a new suggestion. Your changes to this week are lost.')) { t.checked = !t.checked; return; } WK.redo = t.checked; wkRedraw(); return; }
   if (t.dataset.wk === 'vary') { if (WK.edited && !confirm('This makes a new suggestion. Your changes to this week are lost.')) { t.checked = !t.checked; return; } db.profile.vary = t.checked; save(); wkRedraw(); return; }
@@ -3348,10 +3418,11 @@ view.addEventListener('change', e => {
     t.files[0].text().then(txt => scaleImportSheet(parseScaleCSV(txt))).catch(() => toast('Could not read that file'));
     t.value = '';
   } else if (t.id === 'import' && t.files[0]) {
-    t.files[0].text().then(txt => {
+    t.files[0].text().then(async txt => {
       const data = JSON.parse(txt);
       if (!data.sessions || !data.profile) throw new Error('bad');
       if (!confirm('Replace all data on this phone with the backup?')) return;
+      await restorePhotos(data.photos);
       replaceAll({ profile: data.profile, templates: data.templates || [], sessions: data.sessions, body: data.body || [], activities: data.activities || {}, bars: data.bars || {}, barKg: data.barKg || {}, mine: data.mine || {}, mineInfo: data.mineInfo || {}, flows: data.flows || {}, challenges: data.challenges || {}, likes: data.likes || {}, mySessions: data.mySessions || [], mySetup: data.mySetup || {}, agenda: data.agenda || {} });
       loadOwn(); toast('Backup restored'); profileView();
     }).catch(() => toast('That file is not a Gym Atlas backup'));

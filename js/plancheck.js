@@ -5,6 +5,7 @@ import { alternatives, defaultsFor, levelOf, groupsOf, cardioItem } from './plan
 import { likeOf } from './store.js';
 import { workoutTime, fmtRange } from './timing.js';
 import { SOURCES, WAIST_BEST, coreFit, cardioMax } from './goals.js';
+import { cardioFactor } from './cardio.js';
 import { routine } from './mobility.js';
 import { flowStretch, AREA_NAME } from './flows.js';
 const cardioOf = it => !!EX[it.ex]?.rec.cardio;
@@ -281,7 +282,8 @@ export function groupSets(items, direct = false) {
   for (const it of items) for (const [x, k] of Object.entries(groupCredit(it.ex, it.focus, direct))) g[x] = (g[x] || 0) + it.sets * k * (it.ch ? CH_SET : 1);
   return g;
 }
-export const cardioMinutes = items => items.filter(cardioOf).reduce((s, it) => s + (Number(String(it.reps).match(/\d+/)?.[0]) || 0) * Math.max(1, it.sets || 1), 0);
+// a vigorous level counts double, as in the WHO guideline (cardio.js)
+export const cardioMinutes = items => items.filter(cardioOf).reduce((s, it) => s + (Number(String(it.reps).match(/\d+/)?.[0]) || 0) * Math.max(1, it.sets || 1) * cardioFactor(it), 0);
 
 // Whether an exercise is mainly a push (presses, dips) or a pull (rows, pulldowns, curls), by its main muscles.
 const PUSH_M = ['chest_upper', 'chest_mid', 'chest_lower', 'delt_front', 'triceps_lat', 'triceps_long'], PULL_M = ['lats', 'traps_mid', 'delt_rear', 'biceps'];

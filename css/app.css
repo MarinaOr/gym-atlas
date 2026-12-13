@@ -1218,3 +1218,22 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .ex-index .chip { cursor: pointer; }
 .ex-index .chip.on { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
 .sec[id^="exs-"] { scroll-margin-top: calc(var(--top-h, 60px) + var(--idx-h, 52px) + 8px); }
+
+/* cardio: how hard, and photos of the workout */
+.lvl { margin: 10px 0 4px; }
+.lvl-seg { display: grid; grid-template-columns: repeat(4, 1fr); width: 100%; }
+.lvl-seg button { padding: 7px 4px; font-size: 13px; }
+.lvl-seg button.on { background: var(--accent); color: #fff; }
+.lvl-how { font-size: 13px; color: var(--muted); margin: 7px 2px 2px; line-height: 1.4; }
+.lvl-how b { color: var(--text); font-weight: 600; }
+.lvl-all { font-size: 13px; margin: 4px 2px 0; }
+.lvl-all summary { color: var(--accent); cursor: pointer; padding: 3px 0; }
+.lvl-all ul { margin: 6px 0; padding-left: 18px; display: grid; gap: 4px; }
+.day-photos { margin: 14px 0; }
+.ph-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.ph { aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--card2); border: 1px solid var(--line); padding: 0; }
+.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph.gone { display: none; }
+.ph-add { cursor: pointer; }
+.ph-big { width: 100%; max-height: 70vh; object-fit: contain; border-radius: 10px; display: block; background: var(--card2); }
+.cele-more { margin-top: 2px; }
