@@ -30,7 +30,7 @@ import { GOALS, GOAL_IDS, goalsOf, mixText, coreFit, coreFitText, DAY_NAMES, SES
 import { buildWeek, pickCardioDays, shapeFor, orderFor } from './weekplan.js';
 import { goalShape, targetsOn, otherReps, forGoal, aimFor, spare, spareText, repsText, effortText } from './aim.js';
 import { focusOf, setFocus, weekSets, areaSets, suggestFocus } from './focus.js';
-import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, countedActs, activityKcal, activityEffect, dayEffect, flowKcal, planKcal, doneKcal, exerciseKcal, kcalPerRep, workMet, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
+import { ACTIVITIES, INTENSITY, AREAS, kindOf, activityName, activitiesOn, countedActs, activityKcal, activityEffect, dayEffect, flowKcal, planKcal, doneKcal, exerciseKcal, dayKcal, weekKcal, fmtKcal, bodyKg, countedItems, missedWorkout } from './energy.js';
 import {
   db, save, replaceAll, stepOf, iso, parseISO, today, addDays, fmtDate, disp, toKg, fmtW, unit,
   allTemplates, getTemplate, uid, parseReps, isTimed, PER_LABEL,
@@ -578,22 +578,28 @@ function drawMuscles() {
     musclePicture(c, main, help).catch(flat);
   }
 }
-// kcal for this exercise at the user's weight: per rep (or per minute of a hold or of cardio), for the
-// target sets and reps, and for what was logged last time.
-function energyHTML(ex, fid, last) {
-  const def = { ex: ex.id, focus: fid, ...defaultsFor(ex.id) };
-  const row = (l, v) => `<div class="rec-row"><span class="muted">${l}</span><b>${v}</b></div>`;
-  let h;
-  if (ex.rec.cardio) {
-    h = row('Per 10 minutes', `≈ ${Math.round(exerciseKcal({ ...def, sets: 1, reps: '10 min' }))} kcal`) + row(`${esc(def.reps)}`, `≈ ${Math.round(exerciseKcal(def))} kcal`);
-  } else {
-    const timed = isTimed(def.reps), per = kcalPerRep(def);
-    h = row(timed ? 'Per 10 seconds held' : 'Per rep', `≈ ${(timed ? per / 3.5 * 10 : per).toFixed(2)} kcal`)
-      + row(`Target: ${def.sets} × ${esc(def.reps)}, with rests`, `≈ ${Math.round(exerciseKcal(def))} kcal`)
-      + (timed ? '' : row(`${def.sets} × 15 instead`, `≈ ${Math.round(exerciseKcal({ ...def, reps: '15' }))} kcal`));
-  }
-  if (last) h += row(`Last time: ${last.sets.map(setFmt(ex)).join(', ')}`, `≈ ${Math.round(exerciseKcal({ ex: ex.id, focus: last.focus || fid, reps: def.reps, sets: last.sets.map(x => ({ r: x.r })) }))} kcal`);
-  return `${h}<p class="note">${ex.rec.cardio ? 'From the machine\'s MET' : `Counted at ${workMet(def)} MET while the set is going and 2.5 MET for the rests`}, at ${fmtW(bodyKg())}. ${ex.rec.cardio ? 'More minutes add more.' : 'More reps or sets add more.'} <button class="link" data-act="kcal-info">How?</button></p>`;
+// The parts of the exercise page with a small index above them: a tap scrolls to that part
+// Keeps the index just under the top bar, with the part on screen marked
+function indexFollow() {
+  const nav = $('.ex-index'), top = $('.top');
+  if (!nav) return;
+  document.documentElement.style.setProperty('--top-h', `${top ? top.offsetHeight : 60}px`);
+  const chips = [...nav.querySelectorAll('.chip')], secs = chips.map(c => document.getElementById(c.dataset.to));
+  const mark = () => {
+    if (!nav.isConnected) return removeEventListener('scroll', mark);
+    const y = nav.getBoundingClientRect().bottom + 8;
+    let i = -1;
+    secs.forEach((s, k) => { if (s && s.getBoundingClientRect().top <= y) i = k; });
+    if (i >= 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) i = chips.length - 1;   // at the end the last parts can't reach the top
+    chips.forEach((c, k) => c.classList.toggle('on', k === i));
+    if (i >= 0 && nav.getBoundingClientRect().top <= (top ? top.offsetHeight : 60) + 1) { const c = chips[i]; if (c.offsetLeft < nav.scrollLeft || c.offsetLeft + c.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = c.offsetLeft - 14; }
+  };
+  addEventListener('scroll', mark, { passive: true });
+  mark();
+}
+function exSectionsHTML(parts) {
+  const tagged = parts.map(([, h], i) => h.replace('<section class="sec', `<section id="exs-${i}" class="sec`));
+  return `<nav class="ex-index chips" aria-label="On this page">${parts.map(([l], i) => `<button class="chip" data-act="jump" data-to="exs-${i}">${esc(l)}</button>`).join('')}</nav>${tagged.join('')}`;
 }
 // ---------- the workout or plan an exercise was opened from ----------
 // The exercise page then shows the option chosen there, and choosing another one changes it there too.
@@ -632,30 +638,34 @@ function exerciseView(id, fid = '') {
   const L = linked(id);
   const last = lastPerf(id, '9999-12-31', ex.focus ? fid : undefined);
   const dodont = dodontHTML(ex, fid);
+  const setup = MS.section(ex, fid, focusWord(ex) !== 'Variation');
+  // The page after the name, in this order; the index at the top jumps to each part
+  const parts = [
+    ex.focus && [focusWord(ex), focusSection(ex, fid)],
+    ['Right and wrong', `<section class="sec"><h2>Right and wrong</h2>${dodont}<h3 class="sub">What to avoid</h3><ul class="avoid">${d.avoid.map(s => `<li>${s}</li>`).join('')}</ul></section>`],
+    ['How to do it', `<section class="sec"><h2>How to do it</h2>${howHTML(ex)}<ol class="steps">${d.steps.map(s => `<li>${s}</li>`).join('')}</ol></section>`],
+    ['How to hold it', holdHTML(ex, fid)],
+    ['Muscles', `<section class="sec"><h2>Muscles worked</h2>${musclePic(d.pri, d.sec)}
+      <div class="legend list"><div class="small muted">Main target</div>${legendRows(d.pri, 'is-pri')}
+      ${d.sec.length ? `<div class="small muted" style="margin-top:6px">Also works</div>${legendRows(d.sec, 'is-sec')}` : ''}</div></section>`],
+    ['Weight', `<section class="sec"><h2>Recommended weight</h2><div id="rec-box">${recHTML(ex, last, fid)}</div></section>`],
+    [setup.includes('Your setup') ? 'Setup' : 'Note', setup],
+    ['History', `<section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>`],
+  ].filter(x => x && x[1]);
   view.innerHTML = `
     ${heroHTML(d)}
     <div class="ex-head"><h1>${ex.name}</h1>
       <div>${fid ? `<span class="tag lvl">${esc(focusTag(ex, fid))}</span>` : ''}${ex.eq.map(e => `<span class="tag">${EQUIP[e]}</span>`).join('')}<span class="tag">${HARD_NAME[ex.level]} to learn</span><span class="tag">${ex.reps}</span></div></div>
     ${L ? `<div class="from-bar">${small(ICON.clipboard, 18)}<span><b>In ${esc(L.name)}</b>${Array.isArray(L.it.sets) ? L.it.sets.length : L.it.sets} × ${esc(L.it.reps)}${ex.focus ? `. The ${focusWord(ex).toLowerCase()} you choose here is saved there.` : ''}</span></div>` : ''}
     ${W.likeHTML(id)}
-    ${howHTML(ex)}
     ${(f => (f ? `<div class="fit-note ${f.good ? 'ok' : ''}">${small(f.good ? ICON.okc : ICON.info, 18)}<span>${f.text}</span></div>` : ''))(coreFitText(goalsOf(db.profile), ex.id))}
-    ${ex.focus ? focusSection(ex, fid) : ''}
-    ${holdHTML(ex, fid)}
-    <section class="sec"><h2>Muscles worked</h2>${musclePic(d.pri, d.sec)}
-      <div class="legend list"><div class="small muted">Main target</div>${legendRows(d.pri, 'is-pri')}
-      ${d.sec.length ? `<div class="small muted" style="margin-top:6px">Also works</div>${legendRows(d.sec, 'is-sec')}` : ''}</div></section>
-    <section class="sec"><h2>Recommended weight</h2><div id="rec-box">${recHTML(ex, last, fid)}</div></section>
-    <section class="sec"><h2>${small(ICON.flame, 17)} Energy</h2>${energyHTML(ex, fid, last)}</section>
-    ${MS.section(ex, fid, focusWord(ex) !== 'Variation')}
-    <section class="sec"><h2>How to do it</h2><ol class="steps">${d.steps.map(s => `<li>${s}</li>`).join('')}</ol></section>
-    <section class="sec"><h2>Right and wrong</h2>${dodont}<h3 class="sub">What to avoid</h3><ul class="avoid">${d.avoid.map(s => `<li>${s}</li>`).join('')}</ul></section>
-    <section class="sec"><h2>Your history</h2>${historyHTML(ex)}</section>
+    ${exSectionsHTML(parts)}
     <div class="cta ${L ? 'from' : ''}">${L ? `<button class="btn primary" data-act="back" data-to="${L.page}">${ICON.back} Back to ${esc(L.name)}</button>`
       : `<button class="btn primary" data-act="add-ex" data-id="${id}" data-focus="${fid}">${ICON.plus} Add to a workout</button>`}</div>`;
   document.body.classList.add('has-cta');
   anim = heroAnim($('#anim'), d, heroOpts());
   drawMuscles();
+  indexFollow();
 }
 
 // ---------- calendar ----------
@@ -2418,6 +2428,7 @@ const ACT = {
   handles(b) { handlesSheet(EX[b.dataset.id], b.dataset.v); },
   'hold-3d'() { const b = $('[data-act="cam-spot"][data-v="grip"]'); if (b) { b.click(); $('.hero').scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
   'form-big'(b) { b.classList.toggle('big'); },
+  jump(b) { document.getElementById(b.dataset.to)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'anim-show'(b) {
     anim?.show(Number(b.dataset.k));
     setPlayIcon(false);
