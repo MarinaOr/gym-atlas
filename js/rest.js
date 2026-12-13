@@ -31,8 +31,9 @@ export function initRest(hooks) {
   if (R) run();
 }
 // A set of exercise i (its place in the workout, or in the day of challenge ch) was just done
-export function startRest(date, i, it, ch) {
-  const r = restFor(it);
+// t: other times than the exercise's own, [red until, yellow until, end] in s (the change and rest of a circuit)
+export function startRest(date, i, it, ch, t) {
+  const r = t ? { t } : restFor(it);
   if (!restOn() || date !== today() || !r) return;
   R = { date, i, ex: it.ex, t: r.t, t0: Date.now(), extra: 0, ...(ch ? { ch } : {}) };
   if (!H.next(R)) { stopRest(); return; }

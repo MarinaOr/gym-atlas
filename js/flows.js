@@ -1,6 +1,6 @@
 // Guided routines for days with or without a workout: mobility, flexibility and the way to each cool position.
 // Days they were done are kept in db.flows: date -> { routine: { move: true, all: true } }.
-import { MOVES, MOVE, totalMin } from './mobility.js';
+import { MOVES, MOVE, totalMin, twoSided } from './mobility.js';
 import { EX, MUSCLES } from './data.js';
 import { SESSIONS, LENGTHS, sessionId, poseDay, MAKE_KINDS, PARTS } from './sessions.js';
 import { db, save, today, addDays, profileLevel } from './store.js';
@@ -18,12 +18,10 @@ export const KINDS = {
 export const AREA_NAME = { hips: 'Hips', legs: 'Legs', spine: 'Back and spine', shoulders: 'Shoulders and chest', ankles: 'Ankles', wrists: 'Wrists' };
 export const POSE_LEVEL = { 1: 'Start here', 2: 'Next step', 3: 'Big goals' };
 // the stretches of the workouts (mobility.js) are in the flexibility list too
-const AREA_OF = { 'st-quad': 'legs', 'st-hip-flexor': 'hips', 'st-hamstring': 'legs', 'st-figure-4': 'hips', 'st-butterfly': 'hips', 'st-calf': 'legs', 'st-chest': 'shoulders', 'st-cross-body': 'shoulders', 'st-triceps': 'shoulders', 'st-cobra': 'spine', 'st-side-bend': 'spine', 'st-knees-chest': 'spine', 'st-neck': 'shoulders', 'st-childs-pose': 'spine', 'wu-cat-cow': 'spine', 'wu-leg-swings': 'hips', 'wu-side-swings': 'hips', 'wu-arm-circles': 'shoulders', 'wu-inchworm': 'legs' };
+const AREA_OF = { 'st-quad': 'legs', 'st-hip-flexor': 'hips', 'st-hamstring': 'legs', 'st-figure-4': 'hips', 'st-butterfly': 'hips', 'st-calf': 'legs', 'st-chest': 'shoulders', 'st-cross-body': 'shoulders', 'st-triceps': 'shoulders', 'st-cobra': 'spine', 'st-side-bend': 'spine', 'st-knees-chest': 'spine', 'st-neck': 'shoulders', 'st-childs-pose': 'spine', 'wu-cat-cow': 'spine', 'wu-leg-swings': 'hips', 'wu-side-swings': 'hips', 'wu-arm-circles': 'shoulders', 'wu-inchworm': 'legs', 'wu-roller-thoracic': 'spine', 'st-roller-chest': 'shoulders' };
 export const areaOf = m => m.area || AREA_OF[m.id] || null;
 export const listOf = kind => MOVES.filter(m => m.kind === kind || (areaOf(m) && ((kind === 'flex' && m.kind === 'stretch') || (kind === 'mobility' && m.kind === 'warmup'))));
-// one side after the other, so the timer says when to switch (not for moves that change sides with every rep)
-const EVERY_REP = new Set(['mo-90-90', 'mo-cossack', 'wu-dead-bug', 'co-dead-bug', 'co-bird-dog']);
-export const twoSided = m => /each (side|leg|way|arm)/i.test(m.dose) && !EVERY_REP.has(m.id) && !m.every;
+export { twoSided };
 
 export const FLOWS = [
   { id: 'after-legs', kind: 'flex', name: 'After leg day', sub: 'Long stretches for hips and legs while they are warm', moves: ['fl-down-dog', 'fl-lizard', 'fl-half-split', 'fl-pigeon', 'fl-frog'] },

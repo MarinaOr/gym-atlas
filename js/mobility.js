@@ -2,6 +2,7 @@
 import { EX, MUSCLES, withFocus } from './data.js';
 import { FLEX_MOVES } from './flex.js';
 import { STUDIO_MOVES } from './pilates.js';
+import { patternOf } from './moves.js';
 
 const STAND = { P: [110, 80], t: -90, A1: [114, 158], A2: [110, 158], W1: ['S', 3, 53] };
 const SUPINE = { P: [118, 152], t: 181, h: 4, A1: [160, 158], A2: [156, 158] };
@@ -99,9 +100,21 @@ export const MOVES = [
       e: { P: [100.2, 121.5], sp: 4 },
     },
   },
+  {
+    id: 'wu-roller-thoracic', kind: 'warmup', name: 'Upper back on the foam roller', dose: '8 slow reps', sec: 60, eq: 'roller',
+    pri: ['traps_mid', 'lower_back'], sec_m: ['lats', 'abs_upper'],
+    steps: ['Lie back with a foam roller across your upper back, just under the shoulder blades. Hips on the floor, knees bent.', 'Hands behind your head, elbows in. Let your upper back bend back over the roller and breathe out.', 'Come back up a little and repeat. Move the roller one hand higher halfway through. Not on the lower back.'],
+    fig: {
+      s: { ...SUPINE, P: [124, 152], t: 190, sp: 3, h: 6, W1: ['H', -2, -6, 'l'] },
+      e: { t: 172, sp: -7, h: -8 },
+      props: [{ k: 'mat', x: 30, w: 160 }, { k: 'circ', at: [100, 156.7], r: 7.3 }],
+    },
+  },
   { id: 'wu-squat', kind: 'warmup', use: 'bw-squat', name: 'Bodyweight squats', dose: '10 reps', sec: 45, steps: ['Feet shoulder-width, sit down and back as low as is comfortable.', 'Reach your arms forward for balance and stand back up.', 'Go a little deeper each rep.'] },
   { id: 'wu-bridge', kind: 'warmup', use: 'glute-bridge', name: 'Glute bridge (activation)', dose: '12 reps, 2 s squeeze', sec: 50, steps: ['Lie on your back, knees bent, feet flat.', 'Lift your hips and squeeze your glutes hard for 2 seconds.', 'Lower slowly. This "switches on" the glutes before heavy work.'] },
   { id: 'wu-band-walk', kind: 'warmup', use: 'band-walk', name: 'Banded side steps', dose: '10 steps each way', sec: 45, steps: ['Mini band above the knees, quarter squat.', 'Step sideways keeping tension on the band.', 'Go 10 steps one way, then back.'] },
+  { id: 'wu-push-up', kind: 'warmup', use: 'push-up', name: 'Push-ups (easy)', dose: '8 reps', sec: 40, steps: ['Hands a little wider than your shoulders, on the floor or on a bench to make it easier.', 'Lower your chest slowly with your body in one line, then push back up.', 'Stop well before it gets hard: this only gets the chest, shoulders and arms ready.'] },
+  { id: 'wu-donkey', kind: 'warmup', use: 'donkey-kick', name: 'Donkey kicks (activation)', dose: '10 each leg', sec: 60, steps: ['On hands and knees, pull your belly in.', 'Push one bent leg up until the thigh is level with your back, and squeeze the glute.', 'Lower slowly. Do all reps, then change legs.'] },
   { id: 'wu-dead-bug', kind: 'warmup', use: 'dead-bug', name: 'Dead bug', dose: '6 each side', sec: 50, steps: ['Lie on your back, arms up, hips and knees at 90°.', 'Lower the opposite arm and leg slowly while keeping your lower back on the floor.', 'Return and switch sides.'] },
 
   // ---------------- STRETCHES ----------------
@@ -236,6 +249,16 @@ export const MOVES = [
     },
   },
   {
+    id: 'st-roller-chest', kind: 'stretch', name: 'Chest opener on the foam roller', dose: '45–60 s', sec: 60, eq: 'roller',
+    pri: ['chest_mid', 'delt_front'], sec_m: ['chest_upper', 'biceps'],
+    steps: ['Lie along a long foam roller from your head to your tailbone, knees bent and feet flat.', 'Open your arms out to the sides, palms up, and let them sink toward the floor.', 'Breathe slowly into your chest. Bend the elbows if you feel tingling in the hands.'],
+    fig: {
+      s: { ...SUPINE, P: [124, 143], A1: [164, 158], A2: [160, 158], W1: ['S', 2, -53] },
+      e: {},
+      props: [{ k: 'mat', x: 22, w: 190 }],
+    },
+  },
+  {
     id: 'st-neck', kind: 'stretch', name: 'Upper trap / neck stretch', dose: '20–30 s each side', sec: 50,
     pri: ['traps_upper'], sec_m: [],
     steps: ['Sit or stand tall and let one ear drop toward the shoulder.', 'Rest the hand of that side gently on your head; don\'t pull hard.', 'Reach the other hand down toward the floor.'],
@@ -271,34 +294,110 @@ for (const m of MOVES) {
 }
 export const MOVE = Object.fromEntries(MOVES.map(m => [m.id, m]));
 
-// Which drills and stretches suit each muscle group, best first.
+// Which drills and stretches suit each muscle group, best first. Mobility drills and longer stretches (flex.js)
+// are in the lists too, so the warm-up moves the joints the workout needs and the stretching reaches every big area.
 const WARM = {
-  glutes: ['wu-bridge', 'wu-band-walk', 'wu-leg-swings'],
-  quads: ['wu-squat', 'wu-leg-swings'],
+  glutes: ['wu-bridge', 'wu-band-walk', 'mo-90-90', 'wu-leg-swings'],
+  quads: ['wu-squat', 'mo-lunge-turn', 'wu-leg-swings', 'mo-ankle-wall'],
   hamstrings: ['wu-leg-swings', 'wu-inchworm'],
-  thighs: ['wu-side-swings', 'wu-band-walk'],
-  calves: ['wu-jacks', 'wu-leg-swings'],
-  chest: ['wu-scap-push-up', 'wu-arm-circles'],
-  back: ['wu-pull-apart', 'wu-cat-cow'],
-  shoulders: ['wu-arm-circles', 'wu-pull-apart'],
+  thighs: ['wu-side-swings', 'mo-cossack', 'wu-band-walk'],
+  calves: ['mo-ankle-wall', 'wu-jacks'],
+  chest: ['wu-scap-push-up', 'mo-open-book', 'wu-arm-circles'],
+  back: ['wu-cat-cow', 'mo-thread-needle', 'wu-pull-apart', 'wu-roller-thoracic'],
+  shoulders: ['wu-arm-circles', 'mo-wall-slide', 'wu-pull-apart'],
   biceps: ['wu-arm-circles'],
   triceps: ['wu-arm-circles'],
-  core: ['wu-cat-cow', 'wu-dead-bug'],
+  core: ['wu-dead-bug', 'wu-cat-cow'],
 };
 const STRETCH = {
-  glutes: ['st-figure-4'],
-  quads: ['st-quad', 'st-hip-flexor'],
-  hamstrings: ['st-hamstring'],
-  thighs: ['st-butterfly'],
-  calves: ['st-calf'],
-  chest: ['st-chest'],
-  back: ['st-childs-pose', 'st-knees-chest'],
-  shoulders: ['st-cross-body'],
+  glutes: ['st-figure-4', 'fl-pigeon'],
+  quads: ['st-hip-flexor', 'st-quad'],
+  hamstrings: ['fl-half-split', 'st-hamstring', 'fl-strap'],
+  thighs: ['st-butterfly', 'fl-frog'],
+  calves: ['st-calf', 'fl-down-dog'],
+  chest: ['st-chest', 'st-roller-chest'],
+  back: ['st-childs-pose', 'fl-twist', 'st-knees-chest'],
+  shoulders: ['st-cross-body', 'mo-thread-needle'],
   biceps: ['st-chest'],
   triceps: ['st-triceps'],
   core: ['st-cobra', 'st-side-bend'],
 };
+// The movement of the first lifts, done with the body's own weight: it takes the place of light warm-up sets
+const PREP = {
+  squat: 'wu-squat', 'knee-ext': 'wu-squat', lunge: 'mo-lunge-turn', hinge: 'wu-inchworm', bridge: 'wu-bridge', kickback: 'wu-donkey',
+  abduct: 'wu-band-walk', adduct: 'wu-side-swings', 'leg-curl': 'wu-leg-swings', calf: 'wu-jacks',
+  'h-press': 'wu-push-up', fly: 'wu-push-up', 'v-pull': 'wu-pull-apart', row: 'wu-pull-apart', 'rear-delt': 'wu-pull-apart',
+  'v-press': 'mo-wall-slide', raise: 'wu-arm-circles', triceps: 'wu-push-up',
+};
 const LOWER = new Set(['glutes', 'quads', 'hamstrings', 'thighs', 'calves']);
+
+// The order of a warm-up, after the RAMP idea (Jeffreys 2007): 1 raise the pulse, 2 mobility and activation
+// on the floor, 3 dynamic drills standing, 4 the movements of the first lifts with the body's own weight.
+// So you go down to the floor once and come up once.
+const PHASE = {
+  'wu-cardio': 1, 'wu-jacks': 1,
+  // on the floor: on your back, on your side, sitting, on hands and knees, in a plank, then up
+  'wu-dead-bug': 2.1, 'wu-bridge': 2.1, 'wu-donkey': 2.4, 'wu-roller-thoracic': 2.1, 'mo-open-book': 2.2, 'mo-90-90': 2.3, 'wu-cat-cow': 2.4, 'mo-thread-needle': 2.4, 'wu-scap-push-up': 2.5,
+  'wu-leg-swings': 3, 'wu-side-swings': 3, 'wu-arm-circles': 3, 'wu-pull-apart': 3, 'mo-wall-slide': 3, 'mo-ankle-wall': 3, 'wu-band-walk': 3, 'mo-lunge-turn': 3,
+  'wu-squat': 4, 'mo-cossack': 4, 'wu-inchworm': 4, 'wu-push-up': 4.1,
+};
+// The order of the stretching: standing first, then kneeling or on hands and knees, sitting, face down, and lying
+// on your back to end calm. You go down step by step and never have to get up again.
+const POS = {
+  'st-quad': 0, 'st-hamstring': 0, 'st-calf': 0, 'st-chest': 0, 'st-cross-body': 0, 'st-triceps': 0, 'st-side-bend': 0, 'st-neck': 0,
+  'fl-down-dog': 1, 'st-hip-flexor': 1.2, 'fl-lizard': 1.2, 'fl-couch': 1.2, 'fl-half-split': 1.3, 'fl-frog': 1.4, 'fl-puppy': 1.5, 'mo-thread-needle': 1.5, 'st-childs-pose': 1.6,
+  'fl-pigeon': 2, 'st-butterfly': 2, 'fl-seated-fold': 2, 'fl-twist': 2, 'fl-pancake': 2,
+  'st-cobra': 3,
+  'st-roller-chest': 4, 'st-figure-4': 4, 'fl-strap': 4, 'st-knees-chest': 4,
+};
+const ORDER = { warmup: id => PHASE[id] ?? 3, stretch: id => POS[id] ?? 2 };
+export const POS_NAME = ['Standing', 'Kneeling', 'Sitting', 'Face down', 'Lying on your back'];
+export const posOf = id => Math.floor(POS[id] ?? 2);
+
+// Combinations: two moves for one side, one after the other, then the same two for the other side. One move
+// prepares the next (the hip flexor stretch opens the hip for the half split) and you change sides only once.
+export const COMBOS = [
+  { id: 'cb-lunge', moves: ['st-hip-flexor', 'fl-half-split'], name: 'Kneeling lunge, then half split', why: 'Front of the hip, then the back of the same leg, without getting up' },
+  { id: 'cb-wall-leg', moves: ['st-quad', 'st-calf'], name: 'Front of the thigh, then the calf', why: 'Both at the wall, the same leg' },
+  { id: 'cb-arm', moves: ['st-cross-body', 'st-triceps'], name: 'Shoulder, then triceps', why: 'The same arm, then the other' },
+  { id: 'cb-lying-leg', moves: ['st-figure-4', 'fl-strap'], name: 'Glute, then the back of the leg', why: 'Lying on your back, the same leg' },
+  { id: 'cb-pigeon', moves: ['fl-pigeon', 'fl-twist'], name: 'Pigeon, then a seated twist', why: 'Glute, then the side of the back, the same side' },
+  { id: 'cb-swings', moves: ['wu-leg-swings', 'wu-side-swings'], name: 'Leg swings front to back, then side to side', why: 'One leg, then the other' },
+];
+// one side after the other, so the timer says when to switch (not for moves that change sides with every rep)
+const EVERY_REP = new Set(['mo-90-90', 'mo-cossack', 'wu-dead-bug', 'co-dead-bug', 'co-bird-dog']);
+export const twoSided = m => /each (side|leg|way|arm)/i.test(m.dose) && !EVERY_REP.has(m.id) && !m.every;
+const twoSidedM = twoSided;
+// Moves in their order, then grouped: [{ moves: [m] } | { moves: [a, b], combo }]. own: the user's links and unlinks
+// ({ 'a+b': true | false }); a link joins two moves next to each other that both have two sides.
+export function blocks(moves, own = {}) {
+  const out = [];
+  for (let i = 0; i < moves.length; i++) {
+    const a = moves[i], b = moves[i + 1], key = b && `${a.id}+${b.id}`, auto = b && COMBOS.find(c => c.moves[0] === a.id && c.moves[1] === b.id);
+    if (b && twoSidedM(a) && twoSidedM(b) && (own[key] ?? !!auto)) { out.push({ moves: [a, b], combo: auto || { id: key, moves: [a.id, b.id], name: `${a.name}, then ${b.name.toLowerCase()}`, own: true }, key }); i++; }
+    else out.push({ moves: [a], key: b && twoSidedM(a) && twoSidedM(b) ? key : null });
+  }
+  return out;
+}
+// The steps the timer walks through: a combination does each move on the first side, then each on the second.
+export function steps(moves, own) {
+  const out = [];
+  for (const b of blocks(moves, own)) {
+    if (!b.combo) { out.push({ id: b.moves[0].id, sec: b.moves[0].sec }); continue; }
+    for (const side of [1, 2]) for (const m of b.moves) out.push({ id: m.id, sec: Math.round(m.sec / 2), side, combo: b.combo, last: side === 2 });
+  }
+  return out;
+}
+// Sort by phase or position, and keep the two moves of a combination together
+function arrange(ids, kind) {
+  const L = ids.map((id, i) => [id, i]).sort((x, y) => ORDER[kind](x[0]) - ORDER[kind](y[0]) || x[1] - y[1]).map(x => x[0]);
+  for (const c of COMBOS) {
+    const i = L.indexOf(c.moves[0]), j = L.indexOf(c.moves[1]);
+    if (i >= 0 && j >= 0 && j !== i + 1) { L.splice(j, 1); L.splice(L.indexOf(c.moves[0]) + 1, 0, c.moves[1]); }
+  }
+  return L;
+}
+export const arrangeMoves = (moves, kind) => arrange(moves.map(m => m.id), kind).map(id => MOVE[id]);
 
 // Muscle groups a list of workout items trains, most-worked first.
 export function groupScores(items) {
@@ -313,27 +412,37 @@ export function groupScores(items) {
   return Object.entries(score).sort((a, b) => b[1] - a[1]);
 }
 
-// The recommended warm-up or stretching routine for a workout.
+// The recommended warm-up or stretching routine for a workout, in the order to do it.
 export function routine(items, kind) {
   const groups = groupScores(items);
   if (!groups.length) return [];
   // groups that did real work (as a main target, or a lot as a helper)
   const main = groups.filter(([, s]) => s >= (kind === 'stretch' ? 1.5 : 2)).map(([g]) => g);
   const picks = [];
-  const take = id => { if (id && !picks.includes(id)) picks.push(id); };
+  const roller = items.some(it => EX[it.ex]?.eq.includes('roller'));          // the foam roller is out already
+  const ok = id => MOVE[id] && (roller || MOVE[id].eq !== 'roller');
+  const used = () => picks.reduce((n, id) => n + MOVE[id].sec, 0);
+  // stretching stays at about 10 minutes: long holds come in only while there is time for them
+  const take = id => { if (id && ok(id) && !picks.includes(id) && (kind !== 'stretch' || used() + MOVE[id].sec <= 600)) picks.push(id); };
   if (kind === 'warmup') {
-    if (!EX[items[0]?.ex]?.rec.cardio) take('wu-cardio');
+    const cardio = !!EX[items[0]?.ex]?.rec.cardio;
+    if (!cardio) take('wu-cardio');
+    // the first two lifts, done first without weight
+    items.filter(it => EX[it.ex] && !EX[it.ex].rec.cardio).slice(0, 2).forEach(it => take(PREP[patternOf(it.ex)]));
     const lower = main.filter(g => LOWER.has(g)).length, upper = main.length - lower;
-    take(lower >= upper ? 'wu-leg-swings' : 'wu-arm-circles');
     // the most-worked group gets two drills, the next ones one each
-    main.slice(0, 4).forEach((g, i) => (WARM[g] || []).filter(id => !picks.includes(id)).slice(0, i === 0 ? 2 : 1).forEach(take));
+    main.slice(0, 4).forEach((g, i) => (WARM[g] || []).filter(id => ok(id) && !picks.includes(id)).slice(0, i === 0 ? 2 : 1).forEach(take));
+    take(lower >= upper ? 'wu-leg-swings' : 'wu-arm-circles');
+    if (lower >= upper && picks.includes('wu-leg-swings') && main.some(g => g === 'glutes' || g === 'thighs')) take('wu-side-swings');
     if (main.includes('core') || main.includes('back')) take('wu-cat-cow');
-    return picks.slice(0, 6).map(id => MOVE[id]);
+    return arrange(picks.slice(0, 7), kind).map(id => MOVE[id]);
   }
   // stretch every group that was worked; the two most-worked groups get a second stretch
-  main.forEach((g, i) => (STRETCH[g] || []).slice(0, i < 2 ? 2 : 1).forEach(take));
+  main.forEach((g, i) => (STRETCH[g] || []).filter(ok).slice(0, i < 2 ? 2 : 1).forEach(take));
   if (items.some(it => (EX[it.ex] && withFocus(EX[it.ex], it.focus).pri.includes('traps_upper')))) take('st-neck');
-  return picks.slice(0, 7).map(id => MOVE[id]);
+  // a combination's partner comes along when there is room
+  for (const c of COMBOS) if (picks.includes(c.moves[0]) && !picks.includes(c.moves[1]) && picks.length < 7 && MOVE[c.moves[1]].kind !== 'warmup') take(c.moves[1]);
+  return arrange(picks.slice(0, 8), kind).map(id => MOVE[id]);
 }
 
 export const totalMin = moves => Math.max(1, Math.round(moves.reduce((s, m) => s + m.sec, 0) / 60));

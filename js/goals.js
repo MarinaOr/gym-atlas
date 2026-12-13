@@ -116,8 +116,8 @@ export function mixText(all) {
 
 // Core work for a defined waist. 2: holds the belly in or the trunk steady; 1: fine; below 0: loads the side muscles
 // heavily (a muscle that grows there can't make the waist narrower) or is mostly bending with weight.
-const WAIST = { 'stomach-vacuum': 2, 'pallof-press': 2, 'side-plank': 2, plank: 2, 'dead-bug': 2, 'bird-dog': 2, 'hollow-hold': 2, 'ab-wheel': 1, 'lying-leg-raise': 1, 'knee-raise-station': 1, 'hanging-knee-raise': 1, 'hanging-leg-raise': 1,
-  crunch: 0, 'cable-crunch': 0, 'ab-crunch-machine': 0, 'toes-to-bar': 0, 'cable-woodchop': -1, 'hanging-oblique-raise': -1, 'cable-side-crunch': -2 };
+const WAIST = { 'stomach-vacuum': 2, 'pallof-press': 2, 'side-plank': 2, plank: 2, 'dead-bug': 2, 'bird-dog': 2, 'hollow-hold': 2, 'weighted-dead-bug': 2, 'roller-dead-bug': 2, 'ab-wheel': 1, 'reverse-crunch': 1, 'flutter-kicks': 1, 'mountain-climber': 1, 'lying-leg-raise': 1, 'knee-raise-station': 1, 'hanging-knee-raise': 1, 'hanging-leg-raise': 1,
+  crunch: 0, 'weighted-crunch': 0, 'roller-crunch': 0, 'weighted-toe-reach': 0, 'v-up': 0, 'bicycle-crunch': 0, 'cable-crunch': 0, 'russian-twist': -1, 'ab-crunch-machine': 0, 'toes-to-bar': 0, 'cable-woodchop': -1, 'hanging-oblique-raise': -1, 'cable-side-crunch': -2 };
 export const WAIST_BEST = Object.keys(WAIST).filter(id => WAIST[id] === 2);
 // How well a core exercise fits the goals: a number from -2 to 2, or null when they have no wishes for it
 export const coreFit = (goals, id) => (goals.includes('waist') ? WAIST[id] ?? null : null);

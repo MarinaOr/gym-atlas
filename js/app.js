@@ -6,7 +6,8 @@ import { bodyMap } from './bodymap.js';
 import { play3D, supported, musclePicture } from './viewer3d.js';
 import { generate, alternatives, resize, defaultsFor, GROUP_PRESETS, levelOf, cardioItem, isCardio } from './plangen.js';
 import { parseScaleCSV, parseNum, readReport } from './scale.js';
-import { routine, totalMin, MOVE } from './mobility.js';
+import { routine, totalMin, MOVE, blocks, steps as routineSteps, arrangeMoves } from './mobility.js';
+import { CIRCUITS, CIRCUIT, SWITCH, roundRest, circuitItems, ownCircuit, tidy, members, roundOf } from './circuits.js';
 import { KINDS, FLOW, flowMoves, flowMin, flowDone, setFlowDone, loadOwn, ownFlows, twoSided, agendaOf, setAgenda, isSession, isAfter, sessionId, LENGTHS } from './flows.js';
 import moveViews, { TAG } from './moveviews.js';
 import weekViews, { flowEmoji, flowShort } from './weekviews.js';
@@ -21,7 +22,7 @@ import { patternName } from './moves.js';
 import { RENDERS, FORM_PICS } from './renders.js';
 import './form.js';
 import { stats, PERIODS } from './stats.js';
-import { workoutTime, fmtRange } from './timing.js';
+import { workoutTime, fmtRange, circuitTime } from './timing.js';
 import { initRest, startRest, stopRest, restAdd, restSync, restNow, restInfo, restFor, restText } from './rest.js';
 import { initHold, startHold, stopHold, holdDone, isHold } from './hold.js';
 import { BARS, barsFor, usesBar, barFor, barKg, minOf, platesFor, loadText, barPic } from './bars.js';
@@ -767,7 +768,7 @@ function itemHTML(date, it, idx) {
   const open = OPEN_SETS.has(`${date}|${idx}`) || !same(curW) || !same(curR) || (nDone > 0 && nDone < n);
   const allRow = `<div class="set-row all ${nDone === n ? 'done' : ''}">
       <button class="exp" data-act="toggle-sets" aria-expanded="${open}" aria-label="${open ? 'Hide' : 'Show'} individual sets">${open ? '−' : '+'}</button>
-      <span class="lbl">${n} set${n > 1 ? 's' : ''}${last ? `<small>last ${fmtS(last.sets[0])}</small>` : ''}</span>
+      <span class="lbl">${n} ${it.circ ? 'round' : 'set'}${n > 1 ? 's' : ''}${last ? `<small>last ${fmtS(last.sets[0])}</small>` : ''}</span>
       <input data-f="aw" type="number" inputmode="decimal" step="any" min="0" value="${same(curW) ? disp(curW[0]) : ''}" placeholder="${same(curW) ? (cardio ? distUnit() : '') : 'mixed'}" aria-label="${wLbl} for all sets">
       <input data-f="ar" type="number" inputmode="numeric" min="0" value="${same(curR) && curR[0] != null ? curR[0] : ''}" placeholder="${same(curR) ? (cardio ? 'min' : '') : 'mixed'}" aria-label="${rLbl} for all sets">
       <button class="chk" data-act="all-done" aria-label="Mark all sets done">${ICON.check}</button></div>`;
@@ -792,10 +793,16 @@ function itemHTML(date, it, idx) {
   const at = it.sets.findIndex(s => !s.done), rest = restFor(it), mySet = MS.line(ex, it.focus, n && nDone === n);
   const lastFocus = ex.focus && last && last.focus !== (it.focus || '') ? ` (${esc(focusLabel(ex, last.focus))})` : '';
   const focusSel = ex.focus ? `<select class="focus-sel" data-focus aria-label="${focusWord(ex)}">${focusList(ex).map(o => `<option value="${o.id}" ${o.id === (it.focus || '') ? 'selected' : ''}>${focusWord(ex)}: ${esc(o.label)}</option>`).join('')}</select>` : '';
-  return `<div class="item ${n && nDone === n ? 'complete' : ''}" data-idx="${idx}">
+  const C = it.circ, CL = C ? members(getSession(date).items, C.id) : [], cFirst = C && CL[0] === idx, cLast = C && CL[CL.length - 1] === idx;
+  const cHead = !cFirst ? '' : (() => {
+    const items = getSession(date).items, r = roundOf(items, C.id), all = Math.max(...CL.map(k => items[k].sets.length)), done = CL.every(k => items[k].sets.every(x => x.done));
+    return `<div class="circ-head"><span class="circ-ic">${small(ICON.repeat || ICON.swap, 18)}</span><div class="circ-t"><b>${esc(C.name)}</b><span>${all} round${all > 1 ? 's' : ''} of ${CL.length} exercises · ${done ? 'done' : `round ${Math.min(r + 1, all)} of ${all}`} · rest ${C.rest || 60} s after each round</span></div>
+      <div class="circ-btns"><button class="btn sm" data-act="circ-round" data-v="-1" aria-label="One round less">−</button><button class="btn sm" data-act="circ-round" data-v="1" aria-label="One round more">+</button><button class="icon-btn" data-act="circ-menu" aria-label="More about this circuit">${ICON.more}</button></div></div>`;
+  })();
+  return `<div class="item ${n && nDone === n ? 'complete' : ''} ${C ? 'in-circ' : ''} ${cFirst ? 'circ-first' : ''} ${cLast ? 'circ-last' : ''}" data-idx="${idx}">${cHead}
     <div class="item-head"><span class="drag" aria-label="Drag to reorder" title="Drag to reorder">${ICON.grip}</span><a class="fig-box" href="${exHref(ex.id, it.focus)}">${thumb(d)}</a>
       <div class="info"><a href="${exHref(ex.id, it.focus)}">${ex.name}</a>${W.mark(ex.id)}${it.ch ? '' : levelBadge(ex.id)}${focusSel}
-        <div class="meta">Target <b>${it.sets.length} × ${esc(it.reps)}</b>${rest ? ` · <button class="rest-in" data-act="rest-info">rest ${restText(rest)}</button>` : ''} · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
+        <div class="meta">${C ? `Each round <b>${esc(it.reps)}</b>` : `Target <b>${it.sets.length} × ${esc(it.reps)}</b>${rest ? ` · <button class="rest-in" data-act="rest-info">rest ${restText(rest)}</button>` : ''}`} · <span class="ikc">${itemKcalHTML(it)}</span>${last ? `<br>Last time ${fmtDate(last.date, { day: 'numeric', month: 'short' })}${lastFocus}: <b>${last.sets.map(fmtS).join(', ')}</b>` : ' · First time'}</div>
         ${aimLine}${sugLine ? `<div class="sug">${sugLine}</div>` : ''}
         <div class="links">${cardio ? '' : `<button class="setup-link" data-act="set-level" data-id="${ex.id}" aria-label="Your level: ${myLevel(ex)}, change">${small(ICON.edit, 13)} Your level: ${myLevel(ex)}</button>`}
         ${MS.link(ex, it.focus, !!mySet)}${it.ch || nDone === n || getSession(date)?.done ? '' : `<button class="setup-link" data-act="day-swap" aria-label="Swap ${ex.name} for a similar exercise">${small(ICON.swap, 13)} Swap</button>`}${n && nDone === n && !likeOf(ex.id) ? W.likeLink(ex.id) : ''}</div></div></div>
@@ -804,10 +811,10 @@ function itemHTML(date, it, idx) {
     ${!cardio && n && nDone === n ? `<div class="feel"><span>How many more ${timed ? 'could you do' : 'reps could you do'}?</span><div class="seg">${[['hard', timed ? 'None' : '0–1'], ['ok', timed ? 'A little' : '2–3'], ['easy', timed ? 'A lot' : '4 or more']].map(([v, l]) => `<button data-act="feel" data-v="${v}" class="${it.feel === v ? 'on' : ''}" aria-pressed="${it.feel === v}">${l}</button>`).join('')}</div></div>` : ''}
     ${at >= 0 && !cardio && date === today() ? (isHold(it.reps || ex.reps)
       ? `<button class="btn block next-set hold-go" data-act="hold-set">${small(ICON.play, 15)} Start set ${at + 1} of ${n} · ${curR[at] ?? parseReps(it.reps)[0]} s${/each|per side/i.test(it.reps || ex.reps) ? ' each side' : ''}</button>`
-      : `<button class="btn block next-set" data-act="next-set">${small(ICON.check, 15)} Set ${at + 1} of ${n} done${rest && at + 1 < n && db.profile.rest !== false ? ', start the rest' : ''}</button>`) : ''}
+      : `<button class="btn block next-set" data-act="next-set">${small(ICON.check, 15)} ${C ? `Round ${at + 1} of ${n} done, next exercise` : `Set ${at + 1} of ${n} done${rest && at + 1 < n && db.profile.rest !== false ? ', start the rest' : ''}`}</button>`) : ''}
     <div class="item-foot">
-      <button class="btn sm" data-act="add-set">${small(ICON.plus, 15)} Set</button>
-      <button class="btn sm" data-act="rm-set">${small(ICON.minus, 15)} Set</button>
+      ${C ? '' : `<button class="btn sm" data-act="add-set">${small(ICON.plus, 15)} Set</button>
+      <button class="btn sm" data-act="rm-set">${small(ICON.minus, 15)} Set</button>`}
       ${last ? `<button class="btn sm" data-act="fill-last">Use last</button>` : ''}
       <span style="flex:1"></span>
       <button class="btn sm ghost danger" data-act="rm-item" aria-label="Remove exercise">${small(ICON.trash, 15)}</button>
@@ -855,6 +862,7 @@ function dayView(date) {
       <button class="opt" data-act="pick-ex"><span class="ic">${ICON.dumbbell}</span><div><b>Build a custom workout</b><span>Pick exercises from the library</span></div></button>`;
     return;
   }
+  if (tidy(s.items)) save();
   const allDone = s.items.every(it => it.sets.every(x => x.done));
   view.innerHTML = `${nav}
     ${s.done ? `<div class="done-banner"><span>${small(ICON.okc, 18)} Workout complete</span><button class="btn sm ghost" data-act="toggle-done">Undo</button></div>` : ''}
@@ -864,7 +872,7 @@ function dayView(date) {
     ${db.profile.tipDay ? '' : `<div class="tip-card"><span class="ic">${ICON.bulb}</span><p>Weights and reps are filled in with the suggestion or last time's numbers. Change them if needed and tap ${small(ICON.check, 13)} when a set is done. Tap + to edit set by set.</p><button class="icon-btn" data-act="tip-ok" aria-label="Got it, hide this tip">${ICON.x}</button></div>`}
     ${W.testsHTML(date)}${routineHTML(date, s, 'warmup')}
     <div id="items" data-sort="day">${s.items.map((it, i) => itemHTML(date, it, i)).join('')}</div>
-    <button class="btn block add-ex" data-act="pick-ex">${small(ICON.plus)} Add exercises</button>
+    <div class="btn-row two-btns add-row"><button class="btn add-ex" data-act="pick-ex">${small(ICON.plus)} Add exercises</button><button class="btn add-ex" data-act="circ-add">${small(ICON.repeat || ICON.plus)} Add a circuit</button></div>
     ${W.afterHTML(date) || routineHTML(date, s, 'stretch')}
     <button class="btn block check-btn" data-act="day-check">${small(ICON.shield)} Check this workout</button>
     ${!s.done ? `<button class="btn ${allDone ? 'primary' : ''} block lg" style="margin-top:10px" data-act="toggle-done">${small(ICON.check)} Finish workout</button>` : ''}
@@ -1050,6 +1058,16 @@ function nextSet(R) {
   const s = getSession(R.date);
   if (!s?.items.length || s.done) return null;
   const from = s.items[R.i]?.ex === R.ex ? R.i : Math.max(0, s.items.findIndex(it => it.ex === R.ex));
+  const c = s.items[from]?.circ;
+  if (c) {                                             // a circuit: the next exercise of the round, or the first of the next round
+    const L = members(s.items, c.id), round = roundOf(s.items, c.id), here = L.indexOf(from);
+    const order = [...L.slice(here + 1), ...L.slice(0, here + 1)];
+    const i = order.find(k => s.items[k].sets.filter(x => x.done).length === round && s.items[k].sets.length > round);
+    if (i != null) {
+      const it = s.items[i], j = it.sets.findIndex(x => !x.done), d = itemDefaults(R.date, it), set = { w: it.sets[j].w ?? d.w, r: it.sets[j].r ?? d.r }, hold = isHold(it.reps || EX[it.ex].reps);
+      return { i, j, change: true, hold, swap: false, pic: thumb(withFocus(EX[it.ex], it.focus)), label: EX[it.ex].name, sub: `${esc(c.name)} · round ${j + 1} of ${it.sets.length}${set.r == null ? '' : hold ? ` · ${set.r} s` : ` · ${set.r} reps`}` };
+    }
+  }
   for (let k = 0; k < s.items.length; k++) {
     const i = (from + k) % s.items.length, it = s.items[i], j = it.sets.findIndex(x => !x.done);
     if (j < 0 || !EX[it.ex]) continue;
@@ -1087,6 +1105,14 @@ function restGo() {
   if (location.hash === `#/day/${R.date}` || (curDate === R.date && location.hash.startsWith('#/day/'))) show();
   else { location.hash = `#/day/${R.date}`; setTimeout(show, 150); }
 }
+// The countdown after a set: in a circuit only a short change between its exercises, and its own rest after a round
+function restAfter(date, i) {
+  const s = getSession(date), it = s.items[i], c = it.circ;
+  if (!c) { startRest(date, i, it); return; }
+  const L = members(s.items, c.id), mine = it.sets.filter(x => x.done).length;
+  const more = L.some(k => s.items[k].sets.filter(x => x.done).length < mine && s.items[k].sets.length >= mine);
+  startRest(date, i, it, null, more ? SWITCH : roundRest(c.rest || 60));
+}
 function tickSet(date, i, j) {
   const s = getSession(date), it = s.items[i], here = location.hash.startsWith('#/day/') && curDate === date, box = here && view.querySelector(`.item[data-idx="${i}"]`);
   const row = box && (box.querySelector(`.set-row[data-i="${j}"]`) || box.querySelector('.set-row.all'));
@@ -1095,7 +1121,7 @@ function tickSet(date, i, j) {
   save();
   syncCh(date);
   if (here) refreshItem(i);
-  startRest(date, i, it);
+  restAfter(date, i);
   if (s.items.every(x => x.sets.every(y => y.done))) { if (here) checkComplete(); else { s.done = true; save(); curDate = date; location.hash = `#/day/${date}`; celebrate(s); } }
 }
 
@@ -1154,37 +1180,21 @@ function party(emoji, title, sub) {
 }
 
 // ---------- warm-up & stretching ----------
-const routineMoves = (s, kind) => { const l = routine(s.items, kind); return [...l, ...(s.extra?.[kind] || []).map(id => MOVE[id]).filter(m => m && !l.includes(m))]; };
+const routineMoves = (s, kind) => { const l = routine(s.items, kind), more = (s.extra?.[kind] || []).map(id => MOVE[id]).filter(m => m && !l.includes(m)); return more.length ? arrangeMoves([...l, ...more], kind) : l; };
+const linksOf = (s, kind) => s?.link?.[kind] || {};
+// "One side, then the other": the two moves of a combination
+const comboNote = b => `<div class="rt-combo-h">${small(ICON.repeat, 14)} <span><b>Combination${b.combo.own ? '' : `: ${esc(b.combo.name)}`}</b> · first side: ${b.moves.map(m => esc(m.name)).join(' → ')}, then the same on the other side</span></div>`;
 const ROUTINE_OPEN = {}; // "kind|date" -> open/closed chosen by the user
-// Lighter sets before the first heavy lifts: about 50% x 10 and 75% x 5 of the day's working weight.
-function rampUp(date, s) {
-  const out = [];
-  for (const it of s.items) {
-    if (out.length >= 2) break;
-    if (!EX[it.ex]) continue;
-    const { ex, w } = itemDefaults(date, it);
-    if (!w || ex.rec.bw || ex.rec.band || ex.rec.assist || !['bar', 'stack', 'each', 'one'].includes(ex.rec.per)) continue;
-    const sets = [];
-    for (const [f, reps] of [[0.5, 10], [0.75, 5]]) {
-      const kg = Math.max(minOf(ex), roundTo(ex, w * f));
-      if (kg < w && (!sets.length || kg > sets[sets.length - 1].kg)) sets.push({ kg, reps });
-    }
-    if (sets.length) out.push({ ex, sets });
-  }
-  return out;
-}
-const rampLoad = (ex, kg) => { if (!usesBar(ex) || barFor(ex).fixed) return ''; const p = platesFor(kg, barFor(ex).kg); return p.list.length ? ` (${p.list.join(' + ')} per side)` : ' (empty bar)'; };
 function routineHTML(date, s, kind) {
   const moves = routineMoves(s, kind);
   if (!moves.length) return '';
   const done = s.routine?.[kind] || {};
-  const ramp = kind === 'warmup' ? rampUp(date, s) : [];
-  const ids = [...moves.map(m => m.id), ...ramp.map(r => 'ramp:' + r.ex.id)];
+  const ids = moves.map(m => m.id);
   const nDone = ids.filter(id => done[id]).length;
   // folded by default so the workout itself stays near the top; the play button starts it in one tap
   const open = ROUTINE_OPEN[kind + '|' + date] ?? false;
   const complete = nDone === ids.length;
-  const mins = totalMin(moves) + ramp.length * 2;
+  const mins = totalMin(moves);
   const row = (id, fig, title, sub, info, own) => `<div class="rt ${done[id] ? 'done' : ''}">
       <button class="fig-box rt-fig" ${info ? `data-act="move-info" data-id="${info}"` : 'tabindex="-1"'}>${fig}</button>
       <button class="rt-t" ${info ? `data-act="move-info" data-id="${info}"` : 'tabindex="-1"'}><b>${title}</b><span>${sub}</span></button>
@@ -1198,9 +1208,8 @@ function routineHTML(date, s, kind) {
         <span class="rt-chev">${open ? ICON.up : ICON.down}</span></button>
       ${complete ? '' : `<a class="rt-play" href="#/routine/${date}/${kind}" aria-label="Follow the ${kind === 'warmup' ? 'warm-up' : 'stretching'} with a timer">${ICON.play}</a>`}</div>
     ${open ? `<div class="routine-list">
-      ${moves.map(m => row(m.id, thumb(m), m.name, m.dose, m.id, s.extra?.[kind]?.includes(m.id))).join('')}
-      ${ramp.map(r => row('ramp:' + r.ex.id, thumb(r.ex), `Ramp-up sets: ${r.ex.name}`, `${r.sets.map(x => `${x.reps} × ${fmtW(x.kg)}${rampLoad(r.ex, x.kg)}`).join(' · ')} · then your working sets`, '')).join('')}
-      <p class="note" style="margin:4px 2px 0">Picked for the muscles in today's workout. Tap a move to see how to do it.</p>
+      ${blocks(moves, linksOf(s, kind)).map(b => { const rows = b.moves.map(m => row(m.id, thumb(m), m.name, m.dose, m.id, s.extra?.[kind]?.includes(m.id))).join(''); return b.combo ? `<div class="rt-combo">${comboNote(b)}${rows}</div>` : rows; }).join('')}
+      <p class="note" style="margin:4px 2px 0">Picked for the muscles in today's workout, in an order that ${kind === 'warmup' ? 'raises the pulse, then moves you on the floor, then standing' : 'goes from standing down to lying, so you never have to get up'}. Tap a move to see how to do it.</p>
     </div>` : ''}</section>`;
 }
 // ---------- follow-along warm-up / stretching page ----------
@@ -1212,12 +1221,11 @@ const routineAnims = [];
 // What the page shows: a routine of a workout ('warmup', 'stretch') or a guided one ('flow:<id>')
 const rtHere = () => { const [r, a, b] = location.hash.slice(2).split('/'); return r === 'flow' ? [today(), 'flow:' + a] : r === 'move' ? [today(), 'flow:one-' + a] : [a, b === 'stretch' ? 'stretch' : 'warmup']; };
 function routineData(date, kind) {
-  if (kind.startsWith('flow:')) { const f = FLOW[kind.slice(5)]; return f ? { flow: f, moves: flowMoves(f), ramp: [], done: flowDone(f.id, date) } : null; }
+  if (kind.startsWith('flow:')) { const f = FLOW[kind.slice(5)]; return f ? { flow: f, moves: flowMoves(f), done: flowDone(f.id, date) } : null; }
   const s = getSession(date);
   if (!s) return null;
   const moves = routineMoves(s, kind);
-  const ramp = kind === 'warmup' ? rampUp(date, s) : [];
-  return { s, moves, ramp, done: s.routine?.[kind] || {} };
+  return { s, moves, done: s.routine?.[kind] || {}, links: linksOf(s, kind) };
 }
 function routineView(date, kind) {
   const R = routineData(date, kind);
@@ -1225,20 +1233,21 @@ function routineView(date, kind) {
   if (!R && kind.startsWith('flow:')) { location.hash = '#/plans'; return; }
   setTop(title, { back: flow ? true : `#/day/${date}` });
   if (!R || !R.moves.length) { view.innerHTML = `<div class="empty"><p>No workout on this day, so there is no ${title.toLowerCase()} to show.</p><a class="btn" href="#/day/${date}">Back to the day</a></div>`; return; }
-  const { moves, ramp, done } = R;
+  const { moves, done } = R;
   const nDone = moves.filter(m => done[m.id]).length;
-  const mins = flow ? flowMin(flow) : totalMin(moves) + ramp.length * 2;
+  const mins = flow ? flowMin(flow) : totalMin(moves);
   view.innerHTML = `
     ${flow && isSession(flow) && !flow.own ? `<div class="ses-bar"><div class="seg">${(flow.pose ? [10, ...LENGTHS] : LENGTHS).map(m => `<button data-act="ses-go" data-v="${sessionId(flow.group, m, flow.level)}" class="${m === flow.min ? 'on' : ''}">${m}${m === flow.min ? ' min' : ''}</button>`).join('')}</div><div class="seg">${['Easy', 'Medium', 'Hard'].map((l, i) => `<button data-act="ses-go" data-v="${sessionId(flow.group, flow.min, i + 1)}" class="${flow.level === i + 1 ? 'on' : ''}">${l}</button>`).join('')}</div></div>` : ''}
     <div class="rt-page-head ${flow ? 'stretch' : kind}">
-      <div><b>${esc(title)} · about ${mins} min</b><span>${moves.length} move${moves.length === 1 ? '' : 's'}${ramp.length ? ` + ramp-up sets` : ''} · ${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
+      <div><b>${esc(title)} · about ${mins} min</b><span>${moves.length} move${moves.length === 1 ? '' : 's'} · ${fmtDate(date, { weekday: 'long', day: 'numeric', month: 'short' })}</span></div>
       <div class="rt-progress"><span style="width:${(nDone / moves.length) * 100}%"></span></div>
       <button class="btn primary block" data-act="follow-start">${ICON.play} ${nDone && nDone < moves.length ? 'Continue' : 'Start'} follow-along</button>
       ${flow && !flow.one ? `<button class="btn block" style="margin-top:8px" data-act="flow-plan" data-id="${flow.id}">${small(ICON.cal)} Plan it on a day</button>` : ''}
       ${flow?.own && !flow.gone ? `<div class="btn-row two-btns" style="margin-top:8px"><button class="btn" data-act="own-edit" data-id="${flow.id}">${small(ICON.edit)} Change</button><button class="btn" data-act="own-rm" data-id="${flow.id}">${small(ICON.trash)} Delete</button></div>` : ''}
       <p class="note" style="margin:8px 0 0">${flow ? KINDS[flow.kind]?.note || '' : low ? 'Move smoothly and gradually increase the range.' : 'Stretch to mild tension, not pain, and breathe slowly.'} Each move has a timer; the screen stays on while you follow along.</p>
     </div>
-    ${moves.map((m, i) => `<article class="rt-card ${done[m.id] ? 'done' : ''}" id="rt-${m.id}" data-id="${m.id}">
+    ${blocks(moves, R.links).map(b => {
+      const cards = b.moves.map(m => { const i = moves.indexOf(m); return `<article class="rt-card ${done[m.id] ? 'done' : ''}" id="rt-${m.id}" data-id="${m.id}">
       <div class="fig-box rt-anim" data-anim="${m.id}"></div>
       <div class="rt-body">
         <div class="rt-title"><span class="rt-n">${i + 1}</span><b>${m.name}</b><span class="tag">${m.dose}</span></div>
@@ -1247,14 +1256,10 @@ function routineView(date, kind) {
         <p class="small muted" style="margin:4px 0 8px">Targets: ${musclesOf(m.pri)}</p>
         <div class="rt-actions"><button class="btn sm" data-act="follow-one" data-i="${i}">${small(ICON.play, 14)} ${fmtClock(m.sec)}</button>
           <button class="chk ${done[m.id] ? 'on' : ''}" data-act="rt-done" data-id="${m.id}" aria-label="Mark ${esc(m.name)} done">${ICON.check}</button></div>
-      </div></article>`).join('')}
-    ${ramp.map(r => `<article class="rt-card ramp ${done['ramp:' + r.ex.id] ? 'done' : ''}">
-      <div class="fig-box rt-anim">${thumb(r.ex)}</div>
-      <div class="rt-body"><div class="rt-title"><span class="rt-n">↗</span><b>Ramp-up sets: ${r.ex.name}</b></div>
-        <p class="small" style="margin:4px 0">${r.sets.map(x => `${x.reps} reps × ${fmtW(x.kg)}${rampLoad(r.ex, x.kg)}`).join(' · ')}, then your working sets.</p>
-        <p class="small muted" style="margin:0 0 8px">Lighter sets of your first heavy exercise so the muscles and joints are ready.</p>
-        <div class="rt-actions"><span></span><button class="chk ${done['ramp:' + r.ex.id] ? 'on' : ''}" data-act="rt-done" data-id="ramp:${r.ex.id}" aria-label="Mark ramp-up sets done">${ICON.check}</button></div>
-      </div></article>`).join('')}
+      </div></article>`; }).join('');
+      const linkBtn = flow || !b.key ? '' : `<button class="link-btn rt-link" data-act="rt-link" data-key="${b.key}" data-on="${b.combo ? 0 : 1}">${small(ICON.repeat, 14)} ${b.combo ? 'Do these one after the other instead' : 'Combine with the next: one side, then the other'}</button>`;
+      return b.combo ? `<div class="rt-combo">${comboNote(b)}${cards}${linkBtn}</div>` : cards + linkBtn;
+    }).join('')}
     <a class="btn block" style="margin-top:6px" href="${flow ? (flow.own ? '#/plans/yoga/mine' : '#/plans/yoga/ready') : `#/day/${date}`}">${flow ? 'More sessions' : kind === 'warmup' ? 'Go to the workout' : 'Back to the workout'}</a>
     <div class="follow-bar" id="follow-bar" hidden></div>`;
   routineAnims.splice(0).forEach(a => a.stop());
@@ -1270,7 +1275,7 @@ function setRoutineDone(date, kind, id, on) {
     const d = s.routine[kind] = s.routine[kind] || {};
     d[id] = on; save();
   }
-  const card = id.startsWith('ramp:') ? null : document.getElementById('rt-' + id);
+  const card = document.getElementById('rt-' + id);
   if (card) { card.classList.toggle('done', on); card.querySelector('[data-act="rt-done"]')?.classList.toggle('on', on); }
   const R = routineData(date, kind), bar = view.querySelector('.rt-progress span');
   if (bar && R) bar.style.width = `${(R.moves.filter(m => R.done[m.id]).length / R.moves.length) * 100}%`;
@@ -1292,10 +1297,13 @@ function beep(freq = 880, ms = 160) {
 function startFollow(date, kind, from) {
   const R = routineData(date, kind);
   if (!R) return;
-  const ids = R.moves.map(m => m.id);
+  // the timer's steps: a move, or each move of a combination on the first side, then on the second
+  const all = routineSteps(R.moves, R.links), one = from != null && R.moves[from];
+  const st = one ? all.filter(x => x.id === one.id && !x.combo).concat(all.some(x => x.id === one.id && x.combo) ? [{ id: one.id, sec: one.sec }] : []) : all;
+  const ids = st.map(x => x.id);
   stopFollow();
-  const i = from ?? Math.max(0, ids.findIndex(id => !R.done[id]));
-  FOLLOW = { date, kind, ids, i, phase: 'ready', left: 5, total: 5, paused: false, single: from != null };
+  const i = one ? 0 : Math.max(0, st.findIndex(x => !R.done[x.id]));
+  FOLLOW = { date, kind, ids, st, i, phase: 'ready', left: 5, total: 5, paused: false, single: from != null };
   navigator.wakeLock?.request('screen').then(w => { if (FOLLOW) FOLLOW.wake = w; }).catch(() => {});
   document.body.classList.add('following');
   FOLLOW.timer = setInterval(tickFollow, 250);
@@ -1312,6 +1320,9 @@ function stopFollow() {
   const bar = document.getElementById('follow-bar');
   if (bar) bar.hidden = true;
 }
+// seconds to get ready: shorter between two moves of a combination on the same side
+const readyFor = F => (F.st[F.i]?.combo && F.st[F.i - 1]?.combo === F.st[F.i].combo && F.st[F.i - 1].side === F.st[F.i].side ? 3 : 5);
+const sideText = x => (x?.combo ? (x.side === 1 ? 'First side' : 'Other side') : '');
 function tickFollow() {
   const F = FOLLOW;
   if (!F) return;
@@ -1320,16 +1331,16 @@ function tickFollow() {
   if (F.paused || F.phase === 'done') return;
   const before = F.left;
   F.left -= dt;
-  const m = MOVE[F.ids[F.i]];
-  if (F.phase === 'go' && twoSided(m) && before > F.total / 2 && F.left <= F.total / 2) { F.cue = 'Switch sides'; beep(660, 220); navigator.vibrate?.(120); }
+  const m = MOVE[F.ids[F.i]], step = F.st[F.i];
+  if (F.phase === 'go' && !step.combo && twoSided(m) && before > F.total / 2 && F.left <= F.total / 2) { F.cue = 'Switch sides'; beep(660, 220); navigator.vibrate?.(120); }
   if (F.phase === 'ready' && Math.ceil(before) !== Math.ceil(F.left) && F.left > 0 && F.left < 3.5) beep(520, 90);
   if (F.left <= 0) {
-    if (F.phase === 'ready') { F.phase = 'go'; F.left = F.total = m.sec; F.cue = ''; beep(880, 200); navigator.vibrate?.(80); }
+    if (F.phase === 'ready') { F.phase = 'go'; F.left = F.total = step.sec; F.cue = ''; beep(880, 200); navigator.vibrate?.(80); }
     else {
-      setRoutineDone(F.date, F.kind, m.id, true);
+      if (!step.combo || step.last) setRoutineDone(F.date, F.kind, m.id, true);
       beep(990, 260); navigator.vibrate?.([60, 60, 60]);
       if (F.single || F.i >= F.ids.length - 1) { F.phase = 'done'; }
-      else { F.i++; F.phase = 'ready'; F.left = F.total = 5; F.cue = ''; }
+      else { F.i++; F.phase = 'ready'; F.left = F.total = readyFor(F); F.cue = ''; }
       drawFollow(true); return;
     }
     drawFollow(); return;
@@ -1352,10 +1363,10 @@ function drawFollow(scroll) {
     return;
   }
   const pct = Math.max(0, Math.min(1, 1 - F.left / F.total));
-  const next = !F.single && F.ids[F.i + 1] ? MOVE[F.ids[F.i + 1]].name : '';
+  const step = F.st[F.i], nx = !F.single && F.st[F.i + 1], next = nx ? `${MOVE[nx.id].name}${nx.combo && step.combo === nx.combo && nx.side !== step.side ? ' (other side)' : ''}` : '';
   bar.innerHTML = `<div class="fb-main">
       <div class="fb-clock ${F.phase}" style="--p:${pct}"><span>${F.phase === 'ready' ? Math.ceil(F.left) : fmtClock(Math.ceil(F.left))}</span></div>
-      <div class="fb-t"><small>${F.phase === 'ready' ? 'Get ready' : F.cue && F.left > F.total / 2 - 4 ? F.cue : F.cue ? 'Second side' : `${F.i + 1} of ${F.ids.length}`}</small><b>${m.name}</b><span>${m.dose}${next ? ` · next: ${next}` : ''}</span></div></div>
+      <div class="fb-t"><small>${F.phase === 'ready' ? (step.combo ? `Get ready · ${sideText(step).toLowerCase()}` : 'Get ready') : F.cue && F.left > F.total / 2 - 4 ? F.cue : F.cue ? 'Second side' : step.combo ? `${sideText(step)} · ${F.i + 1} of ${F.ids.length}` : `${F.i + 1} of ${F.ids.length}`}</small><b>${m.name}</b><span>${m.dose}${next ? ` · next: ${next}` : ''}</span></div></div>
     <div class="fb-btns"><button class="btn" data-act="follow-pause">${F.paused ? `${small(ICON.play, 14)} Resume` : `${small(ICON.pause, 14)} Pause`}</button>
       <button class="btn" data-act="follow-skip">Skip ›</button><button class="btn ghost" data-act="follow-stop">Stop</button></div>`;
 }
@@ -1376,7 +1387,7 @@ function routinePreview(items) {
   if (!w.length) return '';
   return `<div class="sec small" style="margin-top:10px"><b>Warm-up</b> <span class="muted">(about ${totalMin(w)} min)</span>: ${w.map(m => m.name).join(', ')}<br>
     <b>Stretching</b> <span class="muted">(about ${totalMin(s)} min)</span>: ${s.map(m => m.name).join(', ')}
-    <div class="note" style="margin-top:4px">Added automatically on the workout day, with ramp-up sets for the first heavy lifts.</div></div>`;
+    <div class="note" style="margin-top:4px">Added automatically on the workout day, with bodyweight moves like your first lifts at the end of the warm-up.</div></div>`;
 }
 
 // ---------- plan & week checks ----------
@@ -2446,6 +2457,61 @@ const ACT = {
       save(); dayView(curDate);
     }, already);
   },
+  // A circuit at the end of this workout (and of other workouts, ticked in the list)
+  'circ-add'() {
+    const later = Array.from({ length: 21 }, (_, n) => addDays(today(), n)).filter(d => d !== curDate && getSession(d)?.items.length && !getSession(d).done && !setsDone(getSession(d)));
+    const names = c => c.items.map(([id, r]) => `${EX[id].name} ${r}`).join(' · ');
+    sheet(`${sheetHead('Add a circuit')}<div class="sheet-body">
+      <p class="note" style="margin-top:0">A circuit is a round of exercises, one set each with only a short break to change, then a rest and the next round. It goes at the end of the workout.</p>
+      ${CIRCUITS.map(c => `<button class="opt" data-circ="${c.id}"><span class="ic">${ICON.repeat}</span><div><b>${esc(c.name)} · ${c.rounds} rounds · about ${Math.round(circuitTime(circuitItems(c, newItem))[0])} min</b><span style="display:block">${esc(c.sub)}</span><span class="small muted" style="display:block;margin-top:2px">${esc(names(c))}</span></div></button>`).join('')}
+      <button class="opt" data-circ="own"><span class="ic">${ICON.plus}</span><div><b>Make my own</b><span>Pick the exercises, 3 rounds to start</span></div></button>
+      ${later.length ? `<h4 style="margin:14px 0 6px">Also add it to</h4>${later.map(d => `<label class="sw-row"><span>${fmtDate(d)} · ${esc(getSession(d).name)}</span><input type="checkbox" data-also="${d}"></label>`).join('')}` : ''}</div>`, (el, close) => {
+      el.addEventListener('click', e => {
+        const o = e.target.closest('[data-circ]');
+        if (!o) return;
+        const days = [curDate, ...[...el.querySelectorAll('[data-also]:checked')].map(x => x.dataset.also)];
+        const put = make => { for (const d of days) { const s = ensureSession(d, 'Custom workout'); s.items.push(...make()); s.done = false; } save(); dayView(curDate); toast(days.length > 1 ? `Added to ${days.length} workouts` : 'Circuit added at the end'); };
+        close();
+        if (o.dataset.circ === 'own') pickExercises('Exercises for the circuit', ids => { if (ids.length) put(() => ownCircuit(ids, newItem)); });
+        else put(() => circuitItems(CIRCUIT[o.dataset.circ], newItem));
+      });
+    });
+  },
+  'circ-round'(b) {
+    const s = getSession(curDate), c = s.items[curItem(b)].circ, L = members(s.items, c.id), v = Number(b.dataset.v);
+    for (const k of L) {
+      const sets = s.items[k].sets;
+      if (v > 0) { const p = sets[sets.length - 1]; sets.push({ w: p?.w ?? null, r: p?.r ?? null, done: false }); }
+      else if (sets.length > 1 && !sets[sets.length - 1].done) sets.pop();
+    }
+    s.done = false; save(); keepScroll(() => dayView(curDate));
+  },
+  'circ-menu'(b) {
+    const s = getSession(curDate), c = s.items[curItem(b)].circ, L = () => members(s.items, c.id);
+    sheet(`${sheetHead(esc(c.name))}<div class="sheet-body menu">
+      <label class="sw-row"><span>Rest after each round</span><select data-crest>${[30, 45, 60, 75, 90, 120].map(v => `<option value="${v}" ${v === (c.rest || 60) ? 'selected' : ''}>${v} s</option>`).join('')}</select></label>
+      <button class="opt" data-c="add"><span class="ic">${ICON.plus}</span><div><b>Add an exercise</b><span>At the end of each round</span></div></button>
+      <button class="opt" data-c="split"><span class="ic">${ICON.swap}</span><div><b>Do them one by one</b><span>All sets of each exercise, with the usual rests</span></div></button>
+      <button class="opt" data-c="rm"><span class="ic">${ICON.trash}</span><div><b>Remove the circuit</b><span>Takes its exercises out of this workout</span></div></button></div>`, (el, close) => {
+      el.querySelector('[data-crest]').addEventListener('change', e => { for (const k of L()) s.items[k].circ.rest = Number(e.target.value); c.rest = Number(e.target.value); save(); keepScroll(() => dayView(curDate)); });
+      el.addEventListener('click', e => {
+        const o = e.target.closest('[data-c]');
+        if (!o) return;
+        close();
+        if (o.dataset.c === 'add') pickExercises(`Add to ${esc(c.name)}`, ids => {
+          const at = L().pop() + 1, n = s.items[at - 1].sets.length;
+          s.items.splice(at, 0, ...ids.map(id => ({ ...newItem(id, n), circ: { ...c } })));
+          save(); keepScroll(() => dayView(curDate));
+        });
+        else if (o.dataset.c === 'split') { for (const k of L()) delete s.items[k].circ; save(); keepScroll(() => dayView(curDate)); }
+        else if (confirm(`Remove ${c.name} from this day?`)) {
+          s.items = s.items.filter(it => it.circ?.id !== c.id);
+          if (!s.items.length) delete db.sessions[curDate];
+          save(); keepScroll(() => dayView(curDate));
+        }
+      });
+    });
+  },
   'set-done'(b) {
     const idx = curItem(b), row = b.closest('.set-row'), i = Number(row.dataset.i);
     const it = getSession(curDate).items[idx], set = it.sets[i];
@@ -2455,7 +2521,7 @@ const ACT = {
     row.querySelectorAll('input').forEach(x => x.classList.remove('dflt'));
     save();
     syncCh(); refreshItem(idx);
-    if (set.done) { startRest(curDate, idx, it); checkComplete(); }
+    if (set.done) { restAfter(curDate, idx); checkComplete(); }
     else if (restNow()?.i === idx) stopRest();
   },
   'next-set'(b) { const i = curItem(b), it = getSession(curDate).items[i]; tickSet(curDate, i, it.sets.findIndex(s => !s.done)); },
@@ -2478,7 +2544,7 @@ const ACT = {
       markSetDone(curDate, it, i, el.querySelector(`.set-row[data-i="${i}"]`) || all);
     });
     save(); syncCh(); refreshItem(idx);
-    if (!allDone) { startRest(curDate, idx, it); checkComplete(); }
+    if (!allDone) { restAfter(curDate, idx); checkComplete(); }
     else if (restNow()?.i === idx) stopRest();
   },
   'routine-toggle'(b) {
@@ -2513,9 +2579,15 @@ const ACT = {
   'follow-skip'() {
     const F = FOLLOW; if (!F) return;
     if (F.single || F.i >= F.ids.length - 1) { stopFollow(); return; }
-    F.i++; F.phase = 'ready'; F.left = F.total = 5; F.cue = ''; drawFollow(true);
+    F.i++; F.phase = 'ready'; F.left = F.total = readyFor(F); F.cue = ''; drawFollow(true);
   },
   'follow-stop'() { stopFollow(); },
+  'rt-link'(b) {
+    const [date, kind] = rtHere(), s = getSession(date);
+    if (!s) return;
+    s.link = s.link || {}; (s.link[kind] = s.link[kind] || {})[b.dataset.key] = b.dataset.on === '1';
+    save(); stopFollow(); keepScroll(() => routineView(date, kind));
+  },
   'rt-done'(b) {
     const [date, kind] = rtHere();
     setRoutineDone(date, kind, b.dataset.id, !routineData(date, kind).done[b.dataset.id]);
@@ -2598,7 +2670,8 @@ const ACT = {
       const replace = !(t && t.items.length) || confirm(`${fmtDate(d)} already has a workout. Replace it? (Cancel adds these exercises to it instead.)`);
       const target = ensureSession(d, src.name);
       if (replace) { target.items = []; target.name = src.name; target.done = false; target.routine = {}; }
-      for (const it of src.items) target.items.push(newItem(it.ex, it.sets.length, it.reps, it.focus || ''));
+      const ids = {};
+      for (const it of src.items) target.items.push({ ...newItem(it.ex, it.sets.length, it.reps, it.focus || ''), ...(it.circ ? { circ: { ...it.circ, id: ids[it.circ.id] ||= uid() } } : {}) });
       target.done = false;
       save();
       toast(`Copied to ${fmtDate(d)}`, ['Open', `#/day/${d}`]);
