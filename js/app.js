@@ -583,18 +583,26 @@ function drawMuscles() {
 function indexFollow() {
   const nav = $('.ex-index'), top = $('.top');
   if (!nav) return;
-  document.documentElement.style.setProperty('--top-h', `${top ? top.offsetHeight : 60}px`);
+  const topH = () => (top ? top.offsetHeight : 60);
+  document.documentElement.style.setProperty('--top-h', `${topH()}px`);
+  document.documentElement.style.setProperty('--idx-h', `${nav.offsetHeight}px`);
   const chips = [...nav.querySelectorAll('.chip')], secs = chips.map(c => document.getElementById(c.dataset.to));
+  // The part you are reading is the last one whose title is above the upper third of the screen under the index.
+  // After a tap on a chip, that chip stays marked until you scroll yourself.
+  let picked = -1;
   const mark = () => {
-    if (!nav.isConnected) return removeEventListener('scroll', mark);
-    const y = nav.getBoundingClientRect().bottom + 8;
+    if (!nav.isConnected) { removeEventListener('scroll', mark); ['touchstart', 'wheel', 'keydown'].forEach(t => removeEventListener(t, free)); return; }
+    const under = nav.getBoundingClientRect().bottom, y = under + (innerHeight - under) / 3;
     let i = -1;
     secs.forEach((s, k) => { if (s && s.getBoundingClientRect().top <= y) i = k; });
-    if (i >= 0 && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) i = chips.length - 1;   // at the end the last parts can't reach the top
+    if (picked >= 0) i = picked;
     chips.forEach((c, k) => c.classList.toggle('on', k === i));
-    if (i >= 0 && nav.getBoundingClientRect().top <= (top ? top.offsetHeight : 60) + 1) { const c = chips[i]; if (c.offsetLeft < nav.scrollLeft || c.offsetLeft + c.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = c.offsetLeft - 14; }
+    if (i >= 0 && nav.getBoundingClientRect().top <= topH() + 1) { const c = chips[i]; if (c.offsetLeft < nav.scrollLeft || c.offsetLeft + c.offsetWidth > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = c.offsetLeft - 14; }
   };
+  const free = e => { if (!e.target.closest?.('.ex-index') && picked >= 0) { picked = -1; mark(); } };
+  nav.addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { picked = chips.indexOf(c); mark(); } });
   addEventListener('scroll', mark, { passive: true });
+  ['touchstart', 'wheel', 'keydown'].forEach(t => addEventListener(t, free, { passive: true }));
   mark();
 }
 function exSectionsHTML(parts) {

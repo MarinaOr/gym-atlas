@@ -1195,4 +1195,4 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .ex-index { position: sticky; top: var(--top-h, 60px); z-index: 15; margin: 12px -14px 0; padding-top: 8px; padding-bottom: 8px; background: var(--bg); }
 .ex-index .chip { cursor: pointer; }
 .ex-index .chip.on { color: var(--accent); border-color: var(--accent-line); background: var(--accent-soft); }
-.sec[id^="exs-"] { scroll-margin-top: calc(var(--top-h, 60px) + 60px); }
+.sec[id^="exs-"] { scroll-margin-top: calc(var(--top-h, 60px) + var(--idx-h, 52px) + 8px); }
