@@ -354,10 +354,15 @@ const ORDER = { warmup: id => PHASE[id] ?? 3, stretch: id => POS[id] ?? 2 };
 export const POS_NAME = ['Standing', 'Kneeling', 'Sitting', 'Face down', 'Lying on your back'];
 export const posOf = id => Math.floor(POS[id] ?? 2);
 
-// Combinations: two moves for one side, one after the other, then the same two for the other side. One move
+// Combinations: moves for one side, one after the other, then the same moves for the other side. One move
 // prepares the next (the hip flexor stretch opens the hip for the half split) and you change sides only once.
+// Pairs next to each other join up into a longer chain: kneeling lunge → lizard → half split → pigeon on one leg,
+// then all of it on the other. chain: only joins moves that are already there, never brings its partner along.
 export const COMBOS = [
+  { id: 'cb-lunge-lizard', moves: ['st-hip-flexor', 'fl-lizard'], name: 'Kneeling lunge, then lizard lunge', why: 'Sink deeper from the same lunge', chain: true },
+  { id: 'cb-lizard-split', moves: ['fl-lizard', 'fl-half-split'], name: 'Lizard lunge, then half split', why: 'Rock back from the lunge into the half split, the same leg in front' },
   { id: 'cb-lunge', moves: ['st-hip-flexor', 'fl-half-split'], name: 'Kneeling lunge, then half split', why: 'Front of the hip, then the back of the same leg, without getting up' },
+  { id: 'cb-split-pigeon', moves: ['fl-half-split', 'fl-pigeon'], name: 'Half split, then pigeon', why: 'Bend the front leg in and lower into pigeon, the same leg', chain: true },
   { id: 'cb-wall-leg', moves: ['st-quad', 'st-calf'], name: 'Front of the thigh, then the calf', why: 'Both at the wall, the same leg' },
   { id: 'cb-arm', moves: ['st-cross-body', 'st-triceps'], name: 'Shoulder, then triceps', why: 'The same arm, then the other' },
   { id: 'cb-lying-leg', moves: ['st-figure-4', 'fl-strap'], name: 'Glute, then the back of the leg', why: 'Lying on your back, the same leg' },
@@ -368,14 +373,22 @@ export const COMBOS = [
 const EVERY_REP = new Set(['mo-90-90', 'mo-cossack', 'wu-dead-bug', 'co-dead-bug', 'co-bird-dog']);
 export const twoSided = m => /each (side|leg|way|arm)/i.test(m.dose) && !EVERY_REP.has(m.id) && !m.every;
 const twoSidedM = twoSided;
-// Moves in their order, then grouped: [{ moves: [m] } | { moves: [a, b], combo }]. own: the user's links and unlinks
-// ({ 'a+b': true | false }); a link joins two moves next to each other that both have two sides.
+// Moves in their order, then grouped: [{ moves: [m] } | { moves: [a, b, ...], combo, keys }]. own: the user's links and
+// unlinks ({ 'a+b': true | false }); a link joins two moves next to each other that both have two sides, and links in a
+// row make one chain. key: the link to the next move (to add it), keys: the links inside a chain (to undo it).
+const pairKey = (a, b) => `${a.id}+${b.id}`;
+const linked = (a, b, own) => !!b && twoSidedM(a) && twoSidedM(b) && (own[pairKey(a, b)] ?? COMBOS.some(c => c.moves[0] === a.id && c.moves[1] === b.id));
 export function blocks(moves, own = {}) {
   const out = [];
   for (let i = 0; i < moves.length; i++) {
-    const a = moves[i], b = moves[i + 1], key = b && `${a.id}+${b.id}`, auto = b && COMBOS.find(c => c.moves[0] === a.id && c.moves[1] === b.id);
-    if (b && twoSidedM(a) && twoSidedM(b) && (own[key] ?? !!auto)) { out.push({ moves: [a, b], combo: auto || { id: key, moves: [a.id, b.id], name: `${a.name}, then ${b.name.toLowerCase()}`, own: true }, key }); i++; }
-    else out.push({ moves: [a], key: b && twoSidedM(a) && twoSidedM(b) ? key : null });
+    const L = [moves[i]];
+    while (linked(L[L.length - 1], moves[i + 1], own)) L.push(moves[++i]);
+    const last = L[L.length - 1], nx = moves[i + 1], key = nx && twoSidedM(last) && twoSidedM(nx) ? pairKey(last, nx) : null;
+    if (L.length === 1) { out.push({ moves: L, key }); continue; }
+    const keys = L.slice(1).map((m, j) => pairKey(L[j], m)), auto = L.length === 2 && COMBOS.find(c => c.moves[0] === L[0].id && c.moves[1] === L[1].id);
+    const own2 = keys.some(k => own[k] && !COMBOS.some(c => c.moves.join('+') === k));
+    const name = auto ? auto.name : `${L.map((m, j) => (j ? m.name.toLowerCase() : m.name)).slice(0, -1).join(', ')}, then ${last.name.toLowerCase()}`;
+    out.push({ moves: L, combo: { id: keys.join(','), moves: L.map(m => m.id), name, own: own2 }, keys, key });
   }
   return out;
 }
@@ -388,14 +401,20 @@ export function steps(moves, own) {
   }
   return out;
 }
-// Sort by phase or position, and keep the two moves of a combination together
+// Sort by phase or position, and keep the moves of a combination together: after each move comes its partner, if
+// it is there (the first combination in COMBOS wins), and the partner's partner after that.
 function arrange(ids, kind) {
   const L = ids.map((id, i) => [id, i]).sort((x, y) => ORDER[kind](x[0]) - ORDER[kind](y[0]) || x[1] - y[1]).map(x => x[0]);
-  for (const c of COMBOS) {
-    const i = L.indexOf(c.moves[0]), j = L.indexOf(c.moves[1]);
-    if (i >= 0 && j >= 0 && j !== i + 1) { L.splice(j, 1); L.splice(L.indexOf(c.moves[0]) + 1, 0, c.moves[1]); }
+  const left = new Set(L), out = [];
+  const startsChain = id => !COMBOS.some(c => c.moves[1] === id && left.has(c.moves[0]));
+  while (left.size) {
+    let id = L.find(x => left.has(x) && startsChain(x)) ?? L.find(x => left.has(x));
+    while (id) {
+      out.push(id); left.delete(id);
+      id = COMBOS.find(c => c.moves[0] === id && left.has(c.moves[1]))?.moves[1];
+    }
   }
-  return L;
+  return out;
 }
 export const arrangeMoves = (moves, kind) => arrange(moves.map(m => m.id), kind).map(id => MOVE[id]);
 
@@ -441,7 +460,7 @@ export function routine(items, kind) {
   main.forEach((g, i) => (STRETCH[g] || []).filter(ok).slice(0, i < 2 ? 2 : 1).forEach(take));
   if (items.some(it => (EX[it.ex] && withFocus(EX[it.ex], it.focus).pri.includes('traps_upper')))) take('st-neck');
   // a combination's partner comes along when there is room
-  for (const c of COMBOS) if (picks.includes(c.moves[0]) && !picks.includes(c.moves[1]) && picks.length < 7 && MOVE[c.moves[1]].kind !== 'warmup') take(c.moves[1]);
+  for (const c of COMBOS) if (!c.chain && picks.includes(c.moves[0]) && !picks.includes(c.moves[1]) && picks.length < 7 && MOVE[c.moves[1]].kind !== 'warmup') take(c.moves[1]);
   return arrange(picks.slice(0, 8), kind).map(id => MOVE[id]);
 }
 
