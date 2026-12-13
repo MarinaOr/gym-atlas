@@ -100,10 +100,8 @@ function heroAnim(host, d, opts = {}) {
 }
 const is3D = d => !!r3d(d) && CAN_3D !== false;
 // Controls under the 3D figure
-const SPOTS = [['all', 'Whole body'], ['target', 'Target muscles'], ['grip', 'Hands'], ['feet', 'Legs & feet']];
 const VIEWS = [[0, 'Front'], [90, 'Side'], [180, 'Back']];
-const camRow = () => `<div class="cam-row"><div class="chips">${SPOTS.map(([v, l]) => chip('cam-spot', v, l, v === 'all')).join('')}</div>
-    <div class="cam-2"><div class="seg" id="cam-view">${VIEWS.map(([v, l]) => `<button data-act="cam-view" data-v="${v}">${l}</button>`).join('')}</div>
+const camRow = () => `<div class="cam-row"><div class="cam-2"><div class="seg" id="cam-view">${VIEWS.map(([v, l]) => `<button data-act="cam-view" data-v="${v}">${l}</button>`).join('')}</div>
       <div class="seg"><button data-act="cam-zoom" data-v="1.35" aria-label="Zoom out">−</button><button data-act="cam-zoom" data-v="0.74" aria-label="Zoom in">+</button></div></div>
     <p class="note">Drag to turn, pinch or double-tap to zoom. Move the slider to follow the movement at your own pace.</p></div>`;
 function heroOpts() {
@@ -111,7 +109,7 @@ function heroOpts() {
   return {
     controls: true,
     onFrame(p) { if (sl && document.activeElement !== sl) sl.value = Math.round(p * 1000); else if (sl && anim?.playing) sl.value = Math.round(p * 1000); },
-    onMove() { document.querySelectorAll('[data-act="cam-spot"], [data-act="cam-view"]').forEach(x => x.classList.remove('on')); },
+    onMove() { document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.remove('on')); },
     onError() { $('.hero')?.classList.remove('is3d'); },
   };
 }
@@ -221,6 +219,7 @@ function sheet(html, mount) {
 const sheetHead = t => `<div class="sheet-head"><h3>${t}</h3><button class="icon-btn" data-s="close" aria-label="Close">${ICON.close}</button></div>`;
 const keepScroll = fn => { const y = window.scrollY; fn(); window.scrollTo(0, y); };
 
+if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';   // route() sets the scroll, not the browser
 function route() {
   scrollMem[lastHash] = window.scrollY;
   lastHash = location.hash;
@@ -251,7 +250,8 @@ function route() {
   else if (r === 'me') profileView();
   else if (r === 'ex') libraryView();
   else todayView();
-  window.scrollTo(0, scrollMem[location.hash] || 0);
+  // an exercise always opens at the top, on the video; other screens go back to where they were left
+  window.scrollTo({ top: r === 'ex' && a ? 0 : scrollMem[location.hash] || 0, behavior: 'instant' });
 }
 
 // ---------- today (home) ----------
@@ -2416,17 +2416,18 @@ const ACT = {
   },
   'anim-slow'(b) { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); anim?.speed(on ? 0.5 : 1); },
   'hero-grow'() { $('.hero').classList.toggle('big'); $('.hero').scrollIntoView({ block: 'nearest' }); },
-  'cam-spot'(b) {
-    const [, , id, fid] = location.hash.split('/'), h = b.dataset.v === 'grip' && holdFor(id, fid);
-    anim?.focus(b.dataset.v, h ? closeProps(h.key) : null, h ? h.view[4] : 0);
-    if (h) anim?.look(h.view[1], h.view[2]);
-    document.querySelectorAll('[data-act="cam-spot"]').forEach(x => x.classList.toggle('on', x === b));
-    if (b.dataset.v === 'all') document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.remove('on'));
-  },
   'cam-view'(b) { anim?.look(Number(b.dataset.v)); document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.toggle('on', x === b)); },
   'cam-zoom'(b) { anim?.zoom(Number(b.dataset.v)); },
   handles(b) { handlesSheet(EX[b.dataset.id], b.dataset.v); },
-  'hold-3d'() { const b = $('[data-act="cam-spot"][data-v="grip"]'); if (b) { b.click(); $('.hero').scrollIntoView({ block: 'start', behavior: 'smooth' }); } },
+  // the hands up close on the 3D figure, from the "How to hold it" section
+  'hold-3d'() {
+    const [, , id, fid] = location.hash.split('/'), h = holdFor(id, fid);
+    if (!h || !anim) return;
+    anim.focus('grip', closeProps(h.key), h.view[4]);
+    anim.look(h.view[1], h.view[2]);
+    document.querySelectorAll('[data-act="cam-view"]').forEach(x => x.classList.remove('on'));
+    $('.hero').scrollIntoView({ block: 'start', behavior: 'smooth' });
+  },
   'form-big'(b) { b.classList.toggle('big'); },
   jump(b) { document.getElementById(b.dataset.to)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
   'anim-show'(b) {
