@@ -7,7 +7,7 @@
 //  Break:    nothing is lost in about 3 weeks. After that the weight drops with the length of the break, unless
 //            other training kept the same muscles working. Coming back goes faster than the first time.
 import { EX, MUSCLES } from './data.js';
-import { db, today, parseISO, unit, disp, parseReps, isTimed, effectiveBW, roundTo, stepOf, levelBasis, myLevel, profileLevel, sessionDates, performed, latestBody } from './store.js';
+import { db, today, parseISO, unit, disp, parseReps, isTimed, effectiveBW, roundTo, stepOf, myLevel, profileLevel, sessionDates, performed, latestBody } from './store.js';
 import { minOf } from './bars.js';
 import { activitiesOn, activityEffect } from './energy.js';
 
@@ -85,7 +85,7 @@ const ageFactor = (a = age()) => (a == null ? 1 : 1 - 0.005 * Math.max(0, Math.m
 // With only the level from the profile, an exercise that is harder to learn than that starts up to a level lower.
 function profileWeight(ex, lo, level) {
   const r = ex.rec, lvl = LV[level] ?? userLv();
-  const pos = lvl - (lvl === userLv() && !db.mine?.[idOf(ex)] ? 0.5 * Math.max(0, (LV[ex.level] ?? 0) - lvl) : 0), i = Math.min(1, Math.max(0, Math.floor(pos)));
+  const pos = lvl - (lvl === userLv() ? 0.5 * Math.max(0, (LV[ex.level] ?? 0) - lvl) : 0), i = Math.min(1, Math.max(0, Math.floor(pos)));
   // a beginner starts at 60% of the average or more: the weakest tenth of the women in Piper 2022 managed about 70%
   const std = [Math.max(r.std[0], 0.6 * r.std[1]), r.std[1], r.std[2]];
   const ratio = pos < 0 ? std[0] * 0.8 ** (-pos * 2) : std[i] + (std[i + 1] - std[i]) * (pos - i);
@@ -219,16 +219,7 @@ const pct = v => `${Math.round(v * 100)}%`;
 //  kg: suggested weight. last: top weight last time (null without a log). fill: what to put in the boxes.
 export function suggest(ex, { before, focus, reps, level = myLevel(ex) } = {}) {
   if (ex.rec?.assist) return assistSuggest(ex, { before, reps, level });
-  const base = fromLog(ex, { before, focus, reps, level });
-  // A changed level moves the weight once: only while the latest session is from before the change.
-  if (base.last == null || !ex.rec.std) return base;
-  const steps = (LV[level] ?? 0) - (LV[levelBasis(ex, base.date)] ?? 0);      // + easier for me now, - harder
-  if (!steps) return base;
-  // one step per level, counted from what the log says
-  const kg = Math.max(minOf(ex), roundTo(ex, base.kg + steps * Math.max(jump(ex, base.kg), base.kg * 0.05)));
-  if (kg === base.kg) return { ...base, why: 'this is already the lightest weight' };
-  const own = steps > 0 ? 'you raised your level in this exercise' : 'you lowered your level in this exercise';
-  return { ...base, kg, up: !base.back && kg > base.last, down: !base.back && kg < base.last, fill: base.back || kg < base.last ? kg : base.last, why: base.back ? `${base.why}, and ${own}` : own };
+  return fromLog(ex, { before, focus, reps, level });
 }
 function fromLog(ex, { before, focus, reps, level }) {
   const ref = refDay(before), S = sessionsOf(ex, before, ex.focus ? focus : undefined).filter(x => x.top > 0), x = S[0];

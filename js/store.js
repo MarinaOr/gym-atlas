@@ -9,7 +9,7 @@ const DEFAULT = () => ({
   sessions: {},
   body: [],
   activities: {},      // date -> [{ id, type, name, min, level, strength, areas }] done outside the plans
-  mine: {},            // exercise -> the user's own level in it (Beginner, Intermediate, Advanced), where it differs from the profile
+  mine: {},            // no longer used: own level per exercise
   bars: {},            // exercise -> the kind of bar used for it (bars.js)
   barKg: {},           // kind of bar -> its weight, where the user checked it
   flows: {},           // date -> { routine: { move: true, all: true } } guided routines done (flows.js)
@@ -19,7 +19,7 @@ const DEFAULT = () => ({
   weekFocus: {},       // Monday -> [area, ...] with extra attention that week (focus.js)
   mySessions: [],      // yoga, Pilates and stretching sessions made by the user: { id, name, make, focus, level, moves } (flows.js)
   mySetup: {},         // exercise (or exercise@variation) -> { v: { Seat: '4' }, note }: the user's own machine settings (mysetup.js)
-  mineInfo: {},        // exercise -> { from, last }: the level before the latest change, and the last day it was logged by then
+  mineInfo: {},        // no longer used
 });
 
 function load() {
@@ -163,25 +163,12 @@ export const fmtSet = s => {
 
 // ---------- levels ----------
 // Two different things: how hard an exercise is to learn (ex.level in data.js, shown as Easy, Medium or Hard) and
-// the user's own level in it. Beginner = hard for me, lightest weight. Advanced = easy for me, heaviest weight.
-// Without an own choice it is the experience level from the profile.
-// (Up to v31 an own rating was the difficulty of the exercise, in db.levels. Those are no longer used.)
+// the user's experience level from the profile. The profile level is only a starting point: it picks the first
+// workouts and the first weights. After that the log decides, and there is no level per exercise.
+// (Own levels per exercise, in db.mine and db.mineInfo, and up to v31 db.levels, are no longer used.)
 export const LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
 export const profileLevel = () => Math.max(0, LEVELS.findIndex(l => l.toLowerCase() === db.profile.level));
-export const myLevel = ex => db.mine?.[ex.baseId || ex.id] || LEVELS[profileLevel()];
-// The level the weights in the log were lifted with
-export function levelBasis(ex, lastDate) {
-  const info = db.mineInfo?.[ex.baseId || ex.id];
-  return info && lastDate <= info.last ? info.from : myLevel(ex);
-}
-// '' = follow the profile
-export function setLevel(id, level) {
-  const ex = EX[id], last = history(id).at(-1)?.date;
-  const from = last ? levelBasis(ex, last) : null, to = level || LEVELS[profileLevel()];
-  if (last && from !== to) db.mineInfo[id] = { from, last }; else delete db.mineInfo[id];
-  if (level) db.mine[id] = level; else delete db.mine[id];
-  save();
-}
+export const myLevel = () => LEVELS[profileLevel()];
 
 // ---------- favourites and dislikes ----------
 export const likeOf = id => db.likes?.[id] || 0;

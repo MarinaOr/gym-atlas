@@ -323,6 +323,10 @@ h3.sub { font-size: 14px; margin: 4px 0 8px; }
 .set-row.all { background: var(--accent-soft); border-radius: 12px; padding: 5px 0 5px 6px; }
 .set-row.all .lbl { grid-column: span 2; font-size: 12.5px; font-weight: 700; color: var(--accent); }
 .set-row input.dflt { color: var(--muted); }
+.set-row .in { position: relative; display: block; min-width: 0; }
+.set-row .in .aim-tag { display: none; position: absolute; top: -7px; right: -4px; min-width: 20px; padding: 1px 5px; border-radius: 99px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 1.35; font-variant-numeric: tabular-nums; }
+.set-row .in.off input { border-color: var(--bad-line); color: var(--bad); background: var(--bad-soft); }
+.set-row .in.off .aim-tag { display: block; }
 
 /* ---------- plans / generator ---------- */
 .plan-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -362,8 +366,6 @@ h3.sub { font-size: 14px; margin: 4px 0 8px; }
 /* ---------- difficulty vs your level ---------- */
 .lvl-badge { display: inline-block; margin-left: 6px; font-size: 10.5px; font-weight: 700; padding: 1px 6px; border-radius: 6px; color: var(--warn); background: var(--warn-soft); vertical-align: middle; }
 .card-eq .hard { color: var(--warn); font-weight: 600; }
-.lvl-warn { margin-top: 12px; background: var(--warn-soft); border: 1px solid var(--warn-line); border-radius: 12px; padding: 11px 13px; display: grid; gap: 6px; font-size: 13.5px; }
-.lvl-warn > b { color: var(--warn); }
 .alt-links { display: flex; flex-wrap: wrap; gap: 6px; }
 .alt-links a { background: var(--card2); border: 1px solid var(--line); border-radius: 99px; padding: 5px 11px; font-size: 12.5px; font-weight: 600; }
 .plan .t .hard { color: var(--warn); font-weight: 600; }
@@ -436,7 +438,6 @@ h3.sub { font-size: 14px; margin: 4px 0 8px; }
 .aim .aim-rir, .aim .aim-why { width: 100%; order: 3; font-size: 12px; } .aim .aim-why { color: var(--text); }
 .goal-card { border: 1px solid var(--line); background: var(--card); border-radius: var(--r); padding: 10px 12px; margin-bottom: 12px; font-size: 13.5px; } .goal-card summary { display: flex; align-items: center; gap: 8px; cursor: pointer; } .goal-card summary svg { color: var(--accent); flex: none; } .goal-card p { margin: 8px 0 0; color: var(--muted); } .goal-card p b { color: var(--text); } .goal-card .back-btns { margin-top: 8px; }
 .setup-link { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 3px 8px; }
-.tag-btn { border: 0; cursor: pointer; }
 .opt.on { outline: 2px solid var(--accent); }
 
 /* ---------- press and hold to move ---------- */
@@ -611,7 +612,6 @@ button.link { color: var(--accent); font: inherit; text-decoration: underline; p
 .load-info a { color: var(--accent); white-space: nowrap; }
 .loss div { display: flex; justify-content: space-between; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .loss div:first-child { border-top: 0; }
-.opt .lv-kg { font-size: 17px; white-space: nowrap; }
 .setup-link + .setup-link { margin-left: 6px; }
 
 /* goal per area (profile) */
