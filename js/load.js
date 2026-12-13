@@ -318,11 +318,11 @@ function comeback(S, ref) {
 // ---------- assisted machines ----------
 // The weight on the stack is help: you lift your body weight minus the help, so less help is harder.
 // Start: your body weight minus what you can pull for the target reps, taken from the lat pulldown (your log, or its
-// starting estimate), with a 10% margin because hanging free is harder than sitting under a thigh pad (this app's
-// margin). Then one step less help at a time, after the top of the rep range on every set in two sessions in a row.
+// starting estimate), with a 20% margin because hanging free is harder than sitting under a thigh pad (this app's
+// margin). The start is never below START_HELP of your body weight: a first time on the machine needs real help. Then one step less help at a time, after the top of the rep range on every set in two sessions in a row.
 export const isAssist = ex => !!ex?.rec?.assist;
 export const massKg = () => Number(latestBody()?.weight || db.profile.bw) || 70;
-const PULL_SHARE = 0.9;
+const PULL_SHARE = 0.8, START_HELP = 0.3;
 const helpRound = (ex, kg) => (kg < stepOf(ex, 0) / 2 ? 0 : Math.min(roundTo(ex, massKg() * 0.85), roundTo(ex, kg)));
 // What you can pull for these reps: { kg, log } (log: from your lat pulldowns, not only the estimate)
 function pullFor(ex, { before, reps, level }) {
@@ -334,7 +334,7 @@ function pullFor(ex, { before, reps, level }) {
 // The help used in a session: the least help among the sets done (the hardest sets), with their reps
 function helpSessions(ex, before) {
   return sessionsOf(ex, before).map(x => {
-    const sets = x.sets.filter(q => Number(q.w) > 0);
+    const sets = x.sets.filter(q => q.w != null && Number(q.w) >= 0);      // 0 = done without help
     if (!sets.length) return null;
     const help = Math.min(...sets.map(q => Number(q.w))), r = sets.filter(q => Math.abs(q.w - help) < 0.01).map(q => q.r || 0);
     return { ...x, help, r, avg: r.reduce((a, b) => a + b, 0) / r.length };
@@ -343,10 +343,11 @@ function helpSessions(ex, before) {
 function assistSuggest(ex, { before, reps, level }) {
   const ref = refDay(before), bw = massKg(), S = helpSessions(ex, before), x = S[0];
   const [lo, hi] = parseReps(reps || ex.reps);
-  if (!x) {
-    const pull = pullFor(ex, { before, reps, level }), kg = helpRound(ex, bw - pull.kg);
-    return { kg, last: null, fill: kg, ids: pull.log ? ['lat-pulldown'] : [], assist: true, bw, pull: pull.kg, why: 'starting estimate' };
-  }
+  const start = () => {
+    const pull = pullFor(ex, { before, reps, level }), kg = Math.max(helpRound(ex, bw - pull.kg), roundTo(ex, bw * START_HELP));
+    return { kg, pull: Math.max(0, bw - kg), ids: pull.log ? ['lat-pulldown'] : [] };
+  };
+  if (!x) { const st = start(); return { ...st, last: null, fill: st.kg, assist: true, bw, why: 'starting estimate' }; }
   const help = x.help, step = stepOf(ex, help), off = days(x.date, ref);
   const res = o => ({ kg: help, last: help, fill: o.kg ?? help, date: x.date, up: false, down: false, assist: true, bw, ...o });
   // after a break: more help, by what you would lose of the weight you pull
@@ -360,7 +361,8 @@ function assistSuggest(ex, { before, reps, level }) {
   const bonus = s => (s.feel === 'easy' ? 2 : 0);
   const hit = s => s.feel !== 'hard' && s.r.every(r => r + bonus(s) >= hi);
   const missed = s => s.r.filter(r => r < lo).length > s.r.length / 2;
-  // too hard: more help
+  // too hard: more help. Without help and short of the reps: back to real help, as at the start
+  if (missed(x) && help === 0) { const kg = Math.max(start().kg, stepOf(ex, 0)); return res({ kg, down: true, fill: kg, why: `you did fewer than ${lo} reps without help` }); }
   if (missed(x)) {
     const badly = x.avg < lo * 0.6;
     if (badly || (same[1] && missed(same[1]))) {
