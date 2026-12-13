@@ -52,7 +52,7 @@ for (const g of GROUPS) for (const m of g.muscles) MUSCLES[m].group = g.id;
 export const EQUIP = {
   barbell: 'Barbell', dumbbell: 'Dumbbells', kettlebell: 'Kettlebell', machine: 'Machine',
   cable: 'Cable', bodyweight: 'Bodyweight / floor', bench: 'Bench', band: 'Band',
-  bar: 'Pull-up / dip bar', box: 'Box / step', cardio: 'Cardio',
+  bar: 'Pull-up / dip bar', box: 'Box / step', roller: 'Foam roller', cardio: 'Cardio',
 };
 
 const STAND = { P: [110, 80], t: -90, A1: [114, 158], A2: [110, 158], W1: ['S', 3, 53] };
@@ -1822,6 +1822,228 @@ export const EXERCISES = [
       s: { P: [72, 116], t: -24, A1: [30, 156], A2: [32, 156], ft1: 180, ft2: 180, W1: [122, 150] },
       e: { P: [100, 140], t: -8, W1: ['S', 52, 7] },
       props: [{ k: 'wheel', at: ['W1', 0, 4], r: 9 }, { k: 'mat', x: 14, w: 60 }],
+    },
+  },
+
+  // ---------------- MORE CORE: FLOOR, WEIGHTS AND THE FOAM ROLLER ----------------
+  {
+    id: 'reverse-crunch', name: 'Reverse Crunch', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['abs_lower'], sec: ['abs_upper', 'obliques', 'hip_flexors'], reps: '3 × 10–15',
+    rec: { bw: true, note: 'Lower your legs slower (3 seconds), or do it on a bench holding on behind your head.' },
+    steps: [
+      'Lie on your back, hands flat by your hips, knees bent and lifted above your hips.',
+      'Press your lower back into the floor and pull your belly in.',
+      'Curl your hips off the floor, bringing your knees toward your chest.',
+      'Lower your hips slowly, one part of the spine after the other, until your back is flat again.',
+    ],
+    avoid: [
+      'Swinging the legs to throw the hips up.',
+      'Pushing hard into the floor with your hands.',
+    ],
+    fig: {
+      s: { ...SUPINE, P: [124, 152], A1: [160, 112], A2: [158, 114], ft1: -70, ft2: -70, W1: [130, 160] },
+      e: { P: [122, 146], t: 174, A1: [124, 90], A2: [122, 92], ft1: -50, ft2: -50 },
+      props: [{ k: 'mat', x: 22, w: 190 }],
+    },
+  },
+  {
+    id: 'bicycle-crunch', name: 'Bicycle Crunch', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['obliques', 'abs_upper'], sec: ['abs_lower', 'hip_flexors'], reps: '3 × 10–16 each side',
+    rec: { bw: true, note: 'Go slower and hold each twist for a second. Faster is not harder.' },
+    steps: [
+      'Lie on your back, fingertips lightly behind your ears, and lift your shoulders off the floor.',
+      'Lift your feet and bend your knees to 90°.',
+      'Bring one knee in while you turn that side of your chest toward it, and stretch the other leg long.',
+      'Change sides in a slow pedalling movement. Your lower back stays on the floor.',
+    ],
+    avoid: [
+      'Pulling on your head to get the elbow to the knee.',
+      'Pedalling fast with small twists.',
+    ],
+    fig: {
+      s: { ...SUPINE, P: [124, 152], t: 197, sp: 9, h: 12, W1: ['H', -2, -6, 'l'], A1: [150, 116], A2: [198, 138], ft1: -40, ft2: -20 },
+      e: { A1: [198, 138], A2: [150, 116], ft1: -20, ft2: -40 },
+      props: [{ k: 'mat', x: 22, w: 190 }],
+    },
+  },
+  {
+    id: 'flutter-kicks', name: 'Flutter Kicks', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['abs_lower', 'hip_flexors'], sec: ['abs_upper', 'quad_rf'], reps: '3 × 20–40 s',
+    rec: { bw: true, note: 'Lower your legs closer to the floor, or lift your head and shoulders too.' },
+    steps: [
+      'Lie on your back, hands flat by your hips or under your bottom.',
+      'Press your lower back into the floor and lift both straight legs a hand above it.',
+      'Kick small and fast: one leg up, the other down, like swimming.',
+      'Keep breathing. Lift the legs higher when your lower back starts to lift.',
+    ],
+    avoid: [
+      'Lower back arching off the floor.',
+      'Big kicks from the knees instead of long legs.',
+    ],
+    fig: {
+      s: { ...SUPINE, W1: [126, 160], A1: [194, 136], A2: [196, 150], ft1: -30, ft2: -10 },
+      e: { A1: [196, 150], A2: [194, 136], ft1: -10, ft2: -30 },
+      props: [{ k: 'mat', x: 22, w: 190 }],
+    },
+  },
+  {
+    id: 'v-up', name: 'V-Up', eq: ['bodyweight'], level: 'Intermediate',
+    pri: ['abs_upper', 'abs_lower'], sec: ['hip_flexors', 'obliques'], reps: '3 × 8–12',
+    rec: { bw: true, note: 'Too hard? Bend the knees (tuck-up). Harder: hold a light dumbbell in your hands.' },
+    steps: [
+      'Lie on your back with straight legs and your arms stretched past your head.',
+      'Pull your belly in and lift arms, chest and legs at the same time.',
+      'Reach your hands toward your feet at the top: your body makes a V.',
+      'Lower slowly until your shoulders and heels almost touch the floor.',
+    ],
+    avoid: [
+      'Throwing yourself up with the arms.',
+      'Lower back arching when the legs come down.',
+    ],
+    fig: {
+      s: { ...SUPINE, A1: [196, 152], A2: [194, 152], ft1: -40, ft2: -40, W1: ['S', -52, 2] },
+      e: { P: [120, 154], t: 236, sp: 6, h: 6, A1: [160, 88], A2: [158, 90], ft1: -70, ft2: -70, W1: [150, 96] },
+      props: [{ k: 'mat', x: 18, w: 200 }],
+    },
+  },
+  {
+    id: 'mountain-climber', name: 'Mountain Climbers', eq: ['bodyweight'], level: 'Beginner',
+    pri: ['abs_upper', 'abs_lower'], sec: ['hip_flexors', 'delt_front', 'quad_rf'], reps: '3 × 20–40 s',
+    rec: { bw: true, note: 'Go faster for more cardio, or slow and touch the knee to the opposite elbow for the waist.' },
+    steps: [
+      'Start in a high plank: hands under your shoulders, body in one straight line.',
+      'Pull one knee toward your chest without lifting your hips.',
+      'Put it back and bring the other knee in.',
+      'Keep a steady rhythm and keep your shoulders above your hands.',
+    ],
+    avoid: [
+      'Hips piking up high.',
+      'Shoulders drifting back behind the hands.',
+    ],
+    fig: {
+      s: { P: [100.2, 124.8], t: -25.3, T1: [40, 162], T2: [42, 162], ft1: 30, ft2: 30, kb1: 1, kb2: 1, W1: [146, 160] },
+      e: { P: [102, 122], T1: [116, 146], ft1: 50 },
+      props: [{ k: 'mat', x: 20, w: 150 }],
+    },
+  },
+  {
+    id: 'weighted-crunch', name: 'Weighted Crunch', eq: ['dumbbell', 'bodyweight'], level: 'Beginner',
+    pri: ['abs_upper'], sec: ['abs_lower', 'obliques'], reps: '3 × 10–15',
+    rec: { std: [0.06, 0.12, 0.2], per: 'one' },
+    steps: [
+      'Lie on your back with knees bent and feet flat.',
+      'Hold a dumbbell or plate on your chest with both hands.',
+      'Breathe out and curl your shoulders off the floor, ribs toward your hips.',
+      'Pause for a second, then lower slowly.',
+    ],
+    avoid: [
+      'Sitting all the way up with momentum.',
+      'Holding the weight high above your head to make it easier to swing.',
+    ],
+    fig: {
+      s: { ...SUPINE, W1: ['S', -12, 9, 'l'] },
+      e: { t: 197, sp: 9, h: 12 },
+      props: [{ k: 'mat', x: 30, w: 160 }, { k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'russian-twist', name: 'Russian Twist', eq: ['dumbbell', 'kettlebell', 'bodyweight'], level: 'Intermediate',
+    pri: ['obliques'], sec: ['abs_upper', 'abs_lower', 'hip_flexors'], reps: '3 × 8–12 each side',
+    rec: { std: [0.05, 0.1, 0.16], per: 'one' },
+    steps: [
+      'Sit with knees bent and lean back until you feel your belly working, back long.',
+      'Hold a dumbbell or plate at your chest. Keep your heels on the floor, or lift them to make it harder.',
+      'Turn your chest and the weight to one side, then to the other. The knees stay still.',
+      'Move slowly and breathe out on each turn.',
+    ],
+    avoid: [
+      'Rounding the back and collapsing at the waist.',
+      'Only moving the arms while the chest stays.',
+    ],
+    fig: {
+      s: { P: [106, 150], t: -138, h: 14, A1: [156, 136], A2: [154, 138], ft1: -10, ft2: -10, W1: ['S', -14, 22, 'l'] },
+      e: {},
+      props: [{ k: 'mat', x: 40, w: 150 }, { k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'weighted-dead-bug', name: 'Dead Bug with a Dumbbell', eq: ['dumbbell', 'kettlebell', 'bodyweight'], level: 'Beginner',
+    pri: ['abs_lower', 'abs_upper'], sec: ['obliques', 'hip_flexors'], reps: '3 × 8–10 each side',
+    rec: { std: [0.04, 0.08, 0.14], per: 'one' },
+    steps: [
+      'Lie on your back and hold one dumbbell above your chest with straight arms.',
+      'Lift your knees above your hips, bent at 90°, and press your lower back into the floor.',
+      'Stretch one leg long toward the floor while the weight stays still above you.',
+      'Bring it back and change legs. Your lower back never lifts.',
+    ],
+    avoid: [
+      'Lower back arching off the floor.',
+      'Letting the weight drift toward your face.',
+    ],
+    fig: {
+      s: { ...SUPINE, P: [124, 152], A1: [162, 112], A2: [160, 114], ft1: -80, ft2: -80, W1: ['S', 2, -53] },
+      e: { A2: [200, 140], ft2: -30 },
+      props: [{ k: 'mat', x: 22, w: 190 }, { k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'weighted-toe-reach', name: 'Weighted Toe Reach', eq: ['dumbbell', 'bodyweight'], level: 'Intermediate',
+    pri: ['abs_upper'], sec: ['abs_lower', 'obliques'], reps: '3 × 10–15',
+    rec: { std: [0.04, 0.08, 0.14], per: 'one' },
+    steps: [
+      'Lie on your back with your legs pointing up at the ceiling, knees soft.',
+      'Hold a dumbbell or plate in both hands with straight arms above your chest.',
+      'Breathe out and lift your shoulders, reaching the weight toward your feet.',
+      'Lower slowly. The legs stay still above your hips.',
+    ],
+    avoid: [
+      'Swinging the arms to lift the shoulders.',
+      'Legs falling toward your face or away from you.',
+    ],
+    fig: {
+      s: { ...SUPINE, A1: [124, 76], A2: [122, 78], ft1: -100, ft2: -100, W1: ['S', 2, -53] },
+      e: { t: 202, sp: 10, h: 12, W1: [114, 92] },
+      props: [{ k: 'mat', x: 30, w: 160 }, { k: 'db', at: 'W1' }],
+    },
+  },
+  {
+    id: 'roller-dead-bug', name: 'Dead Bug on a Foam Roller', eq: ['roller'], level: 'Intermediate',
+    pri: ['abs_lower', 'abs_upper'], sec: ['obliques', 'hip_flexors', 'lower_back'], reps: '3 × 6–8 each side',
+    rec: { bw: true, note: 'Start with your feet on the floor and only move the arms, then lift one foot at a time.' },
+    steps: [
+      'Lie along a long foam roller, from your head to your tailbone. Feet flat on the floor to start.',
+      'Arms up toward the ceiling, then lift your knees above your hips, bent at 90°.',
+      'Lower one arm overhead and the opposite leg toward the floor without wobbling on the roller.',
+      'Come back to the middle and change sides. Move slowly: the balance is what trains the deep core.',
+    ],
+    avoid: [
+      'Rocking off the roller to one side.',
+      'Lower back arching as the leg goes long.',
+    ],
+    fig: {
+      s: { ...SUPINE, P: [124, 143], A1: [162, 103], A2: [160, 105], ft1: -80, ft2: -80, W1: ['S', 2, -53] },
+      e: { W1: ['S', -52, 4], W2: ['S', 2, -53], A2: [200, 132], ft2: -30 },
+      props: [{ k: 'mat', x: 22, w: 190 }],
+    },
+  },
+  {
+    id: 'roller-crunch', name: 'Crunch over a Foam Roller', eq: ['roller'], level: 'Beginner',
+    pri: ['abs_upper'], sec: ['abs_lower', 'obliques'], reps: '3 × 12–15',
+    rec: { bw: true, note: 'Hold a plate or dumbbell on your chest to make it harder.' },
+    steps: [
+      'Sit in front of a foam roller and lie back so it is across your back, just under your shoulder blades. Knees bent, feet flat.',
+      'Fingertips behind your ears. Let your upper back drape over the roller: your belly gets a gentle stretch.',
+      'Breathe out and curl up, ribs toward your hips, a little further than a normal crunch.',
+      'Lower slowly back over the roller.',
+    ],
+    avoid: [
+      'Lifting the hips off the floor.',
+      'Pulling on your head.',
+    ],
+    fig: {
+      s: { ...SUPINE, P: [124, 152], t: 172, sp: -6, h: -4, W1: ['H', -2, -6, 'l'] },
+      e: { t: 202, sp: 9, h: 12 },
+      props: [{ k: 'mat', x: 30, w: 160 }, { k: 'circ', at: [100, 156.7], r: 7.3 }],
     },
   },
 

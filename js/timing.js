@@ -50,6 +50,14 @@ export function exerciseTime(it) {
   return [sets * work + rests * r[1] / 60 + SETUP[0], sets * work + rests * r[2] / 60 + SETUP[1]];
 }
 
+// A circuit: each round is one set of every exercise with a short change between them, then the round's rest
+export function circuitTime(list) {
+  const rounds = Math.max(...list.map(nSets)), rest = list[0].circ.rest || 60;
+  const round = list.reduce((n, it) => n + (EX[it.ex] ? setWorkMin(EX[it.ex], it.reps) : 0), 0) + (list.length - 1) * 15 / 60;
+  const t = rounds * round + Math.max(0, rounds - 1) * rest / 60;
+  return [t + SETUP[0], t + SETUP[1]];
+}
+
 // Minutes of actual work in one set: the reps (logged, or the middle of the target range) at a controlled
 // pace, or the seconds of a hold; both sides for one-sided exercises.
 export function setWorkMin(ex, reps, logged) {
@@ -65,7 +73,12 @@ export function setWorkMin(ex, reps, logged) {
 // after: minutes of the routine that takes the place of the stretching (yoga, a position, long stretches)
 export function workoutTime(items, withRoutine = true, after = 0) {
   let lo = 0, hi = 0;
-  for (const it of items) { const [a, b] = exerciseTime(it); lo += a; hi += b; }
+  const circs = new Map();
+  for (const it of items) {
+    if (it.circ) { if (!circs.has(it.circ.id)) circs.set(it.circ.id, []); circs.get(it.circ.id).push(it); continue; }
+    const [a, b] = exerciseTime(it); lo += a; hi += b;
+  }
+  for (const [a, b] of [...circs.values()].map(circuitTime)) { lo += a; hi += b; }
   const warm = withRoutine && items.length ? totalMin(routine(items, 'warmup')) : 0;
   const stretch = after ? after : withRoutine && items.length ? totalMin(routine(items, 'stretch')) : 0;
   const r = Math.round;

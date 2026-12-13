@@ -1143,3 +1143,23 @@ img.v3d-wait { position: absolute; inset: 0; width: 100%; height: 100%; object-f
 .wk-cact { margin-top: 8px; padding: 8px 10px; gap: 6px; } .wk-cact .t { flex: 1; min-width: 0; display: grid; } .wk-cact .t span { font-size: 12.5px; color: var(--muted); }
 .wk-min input { border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); font-weight: 600; padding: 8px 4px; }
 .copyright { margin: 22px 0 6px; text-align: center; font-size: 12px; color: var(--dim); }
+
+/* circuits: the exercises of a round sit together, joined by a line on the left */
+.item.in-circ { border-left: 3px solid var(--accent-line); border-radius: 0; margin-top: 0; margin-bottom: 0; }
+.item.in-circ.circ-first { border-top-right-radius: var(--r); margin-top: 12px; }
+.item.in-circ.circ-last { border-bottom-right-radius: var(--r); margin-bottom: 12px; }
+.item.in-circ + .item.in-circ { border-top: 1px dashed var(--line); }
+.circ-head { display: flex; align-items: center; gap: 10px; margin: -2px 0 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.circ-ic { color: var(--accent); display: flex; }
+.circ-t { flex: 1; min-width: 0; }
+.circ-t b { display: block; }
+.circ-t span { font-size: 12.5px; color: var(--muted); }
+.circ-btns { display: flex; gap: 4px; align-items: center; }
+.circ-btns .btn { padding: 6px 11px; }
+.add-row { margin-top: 10px; }
+.add-row .btn { flex: 1; }
+/* combinations in the warm-up and stretching: one side, then the other */
+.rt-combo { border-left: 3px solid var(--accent-line); padding-left: 8px; margin: 8px 0; }
+.rt-combo-h { display: flex; gap: 6px; align-items: flex-start; font-size: 13px; color: var(--muted); margin: 4px 0 6px; }
+.rt-combo-h svg { flex: none; color: var(--accent); margin-top: 2px; }
+.rt-link { display: flex; align-items: center; gap: 6px; margin: -2px 0 10px; font-size: 13px; color: var(--accent); }
