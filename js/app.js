@@ -497,7 +497,7 @@ function assistRecHTML(ex, last) {
     ? `<div class="muted small">Starting help</div><div class="rec-big">${fmtW(sg.kg)} <small>on the stack</small></div><div class="small">Your ${fmtW(sg.bw)} minus the ≈ ${fmtW(Math.round(sg.pull))} you can pull for ${ex.reps.split('×').pop().trim()} reps${sg.ids?.length ? ', from your lat pulldowns' : ', estimated like the lat pulldown'}.</div>`
     : `<div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(sg.kg)} <small>of help</small></div>${sg.why ? `<div class="small muted">${cap1(sg.why)}.</div>` : ''}`;
   return `<div class="rec-row"><div>${head}</div></div>${lastRow}
-    <div class="pace"><b>Less help over time</b><p>More weight on the stack makes it easier. You lift about ${fmtW(Math.max(0, sg.bw - sg.kg))} of your body weight now. Once you reach the top of the range on every set in two sessions in a row, take one step less help (${fmtW(stepOf(ex, sg.kg))}). Missed reps twice, or a break, bring a step back.</p></div>`;
+    <div class="pace"><b>Less help over time</b><p>More weight on the stack makes it easier. You lift about ${fmtW(Math.max(0, sg.bw - sg.kg))} of your body weight now. Once you reach the top of the range on every set in two sessions in a row, take one step less help (${fmtW(stepOf(ex, sg.kg))}); 3 or more reps over the top takes off more. Missed reps twice bring a step back, far off two, and so does a break. When the target reps change (8 → 6 → 4), the help changes with them for the same effort.</p></div>`;
 }
 function recHTML(ex, last, fid = '') {
   const r = ex.rec;

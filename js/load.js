@@ -370,6 +370,16 @@ function assistSuggest(ex, { before, reps, level }) {
     return res({ kg, back: true, why: kg > help ? `last time was ${span(off)} ago (${kgText(help)} of help)` : `last time was ${span(off)} ago. Keep the help, but do fewer reps today` });
   }
   if (!lo) return res({ why: 'try to beat last time' });
+  // Reps and help together: what you pull is body weight minus help, and the reps say how close to your best that was
+  // (Epley: best ≈ pulled × (1 + reps / 30)). cap: the best of the session's sets, so a set with more help also counts.
+  const best = q => (bw - Number(q.w)) * (1 + (q.r || 0) / 30), cap = Math.max(...x.sets.filter(q => q.w != null && q.r > 0).map(best), 0);
+  const helpFor = n => helpRound(ex, Math.max(0, bw - cap / (1 + n / 30)));
+  // other reps than last time (a challenge goes from 8 to 6 to 4): the same effort for the new reps
+  const [plo] = parseReps(x.reps || '');
+  if (plo && plo !== lo && !isTimed(x.reps)) {
+    const kg = helpRound(ex, Math.max(0, bw - (bw - help) * (1 + plo / 30) / (1 + lo / 30)));
+    if (Math.abs(kg - help) >= step / 2) return res({ kg, moved: true, up: kg < help, down: kg > help, fill: kg, why: `${lo} reps today instead of ${plo}, so ${kg < help ? 'less' : 'more'} help for the same effort` });
+  }
   const same = []; for (const s of S) { if (Math.abs(s.help - help) > 0.01) break; same.push(s); }
   const bonus = s => (s.feel === 'easy' ? 2 : 0);
   const hit = s => s.feel !== 'hard' && s.r.every(r => r + bonus(s) >= hi);
@@ -382,13 +392,17 @@ function assistSuggest(ex, { before, reps, level }) {
       const kg = helpRound(ex, help + step * (badly ? 2 : 1));
       return res({ kg, down: true, why: badly ? `you were far from ${lo} reps last time` : `you missed ${lo} reps twice in a row` });
     }
+    // you added help during the session to get the reps: start where your sets say you can do them
+    const more = helpFor(lo);
+    if (x.sets.some(q => Number(q.w) > help && q.r >= lo) && more - help >= step / 2) { const kg = Math.min(more, helpRound(ex, help + step)); return res({ kg, down: true, why: `you got ${lo} reps only with more help` }); }
     return res({ why: `get ${lo} reps on every set. One weaker day is normal` });
   }
   const less = helpRound(ex, help - step);
   const next = less > 0 ? kgText(less) : 'no help';
-  // much too easy in the first sessions: the start was only an estimate, so two steps
-  if (S.length <= 3 && x.feel !== 'hard' && Math.min(...x.r) >= hi + 3) {
-    const kg = helpRound(ex, help - 2 * step);
+  // much too easy: 3 or more reps over the top on every set. The reps say how much less help (1 to 3 steps; in the
+  // first sessions the start was only an estimate, later progress is slower, so at most 2)
+  if (x.feel !== 'hard' && Math.min(...x.r) >= hi + 3) {
+    const most = S.length <= 3 ? 3 : 2, kg = Math.max(helpRound(ex, help - most * step), Math.min(less, helpFor(hi)));
     return res({ kg, up: true, free: true, fill: help, why: `you did ${Math.min(...x.r)} reps or more, so you need less help` });
   }
   const n = (() => { let c = 0; for (const s of same) { if (!hit(s)) break; c++; } return c; })();
