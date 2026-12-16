@@ -497,7 +497,7 @@ function assistRecHTML(ex, last) {
     ? `<div class="muted small">Starting help</div><div class="rec-big">${fmtW(sg.kg)} <small>on the stack</small></div><div class="small">Your ${fmtW(sg.bw)} minus the ≈ ${fmtW(Math.round(sg.pull))} you can pull for ${ex.reps.split('×').pop().trim()} reps${sg.ids?.length ? ', from your lat pulldowns' : ', estimated like the lat pulldown'}.</div>`
     : `<div class="muted small">Next time (from your log)</div><div class="rec-big">${fmtW(sg.kg)} <small>of help</small></div>${sg.why ? `<div class="small muted">${cap1(sg.why)}.</div>` : ''}`;
   return `<div class="rec-row"><div>${head}</div></div>${lastRow}
-    <div class="pace"><b>Less help over time</b><p>More weight on the stack makes it easier. You lift about ${fmtW(Math.max(0, sg.bw - sg.kg))} of your body weight now. Once you reach the top of the range on every set in two sessions in a row, take one step less help (${fmtW(stepOf(ex, sg.kg))}). Missed reps twice, or a break, bring a step back.</p></div>`;
+    <div class="pace"><b>Less help over time</b><p>More weight on the stack makes it easier. You lift about ${fmtW(Math.max(0, sg.bw - sg.kg))} of your body weight now. Once you reach the top of the range on every set in two sessions in a row, take one step less help (${fmtW(stepOf(ex, sg.kg))}); 3 or more reps over the top takes off more. Missed reps twice bring a step back, far off two, and so does a break. When the target reps change (8 → 6 → 4), the help changes with them for the same effort.</p></div>`;
 }
 function recHTML(ex, last, fid = '') {
   const r = ex.rec;
@@ -785,7 +785,9 @@ function itemDefaults(date, it) {
   const last = lastPerf(it.ex, date, fo);
   const sg = forGoal(suggest(ex, { before: date, focus: it.focus, reps: it.reps }), it, targetsOn(date));
   const [lo] = parseReps(it.reps);
-  if (it.ch) return { ex, last, sg: {}, bw: !!(ex.rec.bw || ex.rec.band), tip: null, w: 0, r: lo };          // the challenge sets the target
+  // the challenge sets the reps; on an assisted machine the help still follows your log (never 0 kg by default)
+  if (it.ch && ex.rec.assist) return { ex, last, sg, bw: false, tip: null, w: sg.fill ?? sg.kg ?? last?.sets[0]?.w ?? null, r: lo };
+  if (it.ch) return { ex, last, sg: {}, bw: !!(ex.rec.bw || ex.rec.band), tip: null, w: 0, r: lo };
   if (ex.rec.cardio) return { ex, last, sg: {}, bw: false, cardio: true, w: last?.sets[0]?.w ?? null, r: last?.sets[0]?.r ?? lo ?? null };
   const bw = ex.rec.bw || ex.rec.band;
   // Pre-fill with the weight used last time (an increase has its own button). After a break, or with other target
@@ -798,7 +800,7 @@ const same = arr => arr.every(v => v === arr[0]);
 // Assisted machines: the weight is help, so less is harder
 function assistLine(sg) {
   const use = `<button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`;
-  if (sg.last == null) return `Starting help: <b>${fmtW(sg.kg)}</b> on the stack. That is your ${fmtW(sg.bw)} minus the ≈ ${fmtW(Math.round(sg.pull))} you can pull${sg.ids?.length ? `, from your ${orList(sg.ids)}` : ''}. Too easy? Take less help; too hard, more.`;
+  if (sg.last == null) return `Starting help: <b>${fmtW(sg.kg)}</b> on the stack (${sg.share}% of your weight). That is your ${fmtW(sg.bw)} minus the ≈ ${fmtW(Math.round(sg.pull))} you can pull${sg.ids?.length ? `, from your ${orList(sg.ids)}` : sg.basis ? `, from ${sg.basis}` : ''}. Too easy? Take less help; too hard, more.`;
   if (sg.back) return `<span class="back-sug">${sg.kg === sg.last ? 'Same help' : `More help today: <b>${fmtW(sg.kg)}</b>`}. ${cap1(sg.why)}.</span>`;
   if (sg.up) return `<span class="up-sug">↓ Ready for less help: <b>${fmtW(sg.kg)}</b>: ${sg.why}</span>${use}`;
   if (sg.down) return `<span class="down-sug">↑ Take more help: <b>${fmtW(sg.kg)}</b>: ${sg.why}</span>${use}`;
@@ -850,7 +852,7 @@ function itemHTML(date, it, idx) {
       ${box(`<input data-f="r" class="${s.r == null ? 'dflt' : ''}" type="number" inputmode="numeric" min="0" value="${curR[i] ?? ''}" aria-label="${rLbl} set ${i + 1}">`, s.done || !aimR ? null : aimR[i], curR[i] ?? '', 'r', i)}
       <button class="chk" data-act="set-done" aria-label="Mark set ${i + 1} done">${ICON.check}</button></div>`;
   }).join('');
-  const sugLine = n && nDone === n ? '' : it.ch ? `<span class="ch-badge">${CHALLENGE[it.ch]?.emoji || ''} ${esc(CHALLENGE[it.ch]?.name || 'Challenge')}</span> Tick it once, it counts in both.` : cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}${last.lvl != null ? `, ${EFFORT[last.lvl].name.toLowerCase()}` : ''}. Go a little longer, a little further or a level up.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
+  const sugLine = n && nDone === n ? '' : it.ch ? `<span class="ch-badge">${CHALLENGE[it.ch]?.emoji || ''} ${esc(CHALLENGE[it.ch]?.name || 'Challenge')}</span> Tick it once, it counts in both.${sg.assist ? `<br>${assistLine(sg)}` : ''}` : cardio ? (last ? `Last time ${fmtCardio(last.sets[0])}${last.lvl != null ? `, ${EFFORT[last.lvl].name.toLowerCase()}` : ''}. Go a little longer, a little further or a level up.` : `Aim for ${esc(it.reps)}. ${ex.rec.note}`)
     : bw ? (tip ? `<span class="${tip.up ? 'up-sug' : tip.back ? 'back-sug' : ''}">${tip.text}</span>` : ex.rec.band ? `Suggested: ${bandRec(ex)}` : 'Bodyweight. Log any added weight.')
     : sg.assist ? assistLine(sg)
     : sg.back || sg.moved ? `<span class="back-sug">${sg.kg === sg.last ? 'Same weight' : sg.kg < sg.last ? `Lighter today: <b>${fmtW(sg.kg)}</b>` : `Heavier today: <b>${fmtW(sg.kg)}</b>`}. ${cap1(sg.why)}.</span>`
@@ -3489,6 +3491,12 @@ const NAV = (() => {
 const navSave = () => { try { sessionStorage.setItem('gymatlas.nav', JSON.stringify({ stack: NAV.stack })); } catch { /* private mode */ } };
 window.history.replaceState({ d: NAV.depth }, '', NAV.stack[NAV.depth]);
 navSave();
+// Challenge sets on an assisted machine were filled with 0 kg of help, which reads as "done without help" and kept the
+// suggestion at 0: those 0s are cleared once, so the help comes from the sets logged with real help.
+if (!db.profile.fixAssistCh) {
+  for (const s of Object.values(db.sessions || {})) for (const it of s.items || []) if (it.ch && EX[it.ex]?.rec.assist) for (const x of it.sets) if (Number(x.w) === 0) x.w = null;
+  db.profile.fixAssistCh = true;
+}
 save();                // names of planned workouts that no longer fit what is in them (see beforeSave)
 initRest({ next: nextSet, beep, icons: { x: ICON.x, swap: ICON.swap, check: small(ICON.check, 15), play: small(ICON.play, 15) } });
 initHold({ beep, icons: { check: small(ICON.check, 15) } });

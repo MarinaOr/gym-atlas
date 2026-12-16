@@ -25,6 +25,7 @@ export const LOAD_SOURCES = [
   ['Long breaks', 'Lemmer 2000: after 31 weeks off, 8% less strength in young adults and 14% less at 65–75. Bosquet 2013, 103 studies: the longer the break, the bigger the loss.', 'https://pubmed.ncbi.nlm.nih.gov/10949019/'],
   ['Coming back', 'Halonen 2024: what was lost in 10 weeks off came back quickly, faster than it was first gained.', 'https://pubmed.ncbi.nlm.nih.gov/39364857/'],
   ['Training less often', 'Spiering 2021: one hard session a week can keep strength for months.', 'https://pubmed.ncbi.nlm.nih.gov/33629972/'],
+  ['Assisted pull-up: first help', 'Strength Level, about 730,000 logged lat pulldowns: the best pull a beginner, intermediate and advanced lifter makes is about 0.35, 0.75 and 0.95 times body weight for women and 0.5, 1.0 and 1.5 for men. The StairMaster assist machine manual: women lift about 20–25% of their body weight, men 50–55%.', 'https://strengthlevel.com/strength-standards/lat-pulldown/kg'],
 ];
 
 // ---------- what kind of exercise it is ----------
@@ -323,13 +324,25 @@ function comeback(S, ref) {
 export const isAssist = ex => !!ex?.rec?.assist;
 export const massKg = () => Number(latestBody()?.weight || db.profile.bw) || 70;
 const PULL_SHARE = 0.8, START_HELP = 0.3;
+// Without lat pulldowns in the log, what you can pull is taken from the pulldown standards for your sex and level
+// (best single pull as a share of body weight, Strength Level), for the reps of the day with 2 in reserve (Epley).
+// A beginner woman then gets about 80% of her body weight as help, a beginner man about 70%, an intermediate woman
+// about 55%: in line with the StairMaster manual (women lift 20–25% of their weight on the machine, men 50–55%).
+const PULLDOWN_STD = { f: [0.35, 0.75, 0.95], m: [0.5, 1.0, 1.5] };
+const sexName = { f: 'woman', m: 'man' };
+function standardPull(reps, level) {
+  const lv = Math.min(2, LV[level] ?? userLv()), sex = db.profile.sex, n = (parseReps(reps)[0] || 8) + 2;
+  const ratio = PULLDOWN_STD[sex]?.[lv] ?? (PULLDOWN_STD.f[lv] + PULLDOWN_STD.m[lv]) / 2;
+  return { kg: ratio * massKg() / (1 + n / 30), basis: `the lat pulldown standards for a${lv ? 'n' : ''} ${['beginner', 'intermediate', 'advanced'][lv]}${sexName[sex] ? ` ${sexName[sex]}` : ''}` };
+}
 const helpRound = (ex, kg) => (kg < stepOf(ex, 0) / 2 ? 0 : Math.min(roundTo(ex, massKg() * 0.85), roundTo(ex, kg)));
 // What you can pull for these reps: { kg, log } (log: from your lat pulldowns, not only the estimate)
 function pullFor(ex, { before, reps, level }) {
   const pd = EX['lat-pulldown'], r = reps && !isTimed(reps) ? reps : ex.reps;
   const logged = sessionsOf(pd, before).some(x => x.top > 0);
-  const kg = logged ? suggest(pd, { before, reps: r }).kg : startWeight(pd, { before, reps: r, level })?.kg;
-  return { kg: (kg || 0) * PULL_SHARE, log: logged };
+  const std = logged ? null : standardPull(r, level);
+  const kg = logged ? suggest(pd, { before, reps: r }).kg : std.kg;
+  return { kg: (kg || 0) * PULL_SHARE, log: logged, basis: std?.basis };
 }
 // The help used in a session: the least help among the sets done (the hardest sets), with their reps
 function helpSessions(ex, before) {
@@ -345,7 +358,7 @@ function assistSuggest(ex, { before, reps, level }) {
   const [lo, hi] = parseReps(reps || ex.reps);
   const start = () => {
     const pull = pullFor(ex, { before, reps, level }), kg = Math.max(helpRound(ex, bw - pull.kg), roundTo(ex, bw * START_HELP));
-    return { kg, pull: Math.max(0, bw - kg), ids: pull.log ? ['lat-pulldown'] : [] };
+    return { kg, pull: Math.max(0, bw - kg), ids: pull.log ? ['lat-pulldown'] : [], basis: pull.basis, share: Math.round(kg / bw * 100) };
   };
   if (!x) { const st = start(); return { ...st, last: null, fill: st.kg, assist: true, bw, why: 'starting estimate' }; }
   const help = x.help, step = stepOf(ex, help), off = days(x.date, ref);
@@ -357,6 +370,16 @@ function assistSuggest(ex, { before, reps, level }) {
     return res({ kg, back: true, why: kg > help ? `last time was ${span(off)} ago (${kgText(help)} of help)` : `last time was ${span(off)} ago. Keep the help, but do fewer reps today` });
   }
   if (!lo) return res({ why: 'try to beat last time' });
+  // Reps and help together: what you pull is body weight minus help, and the reps say how close to your best that was
+  // (Epley: best ≈ pulled × (1 + reps / 30)). cap: the best of the session's sets, so a set with more help also counts.
+  const best = q => (bw - Number(q.w)) * (1 + (q.r || 0) / 30), cap = Math.max(...x.sets.filter(q => q.w != null && q.r > 0).map(best), 0);
+  const helpFor = n => helpRound(ex, Math.max(0, bw - cap / (1 + n / 30)));
+  // other reps than last time (a challenge goes from 8 to 6 to 4): the same effort for the new reps
+  const [plo] = parseReps(x.reps || '');
+  if (plo && plo !== lo && !isTimed(x.reps)) {
+    const kg = helpRound(ex, Math.max(0, bw - (bw - help) * (1 + plo / 30) / (1 + lo / 30)));
+    if (Math.abs(kg - help) >= step / 2) return res({ kg, moved: true, up: kg < help, down: kg > help, fill: kg, why: `${lo} reps today instead of ${plo}, so ${kg < help ? 'less' : 'more'} help for the same effort` });
+  }
   const same = []; for (const s of S) { if (Math.abs(s.help - help) > 0.01) break; same.push(s); }
   const bonus = s => (s.feel === 'easy' ? 2 : 0);
   const hit = s => s.feel !== 'hard' && s.r.every(r => r + bonus(s) >= hi);
@@ -369,13 +392,17 @@ function assistSuggest(ex, { before, reps, level }) {
       const kg = helpRound(ex, help + step * (badly ? 2 : 1));
       return res({ kg, down: true, why: badly ? `you were far from ${lo} reps last time` : `you missed ${lo} reps twice in a row` });
     }
+    // you added help during the session to get the reps: start where your sets say you can do them
+    const more = helpFor(lo);
+    if (x.sets.some(q => Number(q.w) > help && q.r >= lo) && more - help >= step / 2) { const kg = Math.min(more, helpRound(ex, help + step)); return res({ kg, down: true, why: `you got ${lo} reps only with more help` }); }
     return res({ why: `get ${lo} reps on every set. One weaker day is normal` });
   }
   const less = helpRound(ex, help - step);
   const next = less > 0 ? kgText(less) : 'no help';
-  // much too easy in the first sessions: the start was only an estimate, so two steps
-  if (S.length <= 3 && x.feel !== 'hard' && Math.min(...x.r) >= hi + 3) {
-    const kg = helpRound(ex, help - 2 * step);
+  // much too easy: 3 or more reps over the top on every set. The reps say how much less help (1 to 3 steps; in the
+  // first sessions the start was only an estimate, later progress is slower, so at most 2)
+  if (x.feel !== 'hard' && Math.min(...x.r) >= hi + 3) {
+    const most = S.length <= 3 ? 3 : 2, kg = Math.max(helpRound(ex, help - most * step), Math.min(less, helpFor(hi)));
     return res({ kg, up: true, free: true, fill: help, why: `you did ${Math.min(...x.r)} reps or more, so you need less help` });
   }
   const n = (() => { let c = 0; for (const s of same) { if (!hit(s)) break; c++; } return c; })();
