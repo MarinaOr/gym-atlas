@@ -800,7 +800,7 @@ const same = arr => arr.every(v => v === arr[0]);
 // Assisted machines: the weight is help, so less is harder
 function assistLine(sg) {
   const use = `<button class="btn sm use-sug" data-act="use-sug" data-kg="${sg.kg}">Use ${fmtW(sg.kg)}</button>`;
-  if (sg.last == null) return `Starting help: <b>${fmtW(sg.kg)}</b> on the stack. That is your ${fmtW(sg.bw)} minus the ≈ ${fmtW(Math.round(sg.pull))} you can pull${sg.ids?.length ? `, from your ${orList(sg.ids)}` : ''}. Too easy? Take less help; too hard, more.`;
+  if (sg.last == null) return `Starting help: <b>${fmtW(sg.kg)}</b> on the stack (${sg.share}% of your weight). That is your ${fmtW(sg.bw)} minus the ≈ ${fmtW(Math.round(sg.pull))} you can pull${sg.ids?.length ? `, from your ${orList(sg.ids)}` : sg.basis ? `, from ${sg.basis}` : ''}. Too easy? Take less help; too hard, more.`;
   if (sg.back) return `<span class="back-sug">${sg.kg === sg.last ? 'Same help' : `More help today: <b>${fmtW(sg.kg)}</b>`}. ${cap1(sg.why)}.</span>`;
   if (sg.up) return `<span class="up-sug">↓ Ready for less help: <b>${fmtW(sg.kg)}</b>: ${sg.why}</span>${use}`;
   if (sg.down) return `<span class="down-sug">↑ Take more help: <b>${fmtW(sg.kg)}</b>: ${sg.why}</span>${use}`;
